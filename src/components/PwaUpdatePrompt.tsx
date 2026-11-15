@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useRegisterSW } from 'virtual:pwa-register/react'
 
-const INTERVALO_VERIFICACAO_MS = 60_000
+const INTERVALO_VERIFICACAO_MS = 20_000
 
 /**
  * Trava independente do ciclo de vida do service worker: busca
@@ -12,8 +12,8 @@ const INTERVALO_VERIFICACAO_MS = 60_000
  * JS carregada na memória — nenhuma checagem de update do service worker
  * conserta isso sozinha, só um reload de verdade.
  *
- * Existe porque o mecanismo "normal" (registerType: 'autoUpdate' + poll a
- * cada 60s + checar ao voltar a ficar visível, todos abaixo) foi relatado
+ * Existe porque o mecanismo "normal" (registerType: 'autoUpdate' + poll
+ * periódico + checar ao voltar a ficar visível, todos abaixo) foi relatado
  * por um usuário real, em iOS Safari instalado, como insuficiente mais de
  * uma vez — a pessoa fechava e reabria o app e continuava vendo
  * comportamento de uma versão anterior. unregister() antes do reload força
@@ -69,6 +69,10 @@ export function PwaUpdatePrompt() {
       document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') void registration.update()
       })
+      window.addEventListener('pageshow', (e) => {
+        if (e.persisted) void registration.update()
+      })
+      window.addEventListener('focus', () => void registration.update())
     },
   })
 
@@ -82,10 +86,22 @@ export function PwaUpdatePrompt() {
     function aoFicarVisivel() {
       if (document.visibilityState === 'visible') void checarVersaoEForcarAtualizacao()
     }
+    // 'pageshow' cobre um caso que 'visibilitychange' não garante: o Safari
+    // (bfcache) pode restaurar a página congelada na memória ao voltar de
+    // outro app/aba, sem recarregar o JS e, em algumas versões, sem disparar
+    // visibilitychange de forma confiável junto. event.persisted indica
+    // exatamente essa restauração a partir do cache, não um load normal.
+    function aoRestaurarDoBfcache(e: PageTransitionEvent) {
+      if (e.persisted) void checarVersaoEForcarAtualizacao()
+    }
     document.addEventListener('visibilitychange', aoFicarVisivel)
+    window.addEventListener('pageshow', aoRestaurarDoBfcache)
+    window.addEventListener('focus', aoFicarVisivel)
     return () => {
       clearInterval(intervalo)
       document.removeEventListener('visibilitychange', aoFicarVisivel)
+      window.removeEventListener('pageshow', aoRestaurarDoBfcache)
+      window.removeEventListener('focus', aoFicarVisivel)
     }
   }, [])
 
