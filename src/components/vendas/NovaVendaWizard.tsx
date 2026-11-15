@@ -247,7 +247,23 @@ export function NovaVendaWizard({
 
   const modelosComRegra = [...new Set(depreciacoes.map((d) => d.modelo))].sort()
 
-  function validar(): string | null {
+  /**
+   * Payload final de pagamentos pra confirmar a venda: se por qualquer
+   * motivo a linha automática de pagamento ainda não tiver sido criada na
+   * tela (o `useEffect` de auto-preenchimento roda depois do clique, não
+   * antes), não depende disso — monta aqui, na hora, direto do total e do
+   * trade-in. Garante que "Confirmar venda" nunca trava por falta de uma
+   * forma de pagamento óbvia (dinheiro cobrindo o que falta), sem depender
+   * de nenhum efeito ter rodado a tempo.
+   */
+  function pagamentosEfetivos(): PagamentoLinha[] {
+    if (pagamentos.length > 0) return pagamentos
+    const faltante = receitaTotal.minus(tradeInValor)
+    if (!faltante.greaterThan(0)) return pagamentos
+    return [{ id: crypto.randomUUID(), forma: 'dinheiro', valor: faltante.toNumber(), parcelas: 1, taxaPct: 0 }]
+  }
+
+  function validar(pagamentosParaValidar: PagamentoLinha[]): string | null {
     if (carrinho.length === 0) return 'Adicione ao menos um item à venda.'
     if (carrinho.some((i) => i.precoUnitario <= 0)) return 'Informe o preço de venda de todos os itens.'
     if (tradeInAtivo) {
@@ -256,7 +272,13 @@ export function NovaVendaWizard({
       if (!imeiValido(tradeInImei.trim())) return 'IMEI do aparelho recebido na troca é inválido: confira os 15 dígitos.'
       if (tradeInValorAvaliacao <= 0) return 'Informe o valor de avaliação do trade-in.'
     }
-    if (!margem.bateComReceita) {
+    const margemEfetiva = calcularMargemVenda({
+      itens: carrinho.map((i) => ({ precoUnitario: i.precoUnitario, custoUnitario: i.custoUnitario, quantidade: i.quantidade })),
+      pagamentos: pagamentosParaValidar.map((p) => ({ valor: p.valor, taxaPct: toMoney(p.taxaPct).dividedBy(100) })),
+      tradeIns: tradeInAtivo ? [{ valorAvaliacao: tradeInValorAvaliacao }] : [],
+      comissaoVendedorValor: comissaoValor,
+    })
+    if (!margemEfetiva.bateComReceita) {
       return 'A soma dos pagamentos (+ trade-in, se houver) precisa bater exatamente com o total da venda.'
     }
     return null
@@ -264,7 +286,8 @@ export function NovaVendaWizard({
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    const mensagem = validar()
+    const pagamentosParaEnviar = pagamentosEfetivos()
+    const mensagem = validar(pagamentosParaEnviar)
     if (mensagem) {
       setError(mensagem)
       return
@@ -286,7 +309,7 @@ export function NovaVendaWizard({
         quantidade: i.quantidade,
         precoUnitario: i.precoUnitario,
       })),
-      pagamentos: pagamentos.map((p) => ({ forma: p.forma, valor: p.valor, parcelas: p.parcelas, taxaPct: p.taxaPct / 100 })),
+      pagamentos: pagamentosParaEnviar.map((p) => ({ forma: p.forma, valor: p.valor, parcelas: p.parcelas, taxaPct: p.taxaPct / 100 })),
       tradeIn: tradeInAtivo
         ? {
             valorAvaliacao: tradeInValorAvaliacao,
