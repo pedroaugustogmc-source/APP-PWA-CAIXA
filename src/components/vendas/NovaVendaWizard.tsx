@@ -9,8 +9,28 @@ import { formatBRL } from '../../lib/format'
 import { somar, toMoney } from '../../lib/money'
 import { calcularMargemVenda, custoTotalAparelho, todayISO, valorAvaliacaoDepreciacaoLinear } from '../../lib/calculations'
 import { imeiValido } from '../../lib/luhn'
+import { supabase } from '../../lib/supabase'
+import type { Json } from '../../types/database'
 import type { Acessorio, Aparelho, Categoria, CondicaoAparelho, DepreciacaoModelo, FormaPagamento } from '../../types/domain'
 import type { NovaVendaInput } from '../../hooks/useVendas'
+
+/**
+ * Telemetria mínima pra diagnosticar o bug de "falta bater com o total" que
+ * resistiu a várias correções remotas sem conseguir reproduzir no
+ * dispositivo real que relatou — grava o estado exato da tela no instante
+ * em que a validação falha, em vez de continuar adivinhando a partir de
+ * print de tela. Fire-and-forget: nunca atrapalha o fluxo da pessoa, nem se
+ * a gravação falhar (sem internet, por exemplo).
+ */
+function registrarDiagnostico(detalhe: Record<string, unknown>) {
+  void supabase
+    .from('diagnostico_eventos')
+    .insert({ tipo: 'venda_pagamento_nao_bate', detalhe: detalhe as unknown as Json })
+    .then(
+      () => {},
+      () => {},
+    )
+}
 
 const CONDICAO_LABELS: Record<CondicaoAparelho, string> = {
   novo: 'Novo',
@@ -327,6 +347,20 @@ export function NovaVendaWizard({
     const mensagem = validar(pagamentosParaEnviar)
     if (mensagem) {
       setError(mensagem)
+      if (mensagem.startsWith('A soma dos pagamentos')) {
+        registrarDiagnostico({
+          mensagem,
+          buildId: __BUILD_ID__,
+          userAgent: navigator.userAgent,
+          aparelhoInicialId: aparelhoInicialId ?? null,
+          receitaTotal: receitaTotal.toNumber(),
+          tradeInAtivo,
+          tradeInValor: tradeInValor.toNumber(),
+          carrinho: carrinho.map((i) => ({ key: i.key, precoUnitario: i.precoUnitario, quantidade: i.quantidade })),
+          pagamentosEstadoCru: pagamentos.map((p) => ({ id: p.id, forma: p.forma, valor: p.valor, parcelas: p.parcelas, taxaPct: p.taxaPct })),
+          pagamentosEfetivosEnviados: pagamentosParaEnviar.map((p) => ({ id: p.id, forma: p.forma, valor: p.valor })),
+        })
+      }
       return
     }
     setSubmitting(true)

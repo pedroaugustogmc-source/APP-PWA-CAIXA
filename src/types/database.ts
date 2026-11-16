@@ -1346,6 +1346,41 @@ export type Database = {
           },
         ]
       }
+      diagnostico_eventos: {
+        Row: {
+          created_at: string
+          detalhe: Json
+          id: string
+          loja_id: string
+          tipo: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          detalhe?: Json
+          id?: string
+          loja_id?: string
+          tipo: string
+          user_id?: string
+        }
+        Update: {
+          created_at?: string
+          detalhe?: Json
+          id?: string
+          loja_id?: string
+          tipo?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "diagnostico_eventos_loja_id_fkey"
+            columns: ["loja_id"]
+            isOneToOne: false
+            referencedRelation: "lojas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       }
     Views: {
       catalogo_publico: {
