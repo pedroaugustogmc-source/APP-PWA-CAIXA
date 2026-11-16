@@ -161,8 +161,17 @@ export function NovaVendaWizard({
     setCarrinho((prev) => prev.filter((i) => i.key !== key))
   }
 
+  // Começa já com o valor que falta cobrir (mesma conta do botão "restante"),
+  // em vez de 0 — uma linha de pagamento adicionada na mão e esquecida em
+  // R$0,00 travava a confirmação da venda com "falta bater com o total" sem
+  // nenhuma pista de que bastava preencher esse campo.
   function adicionarPagamento() {
-    setPagamentos((prev) => [...prev, { id: crypto.randomUUID(), forma: 'dinheiro', valor: 0, parcelas: 1, taxaPct: 0 }])
+    setPagamentos((prev) => {
+      const somaExistente = somar(prev.map((p) => p.valor))
+      const restante = receitaTotal.minus(somaExistente).minus(tradeInValor)
+      const valorInicial = restante.greaterThan(0) ? restante.toNumber() : 0
+      return [...prev, { id: crypto.randomUUID(), forma: 'dinheiro', valor: valorInicial, parcelas: 1, taxaPct: 0 }]
+    })
   }
 
   function atualizarPagamento(id: string, patch: Partial<PagamentoLinha>) {
@@ -179,6 +188,41 @@ export function NovaVendaWizard({
   )
 
   const tradeInValor = tradeInAtivo ? toMoney(tradeInValorAvaliacao) : toMoney(0)
+
+  /**
+   * Pagamentos "de verdade" pra calcular margem, validar e confirmar a
+   * venda — nunca o estado `pagamentos` cru. Cobre o valor em dois casos
+   * que travavam a confirmação com "falta bater com o total" sem nenhuma
+   * pista visual de como resolver:
+   *
+   * Nenhuma linha: cria uma em dinheiro cobrindo o que falta (o efeito
+   * abaixo já faz isso visualmente também, mas aqui garante mesmo que ele
+   * ainda não tenha rodado nesse render).
+   *
+   * Exatamente 1 linha que não bate com o total: uma linha criada na mão
+   * pelo botão "adicionar" e esquecida em R$0 (ou com qualquer outro valor
+   * errado) nunca era tocada pelo efeito de auto-preenchimento, que só mexe
+   * numa linha que ELE MESMO criou. Com 1 única linha é inequívoco que essa
+   * é a forma de pagamento inteira da venda — corrige pra bater. Com 2+
+   * linhas não mexe sozinho: pode ser um pagamento dividido de propósito e
+   * só incompleto, e aí quem decide qual valor ajustar é a pessoa.
+   */
+  const pagamentosEfetivos = useMemo((): PagamentoLinha[] => {
+    const faltante = receitaTotal.minus(tradeInValor)
+    const faltanteValor = faltante.greaterThan(0) ? faltante.toNumber() : 0
+
+    if (pagamentos.length === 0) {
+      if (faltanteValor <= 0) return pagamentos
+      return [{ id: crypto.randomUUID(), forma: 'dinheiro', valor: faltanteValor, parcelas: 1, taxaPct: 0 }]
+    }
+
+    const unico = pagamentos.length === 1 ? pagamentos[0] : undefined
+    if (unico && faltanteValor > 0 && unico.valor !== faltanteValor) {
+      return [{ ...unico, valor: faltanteValor }]
+    }
+
+    return pagamentos
+  }, [pagamentos, receitaTotal, tradeInValor])
 
   // Preenche sozinho o pagamento (dinheiro, valor = total menos trade-in)
   // assim que a pessoa informa o preço — o caso mais comum é venda à vista
@@ -204,8 +248,17 @@ export function NovaVendaWizard({
     }
 
     const unico = pagamentos.length === 1 ? pagamentos[0] : null
-    const aindaNaoEditado = unico && autoPagamentoRef.current?.id === unico.id && unico.valor === autoPagamentoRef.current.valor
-    if (unico && aindaNaoEditado && unico.valor !== faltanteValor) {
+    if (!unico || faltanteValor <= 0 || unico.valor === faltanteValor) return
+
+    // Sincroniza enquanto for a única linha e (a) foi este efeito que criou
+    // ela, e a pessoa ainda não editou o valor na mão; ou (b) está em R$0 —
+    // ninguém registra de propósito uma forma de pagamento com valor zero
+    // pra uma venda com total positivo, então uma linha nessas condições só
+    // pode ser uma criada na mão (botão "adicionar") e esquecida sem
+    // preencher. A partir do momento que a pessoa edita pra qualquer valor
+    // diferente de zero, para de mexer: aí o controle é todo dela.
+    const criadaPorEsteEfeitoENaoEditada = autoPagamentoRef.current?.id === unico.id && unico.valor === autoPagamentoRef.current.valor
+    if (criadaPorEsteEfeitoENaoEditada || unico.valor === 0) {
       autoPagamentoRef.current = { id: unico.id, valor: faltanteValor }
       setPagamentos([{ ...unico, valor: faltanteValor }])
     }
@@ -231,11 +284,11 @@ export function NovaVendaWizard({
     () =>
       calcularMargemVenda({
         itens: carrinho.map((i) => ({ precoUnitario: i.precoUnitario, custoUnitario: i.custoUnitario, quantidade: i.quantidade })),
-        pagamentos: pagamentos.map((p) => ({ valor: p.valor, taxaPct: toMoney(p.taxaPct).dividedBy(100) })),
+        pagamentos: pagamentosEfetivos.map((p) => ({ valor: p.valor, taxaPct: toMoney(p.taxaPct).dividedBy(100) })),
         tradeIns: tradeInAtivo ? [{ valorAvaliacao: tradeInValorAvaliacao }] : [],
         comissaoVendedorValor: comissaoValor,
       }),
-    [carrinho, pagamentos, tradeInAtivo, tradeInValorAvaliacao, comissaoValor],
+    [carrinho, pagamentosEfetivos, tradeInAtivo, tradeInValorAvaliacao, comissaoValor],
   )
 
   const regraTradeIn = tradeInModelo
@@ -246,22 +299,6 @@ export function NovaVendaWizard({
     : null
 
   const modelosComRegra = [...new Set(depreciacoes.map((d) => d.modelo))].sort()
-
-  /**
-   * Payload final de pagamentos pra confirmar a venda: se por qualquer
-   * motivo a linha automática de pagamento ainda não tiver sido criada na
-   * tela (o `useEffect` de auto-preenchimento roda depois do clique, não
-   * antes), não depende disso — monta aqui, na hora, direto do total e do
-   * trade-in. Garante que "Confirmar venda" nunca trava por falta de uma
-   * forma de pagamento óbvia (dinheiro cobrindo o que falta), sem depender
-   * de nenhum efeito ter rodado a tempo.
-   */
-  function pagamentosEfetivos(): PagamentoLinha[] {
-    if (pagamentos.length > 0) return pagamentos
-    const faltante = receitaTotal.minus(tradeInValor)
-    if (!faltante.greaterThan(0)) return pagamentos
-    return [{ id: crypto.randomUUID(), forma: 'dinheiro', valor: faltante.toNumber(), parcelas: 1, taxaPct: 0 }]
-  }
 
   function validar(pagamentosParaValidar: PagamentoLinha[]): string | null {
     if (carrinho.length === 0) return 'Adicione ao menos um item à venda.'
@@ -286,7 +323,7 @@ export function NovaVendaWizard({
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    const pagamentosParaEnviar = pagamentosEfetivos()
+    const pagamentosParaEnviar = pagamentosEfetivos
     const mensagem = validar(pagamentosParaEnviar)
     if (mensagem) {
       setError(mensagem)
