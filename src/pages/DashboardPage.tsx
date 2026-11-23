@@ -7,6 +7,7 @@ import { useConfiguracoes } from '../hooks/useConfiguracoes'
 import {
   kpiAparelhosParados,
   kpiCapitalPresoEmEstoque,
+  kpiCapitalTotalInvestido,
   kpiGiroEstoqueMedio,
   kpiLucro,
   kpiMargemPorModelo,
@@ -47,6 +48,7 @@ export function DashboardPage() {
   const variacaoMesAnterior = kpiVariacaoLucroMesAnterior(vendas)
   const giroMedio = kpiGiroEstoqueMedio(vendas)
   const capital = kpiCapitalPresoEmEstoque(aparelhos, acessorios)
+  const totalInvestido = kpiCapitalTotalInvestido(aparelhos, acessorios, vendas)
   const ranking = kpiMargemPorModelo(vendas)
   const parados = kpiAparelhosParados(aparelhos, config.dias_estoque_parado_alerta)
   const fluxoCaixa = kpiFluxoCaixa(vendas, contasReceber, contasPagar, mesAtual)
@@ -68,6 +70,12 @@ export function DashboardPage() {
         <KpiCard label="Ticket médio do mês" value={formatBRL(ticketMedio)} />
         <KpiCard label="Giro médio de estoque" value={formatDias(Math.round(giroMedio))} />
         <KpiCard label="Capital preso em estoque" value={formatBRL(capital.total)} />
+        <KpiCard
+          label="Total investido"
+          value={formatBRL(totalInvestido)}
+          helpText="Soma de tudo que já foi gasto comprando aparelhos e acessórios, vendidos ou não"
+          className="col-span-2"
+        />
       </div>
 
       <Card className="space-y-2">

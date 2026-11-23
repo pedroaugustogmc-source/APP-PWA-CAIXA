@@ -116,6 +116,26 @@ export function kpiCapitalPresoEmEstoque(aparelhos: Aparelho[], acessorios: Aces
   return { aparelhos: valorAparelhos, acessorios: valorAcessorios, total: valorAparelhos.plus(valorAcessorios) }
 }
 
+/**
+ * KPI — total investido desde sempre, não só o que ainda está parado em
+ * estoque: soma o custo de TODO aparelho já cadastrado (qualquer status —
+ * vendido, baixado, perdido, tanto faz; o dinheiro já saiu do bolso quando
+ * foi comprado) + acessórios ainda em estoque (custo atual) + acessórios já
+ * vendidos (custo congelado no momento da venda, via custo_unitario_snapshot
+ * — o único jeito de recuperar isso depois que a unidade saiu do estoque,
+ * já que o cadastro de acessório só guarda a quantidade que resta).
+ */
+export function kpiCapitalTotalInvestido(aparelhos: Aparelho[], acessorios: Acessorio[], vendas: VendaCompleta[]): Decimal {
+  const totalAparelhos = somar(aparelhos.map((a) => custoTotalAparelho(a)))
+  const totalAcessoriosEmEstoque = somar(acessorios.map((a) => toMoney(a.custo_unitario).times(a.quantidade_estoque)))
+  const totalAcessoriosVendidos = somar(
+    vendas.flatMap((v) =>
+      v.itens.filter((i) => i.acessorio_id).map((i) => toMoney(i.custo_unitario_snapshot).times(i.quantidade)),
+    ),
+  )
+  return totalAparelhos.plus(totalAcessoriosEmEstoque).plus(totalAcessoriosVendidos)
+}
+
 export interface MargemPorModelo {
   key: string
   nome: string

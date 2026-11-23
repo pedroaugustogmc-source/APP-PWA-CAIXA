@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   kpiAparelhosParados,
   kpiCapitalPresoEmEstoque,
+  kpiCapitalTotalInvestido,
   kpiGiroEstoqueMedio,
   kpiLucro,
   kpiMargemPorModelo,
@@ -182,6 +183,48 @@ describe('kpiCapitalPresoEmEstoque', () => {
     expect(resultado.aparelhos.toFixed(2)).toBe('1500.00')
     expect(resultado.acessorios.toFixed(2)).toBe('40.00')
     expect(resultado.total.toFixed(2)).toBe('1540.00')
+  })
+})
+
+describe('kpiCapitalTotalInvestido', () => {
+  it('soma TODO aparelho (qualquer status) + acessórios em estoque + acessórios já vendidos (custo congelado)', () => {
+    const aparelhos = [
+      aparelho({ id: 'a1', status: 'em_estoque', custo_compra: 1000 }),
+      aparelho({ id: 'a2', status: 'vendido', custo_compra: 500 }),
+      aparelho({ id: 'a3', status: 'baixado', custo_compra: 300 }),
+      aparelho({ id: 'a4', status: 'perdido_danificado', custo_compra: 200 }),
+    ]
+    const acessorios: Acessorio[] = [
+      {
+        id: 'ac1',
+        user_id: 'u1',
+        loja_id: 'l1',
+        sku: 'CAP-1',
+        nome: 'Capinha',
+        categoria_id: null,
+        fornecedor_id: null,
+        custo_unitario: 10,
+        preco_venda: 25,
+        quantidade_estoque: 4,
+        estoque_minimo: 0,
+        observacoes: null,
+        created_at: '',
+        updated_at: '',
+      },
+    ]
+    const vendas = [
+      venda({
+        itens: [
+          { ...itemAparelhoVendido, aparelho_id: null, acessorio_id: 'ac1', quantidade: 3, custo_unitario_snapshot: 8 },
+        ],
+      }),
+    ]
+    // aparelhos: 1000+500+300+200 = 2000; acessórios em estoque: 10*4 = 40; acessórios vendidos: 8*3 = 24
+    expect(kpiCapitalTotalInvestido(aparelhos, acessorios, vendas).toFixed(2)).toBe('2064.00')
+  })
+
+  it('zero sem nenhum aparelho, acessório ou venda', () => {
+    expect(kpiCapitalTotalInvestido([], [], []).toFixed(2)).toBe('0.00')
   })
 })
 
