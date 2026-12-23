@@ -318,7 +318,7 @@ function Escolha({ ativo, onClick, children }: { ativo: boolean; onClick: () => 
 function Marcar({ marcado, onChange, children }: { marcado: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
   return (
     <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 has-[:checked]:border-brand has-[:checked]:bg-brand/5">
-      <input type="checkbox" checked={marcado} onChange={(e) => onChange(e.target.checked)} className="size-4 accent-[#ad5c2f]" />
+      <input type="checkbox" checked={marcado} onChange={(e) => onChange(e.target.checked)} className="size-4 accent-grafite" />
       {children}
     </label>
   )

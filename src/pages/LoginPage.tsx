@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { Marca } from '../components/Marca'
 import { Navigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { ErrorMessage } from '../components/ErrorMessage'
@@ -46,8 +47,9 @@ export function LoginPage() {
     <div className="flex min-h-[100dvh] items-center justify-center bg-slate-50 px-4">
       <div className="w-full max-w-sm">
         <div className="mb-8 flex flex-col items-center">
-          <img src="/logo-mark.png" alt="PHONEITZ" className="mb-4 h-14 w-14 rounded-xl border border-slate-200/70 object-cover shadow-sm" />
-          <h1 className="text-center text-2xl font-bold text-slate-900">PHONEITZ</h1>
+          <h1 className="mb-1" aria-label="PhoneItz">
+            <Marca tamanho="grande" />
+          </h1>
           <p className="mt-1 text-center text-sm text-slate-500">Gestão de loja de celulares: estoque, vendas e margem real</p>
         </div>
 

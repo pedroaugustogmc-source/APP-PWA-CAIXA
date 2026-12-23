@@ -1,4 +1,5 @@
 import { useParams } from 'react-router-dom'
+import { Marca } from '../components/Marca'
 import { useCatalogoPublico } from '../hooks/useCatalogoPublico'
 import { formatBRL } from '../lib/format'
 import { LoadingSpinner } from '../components/LoadingSpinner'
@@ -20,7 +21,9 @@ export function CatalogoPublicoPage() {
     <div className="min-h-[100dvh] bg-slate-50 px-4 py-6">
       <div className="mx-auto max-w-md">
         <div className="mb-6 flex flex-col items-center text-center">
-          <img src="/logo-mark.png" alt="PHONEITZ" className="mb-3 h-11 w-11 rounded-xl border border-slate-200/70 object-cover shadow-sm" />
+          <div className="mb-3">
+            <Marca />
+          </div>
           <h1 className="text-xl font-bold text-slate-900">{lojaNome ?? 'Catálogo'}</h1>
           <p className="mt-1 text-sm text-slate-500">Aparelhos disponíveis</p>
         </div>

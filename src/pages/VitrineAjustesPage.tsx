@@ -211,7 +211,7 @@ function Interruptor({ ligado, onChange, children }: { ligado: boolean; onChange
   return (
     <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2">
       <span className="text-slate-700">{children}</span>
-      <input type="checkbox" role="switch" checked={ligado} onChange={(e) => onChange(e.target.checked)} className="size-5 accent-[#ad5c2f]" />
+      <input type="checkbox" role="switch" checked={ligado} onChange={(e) => onChange(e.target.checked)} className="size-5 accent-grafite" />
     </label>
   )
 }
