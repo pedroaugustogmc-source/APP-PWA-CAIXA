@@ -16,6 +16,13 @@ const EstoqueAparelhosPage = lazy(() =>
 const EstoqueAcessoriosPage = lazy(() =>
   import('./pages/EstoqueAcessoriosPage').then((m) => ({ default: m.EstoqueAcessoriosPage })),
 )
+const VitrinePage = lazy(() => import('./pages/VitrinePage').then((m) => ({ default: m.VitrinePage })))
+const VitrineAparelhoPage = lazy(() =>
+  import('./pages/VitrineAparelhoPage').then((m) => ({ default: m.VitrineAparelhoPage })),
+)
+const VitrineAjustesPage = lazy(() =>
+  import('./pages/VitrineAjustesPage').then((m) => ({ default: m.VitrineAjustesPage })),
+)
 const VendasPage = lazy(() => import('./pages/VendasPage').then((m) => ({ default: m.VendasPage })))
 const NovaVendaPage = lazy(() => import('./pages/NovaVendaPage').then((m) => ({ default: m.NovaVendaPage })))
 const ContasPagarPage = lazy(() => import('./pages/ContasPagarPage').then((m) => ({ default: m.ContasPagarPage })))
@@ -51,6 +58,9 @@ function App() {
                 <Route path="/estoque" element={<Navigate to="/estoque/aparelhos" replace />} />
                 <Route path="/estoque/aparelhos" element={<EstoqueAparelhosPage />} />
                 <Route path="/estoque/acessorios" element={<EstoqueAcessoriosPage />} />
+                <Route path="/estoque/vitrine" element={<VitrinePage />} />
+                <Route path="/estoque/vitrine/ajustes" element={<VitrineAjustesPage />} />
+                <Route path="/estoque/vitrine/:id" element={<VitrineAparelhoPage />} />
                 <Route path="/vendas" element={<VendasPage />} />
                 <Route path="/vendas/nova" element={<NovaVendaPage />} />
                 <Route path="/financeiro" element={<Navigate to="/financeiro/pagar" replace />} />
