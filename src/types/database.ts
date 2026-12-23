@@ -1381,7 +1381,198 @@ export type Database = {
           },
         ]
       }
+        // ---- Vitrine (migração 0041): o que o cliente vê. Escrito à mão a partir da migração. ----
+      vitrine_modelos: {
+        Row: { slug: string; nome: string; linha: string; ordem: number; ativo: boolean }
+        Insert: { slug: string; nome: string; linha: string; ordem?: number; ativo?: boolean }
+        Update: { slug?: string; nome?: string; linha?: string; ordem?: number; ativo?: boolean }
+        Relationships: []
       }
+      vitrine_lojas: {
+        Row: {
+          loja_id: string
+          slug: string
+          nome_publico: string
+          cidade: string | null
+          ativa: boolean
+          whatsapp: string | null
+          mensagem_padrao: string | null
+          instagram: string | null
+          taxas_bp: (number | null)[]
+          garantia_padrao: string | null
+          texto_como_comprar: string | null
+          texto_garantia_trocas: string | null
+          mostrar_vendidos: boolean
+          aviso_topo: string | null
+          marca_nas_fotos: boolean
+          criado_em: string
+          atualizado_em: string
+        }
+        Insert: {
+          loja_id: string
+          slug: string
+          nome_publico: string
+          cidade?: string | null
+          ativa?: boolean
+          whatsapp?: string | null
+          mensagem_padrao?: string | null
+          instagram?: string | null
+          taxas_bp?: (number | null)[]
+          garantia_padrao?: string | null
+          texto_como_comprar?: string | null
+          texto_garantia_trocas?: string | null
+          mostrar_vendidos?: boolean
+          aviso_topo?: string | null
+          marca_nas_fotos?: boolean
+        }
+        Update: Partial<Database['public']['Tables']['vitrine_lojas']['Insert']>
+        Relationships: []
+      }
+      vitrine_lojas_privado: {
+        Row: {
+          loja_id: string
+          lucro_minimo_centavos: number
+          vendedor_nome: string | null
+          vendedor_documento: string | null
+          vendedor_endereco: string | null
+          vendedor_email: string | null
+          atualizado_em: string
+        }
+        Insert: {
+          loja_id: string
+          lucro_minimo_centavos?: number
+          vendedor_nome?: string | null
+          vendedor_documento?: string | null
+          vendedor_endereco?: string | null
+          vendedor_email?: string | null
+        }
+        Update: Partial<Database['public']['Tables']['vitrine_lojas_privado']['Insert']>
+        Relationships: []
+      }
+      vitrine_aparelhos: {
+        Row: {
+          id: string
+          loja_id: string
+          aparelho_id: string
+          codigo: string
+          slug: string
+          modelo_slug: string
+          capacidade_gb: number
+          cor: string
+          condicao: 'seminovo' | 'lacrado'
+          estado: 'impecavel' | 'marcas_leves' | 'marcas_visiveis' | null
+          detalhe_estado: string | null
+          bateria_saude: number | null
+          bateria_ciclos: number | null
+          pecas: Json
+          face_id_ok: boolean | null
+          face_id_detalhe: string | null
+          versao: 'brasil' | 'importado' | null
+          chip: 'fisico_esim' | 'so_esim' | null
+          imei_consultado: boolean
+          imei_consultado_em: string | null
+          foto_caixa_ok: boolean
+          acompanha: string[]
+          garantia_texto: string | null
+          preco_centavos: number | null
+          preco_mudou_em: string | null
+          preco_anterior_centavos: number | null
+          video_caminho: string | null
+          video_capa: string | null
+          video_miniatura: string | null
+          video_largura: number | null
+          video_altura: number | null
+          video_duracao: number | null
+          status: 'rascunho' | 'disponivel' | 'reservado' | 'vendido'
+          publicado_em: string | null
+          reservado_em: string | null
+          vendido_em: string | null
+          conferido_em: string | null
+          excluido_em: string | null
+          criado_em: string
+          atualizado_em: string
+        }
+        Insert: {
+          aparelho_id: string
+          codigo: string
+          slug: string
+          modelo_slug: string
+          capacidade_gb: number
+          cor: string
+          condicao: 'seminovo' | 'lacrado'
+          id?: string
+        }
+        Update: Partial<
+          Omit<
+            Database['public']['Tables']['vitrine_aparelhos']['Row'],
+            'id' | 'loja_id' | 'aparelho_id' | 'criado_em' | 'atualizado_em' | 'preco_mudou_em' | 'preco_anterior_centavos'
+          >
+        >
+        Relationships: []
+      }
+      vitrine_fotos: {
+        Row: {
+          id: string
+          vitrine_aparelho_id: string
+          loja_id: string
+          ordem: number
+          caminho_miniatura: string
+          caminho_media: string
+          caminho_grande: string
+          largura: number
+          altura: number
+          criado_em: string
+        }
+        Insert: {
+          vitrine_aparelho_id: string
+          ordem?: number
+          caminho_miniatura: string
+          caminho_media: string
+          caminho_grande: string
+          largura: number
+          altura: number
+          id?: string
+        }
+        Update: { ordem?: number }
+        Relationships: []
+      }
+      vitrine_avisos: {
+        Row: {
+          id: string
+          loja_id: string
+          modelo_slug: string | null
+          linha: string | null
+          capacidade_gb: number | null
+          nome: string
+          whatsapp: string
+          observacao: string | null
+          criado_em: string
+          avisado_em: string | null
+        }
+        Insert: never
+        Update: { avisado_em?: string | null }
+        Relationships: []
+      }
+      vitrine_eventos: {
+        Row: {
+          id: number
+          loja_id: string
+          vitrine_aparelho_id: string | null
+          tipo: 'visita' | 'whatsapp'
+          origem: 'bio' | 'story' | 'whatsapp' | 'direto' | 'outro'
+          criado_em: string
+        }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+      vitrine_pendencias: {
+        Row: { aparelho_id: string; loja_id: string; nome: string | null; motivo: string; criado_em: string }
+        Insert: never
+        Update: never
+        Relationships: []
+      }
+    }
     Views: {
       catalogo_publico: {
         Row: {
@@ -1410,6 +1601,7 @@ export type Database = {
         Returns: string
       }
       phoneitz_tem_acesso_loja: { Args: { p_loja_id: string }; Returns: boolean }
+      vitrine_ligar: { Args: { p_slug: string; p_nome_publico: string; p_cidade?: string | null }; Returns: string }
       phoneitz_criar_convite_loja: { Args: never; Returns: string }
       phoneitz_aceitar_convite_loja: { Args: { p_codigo: string }; Returns: string }
       phoneitz_segredo_push: { Args: { p_nome: string }; Returns: string }
