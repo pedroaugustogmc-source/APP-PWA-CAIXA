@@ -1,0 +1,639 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import { LoadingSpinner } from '../components/LoadingSpinner'
+import { ErrorMessage } from '../components/ErrorMessage'
+import { Button } from '../components/Button'
+import { Card, CardLabel } from '../components/Card'
+import { Field, inputClass } from '../components/Field'
+import { useVitrine } from '../hooks/useVitrine'
+import {
+  apagarFoto,
+  enviarFoto,
+  reordenarFotos,
+  salvarAparelhoVitrine,
+  urlFoto,
+  type AtualizacaoAparelho,
+  type VitrineAparelho,
+  type VitrineFoto,
+} from '../lib/vitrineApi'
+import {
+  centavosParaCampo,
+  faltaParaPublicar,
+  formatarCentavos,
+  hojeNoBrasil,
+  lerPecas,
+  lerReais,
+  rotuloCapacidade,
+  ROTULO_ACOMPANHA,
+  ROTULO_ESTADO,
+  ROTULO_PECA,
+  ROTULO_PECA_STATUS,
+  ROTULO_STATUS,
+  type Acompanha,
+  type Chip,
+  type Estado,
+  type Peca,
+  type PecaNome,
+  type PecaStatus,
+  type StatusVitrine,
+  type Versao,
+} from '../lib/vitrine'
+import { custoTotalAparelho } from '../lib/calculations'
+
+const CAPACIDADES = [64, 128, 256, 512, 1024]
+
+interface Formulario {
+  modelo_slug: string
+  capacidade_gb: number
+  cor: string
+  condicao: 'seminovo' | 'lacrado'
+  versao: Versao | null
+  chip: Chip | null
+  estado: Estado | null
+  detalhe_estado: string
+  bateria_saude: string
+  bateria_ciclos: string
+  face_id_ok: boolean | null
+  face_id_detalhe: string
+  pecas: Peca[]
+  foto_caixa_ok: boolean
+  imei_consultado: boolean
+  imei_consultado_em: string
+  acompanha: Acompanha[]
+  preco: string
+}
+
+function formularioDe(a: VitrineAparelho): Formulario {
+  return {
+    modelo_slug: a.modelo_slug,
+    capacidade_gb: a.capacidade_gb,
+    cor: a.cor === 'A conferir' ? '' : a.cor,
+    condicao: a.condicao,
+    versao: a.versao,
+    chip: a.chip,
+    estado: a.estado,
+    detalhe_estado: a.detalhe_estado ?? '',
+    bateria_saude: a.bateria_saude?.toString() ?? '',
+    bateria_ciclos: a.bateria_ciclos?.toString() ?? '',
+    face_id_ok: a.face_id_ok,
+    face_id_detalhe: a.face_id_detalhe ?? '',
+    pecas: lerPecas(a.pecas),
+    foto_caixa_ok: a.foto_caixa_ok,
+    imei_consultado: a.imei_consultado,
+    imei_consultado_em: a.imei_consultado_em ?? '',
+    acompanha: a.acompanha.filter((x): x is Acompanha => x in ROTULO_ACOMPANHA),
+    preco: centavosParaCampo(a.preco_centavos),
+  }
+}
+
+/** Converte o formulário no que vai para o banco. Devolve o erro de digitação, se houver. */
+function paraBanco(f: Formulario): { dados: AtualizacaoAparelho; erro: string | null } {
+  const inteiro = (t: string, min: number, max: number) => {
+    if (!t.trim()) return null
+    const n = Number(t)
+    return Number.isInteger(n) && n >= min && n <= max ? n : NaN
+  }
+  const bateria = f.condicao === 'seminovo' ? inteiro(f.bateria_saude, 1, 100) : null
+  const ciclos = f.condicao === 'seminovo' ? inteiro(f.bateria_ciclos, 0, 5000) : null
+  const preco = f.preco.trim() ? lerReais(f.preco) : null
+  if (Number.isNaN(bateria)) return { dados: {}, erro: 'Saúde da bateria: um número de 1 a 100.' }
+  if (Number.isNaN(ciclos)) return { dados: {}, erro: 'Ciclos da bateria: um número de 0 a 5000.' }
+  if (f.preco.trim() && (preco === null || preco < 1000)) return { dados: {}, erro: 'Preço com formato inválido. Escreva assim: 2.390 ou 2.390,50.' }
+  if (f.cor.trim().length > 0 && f.cor.trim().length < 2) return { dados: {}, erro: 'Escreva a cor por extenso.' }
+  const seminovo = f.condicao === 'seminovo'
+  return {
+    erro: null,
+    dados: {
+      modelo_slug: f.modelo_slug,
+      capacidade_gb: f.capacidade_gb,
+      cor: f.cor.trim() || 'A conferir',
+      condicao: f.condicao,
+      versao: f.versao,
+      chip: f.chip,
+      estado: seminovo ? f.estado : null,
+      detalhe_estado: seminovo ? f.detalhe_estado.trim() || null : null,
+      bateria_saude: bateria,
+      bateria_ciclos: ciclos,
+      face_id_ok: seminovo ? f.face_id_ok : null,
+      face_id_detalhe: seminovo && f.face_id_ok === false ? f.face_id_detalhe.trim() || null : null,
+      pecas: seminovo ? (f.pecas as unknown as AtualizacaoAparelho['pecas']) : [],
+      foto_caixa_ok: !seminovo && f.foto_caixa_ok,
+      imei_consultado: f.imei_consultado,
+      imei_consultado_em: f.imei_consultado ? f.imei_consultado_em || null : null,
+      acompanha: f.acompanha,
+      preco_centavos: preco,
+    },
+  }
+}
+
+export function VitrineAparelhoPage() {
+  const { id } = useParams<{ id: string }>()
+  const v = useVitrine()
+  const a = v.painel?.aparelhos.find((x) => x.id === id) ?? null
+  const fotos = useMemo(() => (v.painel?.fotos ?? []).filter((f) => f.vitrine_aparelho_id === id), [v.painel, id])
+  const [f, setF] = useState<Formulario | null>(null)
+  const carregadoDe = useRef<string | null>(null)
+
+  useEffect(() => {
+    // Preenche o formulário uma vez por aparelho; recarregar fotos não apaga o que a pessoa está digitando.
+    if (a && carregadoDe.current !== a.id) {
+      carregadoDe.current = a.id
+      setF(formularioDe(a))
+    }
+  }, [a])
+
+  if (v.carregando && !v.painel) return <LoadingSpinner />
+  if (!a || !f || !v.painel || !v.config) {
+    return (
+      <div className="space-y-3">
+        <Voltar />
+        {v.erro ? <ErrorMessage message={v.erro} /> : <p className="text-sm text-slate-500">Aparelho não encontrado na vitrine.</p>}
+      </div>
+    )
+  }
+
+  const estoque = v.painel.estoque.get(a.aparelho_id)
+  const custo = estoque ? custoTotalAparelho(estoque).toNumber() : null
+  const marca = v.config.marca_nas_fotos ? { texto: v.config.nome_publico, simbolo: v.config.slug === 'phoneitz' } : null
+  const nomeModelo = v.painel.modelos.get(f.modelo_slug)?.nome ?? f.modelo_slug
+
+  return (
+    <div className="space-y-4 pb-24">
+      <Voltar />
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-xs font-semibold text-slate-400">{a.codigo}</p>
+          <h2 className="text-lg font-bold text-slate-900">
+            {nomeModelo} {rotuloCapacidade(f.capacidade_gb)} {f.cor}
+          </h2>
+          {estoque && <p className="text-xs text-slate-500">No estoque: {estoque.nome}</p>}
+        </div>
+        <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">{ROTULO_STATUS[a.status]}</span>
+      </div>
+
+      <Fotos aparelho={a} fotos={fotos} marca={marca} publicado={a.status !== 'rascunho'} aoMudar={v.recarregar} />
+
+      <Formulario
+        a={a}
+        f={f}
+        setF={setF}
+        qtdFotos={fotos.length}
+        custo={custo}
+        precoSugerido={estoque?.preco_sugerido ?? null}
+        lucroMinimo={v.privado?.lucro_minimo_centavos ?? null}
+        modelos={[...v.painel.modelos.values()].filter((m) => m.ativo || m.slug === f.modelo_slug)}
+        aoSalvar={v.recarregar}
+      />
+    </div>
+  )
+}
+
+function Voltar() {
+  return (
+    <Link to="/estoque/vitrine" className="inline-block text-sm font-semibold text-slate-500 hover:text-slate-900">
+      ← Vitrine
+    </Link>
+  )
+}
+
+function Fotos({
+  aparelho,
+  fotos,
+  marca,
+  publicado,
+  aoMudar,
+}: {
+  aparelho: VitrineAparelho
+  fotos: VitrineFoto[]
+  marca: { texto: string; simbolo: boolean } | null
+  publicado: boolean
+  aoMudar: () => Promise<void>
+}) {
+  const [progresso, setProgresso] = useState<string | null>(null)
+  const [erro, setErro] = useState<string | null>(null)
+  const entrada = useRef<HTMLInputElement>(null)
+  const ocupado = progresso !== null
+
+  async function adicionar(arquivos: FileList | null) {
+    if (!arquivos?.length) return
+    setErro(null)
+    const lista = [...arquivos].slice(0, 12)
+    let proxima = fotos.length ? Math.max(...fotos.map((x) => x.ordem)) + 1 : 0
+    for (const [i, arq] of lista.entries()) {
+      setProgresso(`Preparando e enviando ${i + 1} de ${lista.length}…`)
+      const r = await enviarFoto(aparelho, arq, proxima++, marca)
+      if (r.erro) {
+        setErro(`Foto ${i + 1}: ${r.erro}`)
+        break
+      }
+    }
+    setProgresso(null)
+    if (entrada.current) entrada.current.value = ''
+    await aoMudar()
+  }
+
+  async function mover(i: number, direcao: -1 | 1) {
+    const nova = [...fotos]
+    const j = i + direcao
+    if (j < 0 || j >= nova.length) return
+    ;[nova[i], nova[j]] = [nova[j]!, nova[i]!]
+    setProgresso('Salvando a ordem…')
+    const r = await reordenarFotos(nova)
+    setProgresso(null)
+    if (r.erro) setErro(r.erro)
+    await aoMudar()
+  }
+
+  async function apagar(foto: VitrineFoto) {
+    if (publicado && fotos.length <= 3) {
+      setErro('Aparelho publicado precisa de pelo menos 3 fotos. Coloque outra antes de apagar esta.')
+      return
+    }
+    if (!confirm('Apagar esta foto?')) return
+    setProgresso('Apagando…')
+    const r = await apagarFoto(foto)
+    setProgresso(null)
+    if (r.erro) setErro(r.erro)
+    await aoMudar()
+  }
+
+  return (
+    <Card>
+      <CardLabel>Fotos ({fotos.length})</CardLabel>
+      <p className="mb-3 text-xs text-slate-500">
+        A primeira é a capa. Só foto real do aparelho, fundo neutro e boa luz. As fotos saem no formato vertical da vitrine
+        {marca ? `, com a marca ${marca.texto}` : ', sem marca'}, e a localização do celular é apagada.
+      </p>
+      {fotos.length > 0 && (
+        <ul className="mb-3 grid grid-cols-3 gap-2">
+          {fotos.map((foto, i) => (
+            <li key={foto.id} className="overflow-hidden rounded-lg border border-slate-200">
+              <img src={urlFoto(foto.caminho_miniatura)} alt={`Foto ${i + 1}`} className="aspect-[4/5] w-full object-cover" />
+              <div className="flex justify-between bg-white px-1 py-1">
+                <button type="button" aria-label="Mover para a esquerda" disabled={ocupado || i === 0} onClick={() => mover(i, -1)} className="px-2 text-slate-500 disabled:opacity-30">
+                  ←
+                </button>
+                <button type="button" aria-label="Apagar foto" disabled={ocupado} onClick={() => apagar(foto)} className="px-2 text-xs font-semibold text-loss disabled:opacity-30">
+                  Apagar
+                </button>
+                <button type="button" aria-label="Mover para a direita" disabled={ocupado || i === fotos.length - 1} onClick={() => mover(i, 1)} className="px-2 text-slate-500 disabled:opacity-30">
+                  →
+                </button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <input
+        ref={entrada}
+        type="file"
+        accept="image/*,.heic,.heif"
+        multiple
+        className="hidden"
+        onChange={(e) => adicionar(e.target.files)}
+      />
+      {erro && <ErrorMessage message={erro} />}
+      <Button fullWidth disabled={ocupado} onClick={() => entrada.current?.click()} className="mt-2">
+        {progresso ?? 'Adicionar fotos'}
+      </Button>
+    </Card>
+  )
+}
+
+function Escolha({ ativo, onClick, children }: { ativo: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={ativo}
+      onClick={onClick}
+      className={`min-h-11 rounded-lg border px-3 py-2 text-left text-sm transition-colors ${
+        ativo ? 'border-brand bg-brand/5 font-semibold text-slate-900' : 'border-slate-300 bg-white text-slate-700 hover:border-slate-400'
+      }`}
+    >
+      {children}
+    </button>
+  )
+}
+
+function Marcar({ marcado, onChange, children }: { marcado: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
+  return (
+    <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 has-[:checked]:border-brand has-[:checked]:bg-brand/5">
+      <input type="checkbox" checked={marcado} onChange={(e) => onChange(e.target.checked)} className="size-4 accent-[#ad5c2f]" />
+      {children}
+    </label>
+  )
+}
+
+function Formulario({
+  a,
+  f,
+  setF,
+  qtdFotos,
+  custo,
+  precoSugerido,
+  lucroMinimo,
+  modelos,
+  aoSalvar,
+}: {
+  a: VitrineAparelho
+  f: Formulario
+  setF: (f: Formulario) => void
+  qtdFotos: number
+  custo: number | null
+  precoSugerido: number | null
+  lucroMinimo: number | null
+  modelos: { slug: string; nome: string }[]
+  aoSalvar: () => Promise<void>
+}) {
+  const [ocupado, setOcupado] = useState(false)
+  const [msg, setMsg] = useState<{ tipo: 'ok' | 'erro'; texto: string; falta?: string[] } | null>(null)
+  const mudar = (p: Partial<Formulario>) => setF({ ...f, ...p })
+  const seminovo = f.condicao === 'seminovo'
+  const hoje = hojeNoBrasil()
+
+  const precoC = f.preco.trim() ? lerReais(f.preco) : null
+  const lucro = precoC !== null && custo !== null ? precoC - Math.round(custo * 100) : null
+  const convertido = paraBanco(f)
+  const faltando = convertido.erro ? [] : faltaParaPublicar({ ...a, ...convertido.dados } as VitrineAparelho, qtdFotos)
+
+  async function salvar(novoStatus?: StatusVitrine) {
+    setMsg(null)
+    if (convertido.erro) return setMsg({ tipo: 'erro', texto: convertido.erro })
+    if (novoStatus === 'disponivel' && a.status === 'rascunho' && faltando.length) {
+      return setMsg({ tipo: 'erro', texto: 'Falta preencher antes de publicar.', falta: faltando })
+    }
+    setOcupado(true)
+    const r = await salvarAparelhoVitrine(a.id, novoStatus ? { ...convertido.dados, status: novoStatus } : convertido.dados)
+    setOcupado(false)
+    if (r.erro) return setMsg({ tipo: 'erro', texto: r.erro, falta: r.falta })
+    const textos: Partial<Record<StatusVitrine, string>> = {
+      disponivel: a.status === 'rascunho' ? 'Publicado.' : 'Voltou a aparecer como disponível.',
+      reservado: 'Marcado como reservado.',
+      rascunho: 'Saiu do site e voltou para rascunho.',
+    }
+    setMsg({ tipo: 'ok', texto: (novoStatus && textos[novoStatus]) || 'Salvo.' })
+    await aoSalvar()
+  }
+
+  const mudarPeca = (i: number, p: Partial<Peca>) => mudar({ pecas: f.pecas.map((x, j) => (j === i ? { ...x, ...p } : x)) })
+
+  return (
+    <>
+      <Card>
+        <CardLabel>Aparelho</CardLabel>
+        <div className="space-y-3">
+          <Field label="Modelo">
+            <select className={inputClass} value={f.modelo_slug} onChange={(e) => mudar({ modelo_slug: e.target.value })}>
+              {modelos.map((m) => (
+                <option key={m.slug} value={m.slug}>
+                  {m.nome}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Capacidade">
+              <select className={inputClass} value={f.capacidade_gb} onChange={(e) => mudar({ capacidade_gb: Number(e.target.value) })}>
+                {CAPACIDADES.map((c) => (
+                  <option key={c} value={c}>
+                    {rotuloCapacidade(c)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Cor">
+              <input className={inputClass} value={f.cor} maxLength={40} placeholder="Ex.: Meia-noite" onChange={(e) => mudar({ cor: e.target.value })} />
+            </Field>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Escolha ativo={seminovo} onClick={() => mudar({ condicao: 'seminovo' })}>
+              Seminovo
+            </Escolha>
+            <Escolha ativo={!seminovo} onClick={() => mudar({ condicao: 'lacrado' })}>
+              Lacrado
+            </Escolha>
+          </div>
+          <p className="text-sm font-medium text-slate-700">Versão</p>
+          <div className="grid grid-cols-2 gap-2">
+            <Escolha ativo={f.versao === 'brasil'} onClick={() => mudar({ versao: 'brasil' })}>
+              Brasil
+            </Escolha>
+            <Escolha ativo={f.versao === 'importado'} onClick={() => mudar({ versao: 'importado' })}>
+              Importado
+            </Escolha>
+          </div>
+          <p className="text-sm font-medium text-slate-700">Chip</p>
+          <div className="grid grid-cols-2 gap-2">
+            <Escolha ativo={f.chip === 'fisico_esim'} onClick={() => mudar({ chip: 'fisico_esim' })}>
+              Chip físico e eSIM
+            </Escolha>
+            <Escolha ativo={f.chip === 'so_esim'} onClick={() => mudar({ chip: 'so_esim' })}>
+              Só eSIM
+            </Escolha>
+          </div>
+          <p className="text-xs text-slate-500">Modelos dos Estados Unidos a partir do iPhone 14 são só eSIM.</p>
+        </div>
+      </Card>
+
+      {seminovo ? (
+        <Card>
+          <CardLabel>Estado e bateria</CardLabel>
+          <div className="space-y-3">
+            <div className="grid gap-2">
+              {(Object.keys(ROTULO_ESTADO) as Estado[]).map((e) => (
+                <Escolha key={e} ativo={f.estado === e} onClick={() => mudar({ estado: e })}>
+                  {ROTULO_ESTADO[e]}
+                </Escolha>
+              ))}
+            </div>
+            <Field label="Detalhe do estado (o que só quem está com ele na mão sabe)">
+              <textarea
+                className={inputClass}
+                rows={2}
+                maxLength={240}
+                placeholder="Ex.: risquinho leve perto da câmera"
+                value={f.detalhe_estado}
+                onChange={(e) => mudar({ detalhe_estado: e.target.value })}
+              />
+            </Field>
+            <div className="grid grid-cols-2 gap-3">
+              <Field label="Saúde da bateria (%)">
+                <input className={inputClass} inputMode="numeric" value={f.bateria_saude} onChange={(e) => mudar({ bateria_saude: e.target.value.replace(/\D/g, '') })} />
+              </Field>
+              <Field label="Ciclos (opcional)">
+                <input className={inputClass} inputMode="numeric" value={f.bateria_ciclos} onChange={(e) => mudar({ bateria_ciclos: e.target.value.replace(/\D/g, '') })} />
+              </Field>
+            </div>
+            <p className="text-sm font-medium text-slate-700">Face ID</p>
+            <div className="grid grid-cols-2 gap-2">
+              <Escolha ativo={f.face_id_ok === true} onClick={() => mudar({ face_id_ok: true })}>
+                Funcionando
+              </Escolha>
+              <Escolha ativo={f.face_id_ok === false} onClick={() => mudar({ face_id_ok: false })}>
+                Não funciona
+              </Escolha>
+            </div>
+            {f.face_id_ok === false && (
+              <Field label="Detalhe do Face ID">
+                <input className={inputClass} maxLength={240} value={f.face_id_detalhe} onChange={(e) => mudar({ face_id_detalhe: e.target.value })} />
+              </Field>
+            )}
+            <p className="text-sm font-medium text-slate-700">Peças trocadas</p>
+            <p className="text-xs text-slate-500">Copie do iPhone: Ajustes › Geral › Sobre › Peças e Serviços. Se não aparece, não há peça trocada.</p>
+            {f.pecas.length === 0 && <p className="text-sm text-slate-600">Nenhuma peça trocada.</p>}
+            {f.pecas.map((p, i) => (
+              <div key={i} className="grid grid-cols-[1fr_1fr_auto] gap-2">
+                <select aria-label="Peça" className={inputClass} value={p.peca} onChange={(e) => mudarPeca(i, { peca: e.target.value as PecaNome })}>
+                  {(Object.keys(ROTULO_PECA) as PecaNome[]).map((k) => (
+                    <option key={k} value={k}>
+                      {ROTULO_PECA[k]}
+                    </option>
+                  ))}
+                </select>
+                <select aria-label="Como aparece" className={inputClass} value={p.status} onChange={(e) => mudarPeca(i, { status: e.target.value as PecaStatus })}>
+                  {(Object.keys(ROTULO_PECA_STATUS) as PecaStatus[]).map((k) => (
+                    <option key={k} value={k}>
+                      {ROTULO_PECA_STATUS[k].replace(/^peça /, '')}
+                    </option>
+                  ))}
+                </select>
+                <Button size="sm" onClick={() => mudar({ pecas: f.pecas.filter((_, j) => j !== i) })}>
+                  Tirar
+                </Button>
+              </div>
+            ))}
+            <Button size="sm" onClick={() => mudar({ pecas: [...f.pecas, { peca: 'tela', status: 'nao_original' }] })}>
+              Adicionar peça trocada
+            </Button>
+          </div>
+        </Card>
+      ) : (
+        <Card>
+          <CardLabel>Lacrado</CardLabel>
+          <Marcar marcado={f.foto_caixa_ok} onChange={(x) => mudar({ foto_caixa_ok: x })}>
+            Coloquei uma foto da caixa lacrada (com o IMEI coberto)
+          </Marcar>
+        </Card>
+      )}
+
+      <Card>
+        <CardLabel>Procedência</CardLabel>
+        <div className="space-y-3">
+          <Marcar
+            marcado={f.imei_consultado}
+            onChange={(x) => mudar({ imei_consultado: x, imei_consultado_em: x && !f.imei_consultado_em ? hoje : f.imei_consultado_em })}
+          >
+            IMEI consultado na Anatel e regular
+          </Marcar>
+          {f.imei_consultado && (
+            <Field label="Data da consulta">
+              <input type="date" className={inputClass} max={hoje} value={f.imei_consultado_em} onChange={(e) => mudar({ imei_consultado_em: e.target.value })} />
+            </Field>
+          )}
+          <p className="text-sm font-medium text-slate-700">Acompanha</p>
+          <div className="grid grid-cols-2 gap-2">
+            {(Object.keys(ROTULO_ACOMPANHA) as Acompanha[]).map((k) => (
+              <Marcar
+                key={k}
+                marcado={f.acompanha.includes(k)}
+                onChange={(x) => mudar({ acompanha: x ? [...f.acompanha, k] : f.acompanha.filter((y) => y !== k) })}
+              >
+                {ROTULO_ACOMPANHA[k]}
+              </Marcar>
+            ))}
+          </div>
+        </div>
+      </Card>
+
+      <Card>
+        <CardLabel>Preço</CardLabel>
+        <div className="space-y-2">
+          <Field label="Preço à vista no site (R$)">
+            <input className={inputClass} inputMode="decimal" placeholder="2.390" value={f.preco} onChange={(e) => mudar({ preco: e.target.value })} />
+          </Field>
+          {precoSugerido !== null && precoC === null && (
+            <button type="button" onClick={() => mudar({ preco: centavosParaCampo(Math.round(precoSugerido * 100)) })} className="text-xs font-semibold text-brand">
+              Usar o preço sugerido do estoque ({formatarCentavos(Math.round(precoSugerido * 100))})
+            </button>
+          )}
+          {f.preco.trim() && precoC === null && <p className="text-xs text-loss">Formato inválido. Escreva assim: 2.390 ou 2.390,50.</p>}
+          {custo !== null && (
+            <p className="text-xs text-slate-500">Custo total no estoque: {formatarCentavos(Math.round(custo * 100))} (só você vê).</p>
+          )}
+          {lucro !== null && (
+            <p
+              className={`rounded-lg px-3 py-2 text-sm ${
+                lucro < 0 || (lucroMinimo !== null && lucro < lucroMinimo) ? 'bg-loss/5 text-loss' : 'bg-emerald-50 text-emerald-800'
+              }`}
+            >
+              {lucro < 0 ? (
+                <>Preço {formatarCentavos(-lucro)} abaixo do que você pagou.</>
+              ) : (
+                <>
+                  Lucro bruto no Pix: <strong>{formatarCentavos(lucro)}</strong>
+                  {lucroMinimo !== null && lucro < lucroMinimo && ` (abaixo do mínimo de ${formatarCentavos(lucroMinimo)})`}
+                </>
+              )}
+            </p>
+          )}
+        </div>
+      </Card>
+
+      {a.status === 'rascunho' && faltando.length > 0 && (
+        <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">Para publicar ainda falta: {faltando.join(', ')}.</p>
+      )}
+
+      <div className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-30 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur-sm">
+        <div className="mx-auto max-w-md space-y-2">
+          {msg && (
+            <div
+              role="status"
+              className={`rounded-lg px-3 py-2 text-sm ${msg.tipo === 'ok' ? 'bg-emerald-50 text-emerald-800' : 'bg-loss/5 text-loss'}`}
+            >
+              {msg.texto}
+              {msg.falta && msg.falta.length > 0 && <span className="block text-xs">Falta: {msg.falta.join(', ')}.</span>}
+            </div>
+          )}
+          {a.status === 'rascunho' && (
+            <div className="grid grid-cols-[auto_1fr] gap-2">
+              <Button disabled={ocupado} onClick={() => salvar()}>
+                Salvar
+              </Button>
+              <Button variant="primary" disabled={ocupado} onClick={() => salvar('disponivel')}>
+                {ocupado ? 'Salvando…' : 'Salvar e publicar'}
+              </Button>
+            </div>
+          )}
+          {a.status === 'disponivel' && (
+            <div className="grid grid-cols-3 gap-2">
+              <Button size="sm" disabled={ocupado} onClick={() => confirm('Tirar este aparelho do site?') && salvar('rascunho')}>
+                Tirar do site
+              </Button>
+              <Button size="sm" disabled={ocupado} onClick={() => salvar('reservado')}>
+                Reservar
+              </Button>
+              <Button size="sm" variant="primary" disabled={ocupado} onClick={() => salvar()}>
+                Salvar
+              </Button>
+            </div>
+          )}
+          {a.status === 'reservado' && (
+            <div className="grid grid-cols-2 gap-2">
+              <Button size="sm" disabled={ocupado} onClick={() => salvar('disponivel')}>
+                Tirar a reserva
+              </Button>
+              <Button size="sm" variant="primary" disabled={ocupado} onClick={() => salvar()}>
+                Salvar
+              </Button>
+            </div>
+          )}
+          {a.status === 'vendido' && (
+            <Button variant="primary" fullWidth disabled={ocupado} onClick={() => salvar()}>
+              Salvar
+            </Button>
+          )}
+        </div>
+      </div>
+    </>
+  )
+}
