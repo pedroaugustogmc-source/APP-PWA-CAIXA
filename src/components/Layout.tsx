@@ -1,4 +1,5 @@
 import { NavLink, Outlet } from 'react-router-dom'
+import { Marca } from './Marca'
 import { useAuth } from '../hooks/useAuth'
 import { IconCart, IconHome, IconSettings, IconTag, IconWallet } from './icons'
 import { SyncStatusBadge } from './SyncStatusBadge'
@@ -18,8 +19,9 @@ export function Layout() {
     <div className="flex min-h-[100dvh] flex-col bg-slate-50">
       <header className="sticky top-0 z-40 flex items-center justify-between border-b border-slate-200 bg-white/80 px-4 py-3 backdrop-blur-sm">
         <div className="flex items-center gap-2">
-          <img src="/logo-mark.png" alt="PHONEITZ" className="h-7 w-7 rounded-lg border border-slate-200/70 object-cover" />
-          <h1 className="text-lg font-bold text-slate-900">PHONEITZ</h1>
+          <h1 aria-label="PhoneItz">
+            <Marca />
+          </h1>
         </div>
         <div className="flex items-center gap-3">
           <SyncStatusBadge />

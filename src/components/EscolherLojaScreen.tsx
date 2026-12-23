@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { Marca } from './Marca'
 import { useAuth } from '../hooks/useAuth'
 import { Field, inputClass } from './Field'
 import { ErrorMessage } from './ErrorMessage'
@@ -41,8 +42,10 @@ export function EscolherLojaScreen() {
     <div className="flex min-h-[100dvh] items-center justify-center bg-slate-50 px-4">
       <div className="w-full max-w-sm">
         <div className="mb-8 flex flex-col items-center">
-          <img src="/logo-mark.png" alt="PHONEITZ" className="mb-4 h-14 w-14 rounded-xl border border-slate-200/70 object-cover shadow-sm" />
-          <h1 className="text-center text-2xl font-bold text-slate-900">Bem-vindo ao PHONEITZ</h1>
+          <div className="mb-4">
+            <Marca tamanho="grande" />
+          </div>
+          <h1 className="text-center text-2xl font-bold text-slate-900">Bem-vindo</h1>
           <p className="mt-1 text-center text-sm text-slate-500">Antes de começar, precisamos saber uma coisa</p>
         </div>
 
