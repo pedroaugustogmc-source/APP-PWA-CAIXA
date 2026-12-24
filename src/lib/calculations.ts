@@ -9,11 +9,12 @@ import { somar, toMoney, type MoneyInput } from './money'
  * number) só aparece em contagem de dias/meses, nunca em dinheiro.
  */
 
-export function somaCustosExtras(extras: CustoExtra[]): Decimal {
-  return somar(extras.map((extra) => extra.valor))
+export function somaCustosExtras(extras: CustoExtra[] | null | undefined): Decimal {
+  // Dado antigo ou incompleto sem a lista: conta como sem custo extra, nunca quebra a tela.
+  return somar((extras ?? []).map((extra) => extra.valor))
 }
 
-export function custoTotalAparelho(aparelho: { custo_compra: MoneyInput; custos_extras: CustoExtra[] }): Decimal {
+export function custoTotalAparelho(aparelho: { custo_compra: MoneyInput; custos_extras: CustoExtra[] | null | undefined }): Decimal {
   return toMoney(aparelho.custo_compra).plus(somaCustosExtras(aparelho.custos_extras))
 }
 

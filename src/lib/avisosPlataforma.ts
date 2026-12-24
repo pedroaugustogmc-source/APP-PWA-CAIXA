@@ -43,6 +43,10 @@ export interface AvisoPlataforma {
   /** Aviso que o próprio lojista programou: ganha o botão "Feito". */
   programadoId?: string
   repetir?: RepeticaoAviso
+  /** Reserva esquecida: ganha os botões Voltar para disponível, Vendido e Manter reservado. */
+  reserva?: { vitrineId: string; aparelhoId: string; codigo: string }
+  /** Parado no site com sugestão de preço: ganha "Baixar para R$ X" e "Outro preço". */
+  baixa?: { vitrineId: string; codigo: string; nome: string; atual: number; sugerido: number | null; lucro: number | null; lucroMinimo: number }
 }
 
 export interface AvisoProgramado {
@@ -74,8 +78,11 @@ export interface EntradaAvisos {
   loja: {
     rascunhos: number
     pendencias: { aparelho_id: string; nome: string | null; motivo: string }[]
-    reservasEsquecidas: { id: string; codigo: string; nome: string; reservado_em: string | null }[]
+    reservasEsquecidas: { id: string; aparelho_id?: string; codigo: string; nome: string; reservado_em: string | null }[]
     clientes: { aviso: AvisoNaTela; oque: string }[]
+    /** Parados no site com a sugestão já calculada (mesma regra da Loja). */
+    paradosNoSite?: { id: string; codigo: string; nome: string; publicado_em: string | null; dias: number; atual: number; sugerido: number | null; lucro: number | null }[]
+    lucroMinimo?: number
     desfechos: AvisoDeDesfecho[]
     whatsappFaltando: boolean
     taxasFaltando?: boolean
@@ -98,6 +105,12 @@ export function diasEntre(de: string, ate: string): number {
 export function dataCurta(iso: string): string {
   const [, m, d] = iso.slice(0, 10).split('-')
   return `${d}/${m}`
+}
+
+/** Centavos em reais sem os centavos quando redondo: R$ 2.700. */
+export function reaisCurto(centavos: number): string {
+  const v = centavos / 100
+  return v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 })
 }
 
 export function reais(valor: number): string {
@@ -181,11 +194,10 @@ export function montarAvisos(e: EntradaAvisos): AvisoPlataforma[] {
         chave: `reserva:${r.id}`,
         area: 'loja',
         nivel: 'atencao',
-        titulo: 'Reserva esquecida',
-        texto: `${r.codigo} ${r.nome} está reservado há mais de 24 horas. Volte para disponível ou marque como vendido.`,
+        titulo: 'Reserva esquecida (mais de 24 horas)',
+        texto: `${r.codigo} ${r.nome} · reservado ${r.reservado_em ? tempoRelativo(r.reservado_em, e.agora) : 'há mais de 24 horas'}`,
         quando: r.reservado_em ?? new Date(e.agora).toISOString(),
-        link: '/estoque/vitrine',
-        rotuloLink: 'Abrir a loja',
+        ...(r.aparelho_id ? { reserva: { vitrineId: r.id, aparelhoId: r.aparelho_id, codigo: r.codigo } } : { link: '/estoque/vitrine', rotuloLink: 'Abrir a loja' }),
       })
     }
     for (const p of e.loja.pendencias) {
@@ -198,6 +210,23 @@ export function montarAvisos(e: EntradaAvisos): AvisoPlataforma[] {
         quando: new Date(e.agora).toISOString(),
         link: '/estoque/aparelhos',
         rotuloLink: 'Corrigir no estoque',
+      })
+    }
+    for (const p of e.loja.paradosNoSite ?? []) {
+      const lm = e.loja.lucroMinimo ?? 25_000
+      saida.push({
+        chave: `parado-site:${p.id}`,
+        area: 'loja',
+        nivel: 'atencao',
+        titulo: `Parado no site há ${p.dias} dias: sugestão de preço`,
+        texto:
+          p.sugerido !== null
+            ? `${p.codigo} ${p.nome} · está ${reaisCurto(p.atual)}. Sugestão: ${reaisCurto(p.sugerido)}${
+                p.lucro !== null ? ` (lucro ${reaisCurto(p.lucro)}${p.lucro < lm ? ', abaixo do mínimo' : ''})` : '. Cadastre o custo no estoque para ver o lucro.'
+              }`
+            : `${p.codigo} ${p.nome} · está ${reaisCurto(p.atual)}, ${p.lucro !== null && p.lucro < 0 ? 'abaixo do' : 'no'} que você pagou. Baixar mais daria prejuízo: refaça as fotos e o vídeo e divulgue de novo.`,
+        quando: p.publicado_em ?? new Date(e.agora).toISOString(),
+        baixa: { vitrineId: p.id, codigo: p.codigo, nome: p.nome, atual: p.atual, sugerido: p.sugerido, lucro: p.lucro, lucroMinimo: lm },
       })
     }
     if (e.loja.rascunhos > 0) {
