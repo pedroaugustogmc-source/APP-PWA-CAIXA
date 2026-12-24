@@ -33,7 +33,7 @@ function registrarDiagnostico(detalhe: Record<string, unknown>) {
 }
 
 const CONDICAO_LABELS: Record<CondicaoAparelho, string> = {
-  novo: 'Novo',
+  novo: 'Lacrado',
   seminovo: 'Seminovo',
   vitrine: 'Vitrine',
   defeito: 'Com defeito',
@@ -49,6 +49,15 @@ const FORMA_PAGAMENTO_OPTIONS: { value: FormaPagamento; label: string }[] = [
   { value: 'boleto', label: 'Boleto' },
   { value: 'financiamento', label: 'Financiamento' },
 ]
+
+/** O que a tela de nova venda recebe ao terminar, para oferecer o lançamento em A receber. */
+export interface VendaConcluida {
+  vendaId?: string
+  clienteNome: string | null
+  clienteContato: string | null
+  descricao: string
+  total: number
+}
 
 interface ItemCarrinho {
   key: string
@@ -79,7 +88,7 @@ interface Props {
   /** Veio do botão "Vendido" num card de aparelho (EstoqueAparelhosPage): já entra no carrinho, só falta o preço. */
   aparelhoInicialId?: string
   onConcluir: (input: NovaVendaInput) => Promise<{ error: string | null; vendaId?: string }>
-  onSucesso: () => void
+  onSucesso: (venda?: VendaConcluida) => void
 }
 
 function itemDoAparelho(aparelho: Aparelho): ItemCarrinho {
@@ -366,7 +375,7 @@ export function NovaVendaWizard({
     setSubmitting(true)
     setError(null)
 
-    const { error } = await onConcluir({
+    const { error, vendaId } = await onConcluir({
       clienteNome: clienteNome.trim() || null,
       clienteContato: clienteContato.trim() || null,
       observacoes: observacoes.trim() || null,
@@ -401,7 +410,14 @@ export function NovaVendaWizard({
 
     setSubmitting(false)
     if (error) setError(error)
-    else onSucesso()
+    else
+      onSucesso({
+        vendaId,
+        clienteNome: clienteNome.trim() || null,
+        clienteContato: clienteContato.trim() || null,
+        descricao: `Venda: ${carrinho.map((i) => i.nome).join(', ')}`.slice(0, 140),
+        total: receitaTotal.toNumber(),
+      })
   }
 
   return (
