@@ -32,18 +32,18 @@ export function AparelhoCard({ aparelho, diasAlerta, naLoja, onAlterarStatus, on
 
   return (
     <li
-      className={`rounded-xl border bg-white p-4 shadow-sm transition-shadow hover:shadow-md ${
-        parado ? 'border-stale/40 border-l-4' : 'border-slate-200'
+      className={`rounded-3xl border bg-papel p-5 transition-colors hover:border-linha-forte ${
+        parado ? 'border-stale/40 border-l-4' : 'border-linha'
       }`}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="truncate font-semibold text-slate-900">{aparelho.nome}</p>
-          <p className="text-xs text-slate-500">
-            {aparelho.modelo}
-            {aparelho.cor ? ` · ${aparelho.cor}` : ''}
-            {aparelho.capacidade_gb ? ` · ${aparelho.capacidade_gb}GB` : ''} · {CONDICAO_LABELS[aparelho.condicao]}
-          </p>
+          {(() => {
+            // Só o que está preenchido, sem "·" sobrando quando falta modelo, cor ou capacidade.
+            const partes = [aparelho.modelo, aparelho.cor, aparelho.capacidade_gb ? `${aparelho.capacidade_gb}GB` : null, CONDICAO_LABELS[aparelho.condicao]].filter(Boolean)
+            return partes.length > 0 ? <p className="text-xs text-slate-500">{partes.join(' · ')}</p> : null
+          })()}
           <p className="text-xs text-slate-400">
             IMEI {aparelho.imei ?? 'não informado'} · custo {formatBRL(custoTotalAparelho(aparelho))}
           </p>
@@ -55,7 +55,7 @@ export function AparelhoCard({ aparelho, diasAlerta, naLoja, onAlterarStatus, on
                 type="button"
                 onClick={onEditar}
                 aria-label="Editar aparelho"
-                className="rounded-md p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+                className="rounded-full p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
               >
                 <IconEdit className="h-4 w-4" />
               </button>
@@ -63,7 +63,7 @@ export function AparelhoCard({ aparelho, diasAlerta, naLoja, onAlterarStatus, on
                 type="button"
                 onClick={onExcluir}
                 aria-label="Excluir aparelho"
-                className="rounded-md p-1.5 text-slate-400 transition-colors hover:bg-loss/10 hover:text-loss"
+                className="rounded-full p-1.5 text-slate-400 transition-colors hover:bg-loss/10 hover:text-loss"
               >
                 <IconTrash className="h-4 w-4" />
               </button>

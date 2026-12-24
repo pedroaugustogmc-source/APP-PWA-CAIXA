@@ -59,7 +59,7 @@ export function DepreciacaoModelosManager({ embutido = false }: { embutido?: boo
 
       <ul className="mb-3 space-y-2">
         {depreciacoes.map((d) => (
-          <li key={d.id} className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm">
+          <li key={d.id} className="flex items-center justify-between rounded-2xl bg-slate-50 px-3 py-2 text-sm">
             <div>
               <p className="font-medium text-slate-900">
                 {d.modelo} · {CONDICAO_LABELS[d.condicao]}
@@ -71,7 +71,7 @@ export function DepreciacaoModelosManager({ embutido = false }: { embutido?: boo
             <button
               type="button"
               onClick={() => handleRemover(d.id)}
-              className="rounded-md p-1.5 text-lg leading-none text-slate-400 transition-colors hover:bg-loss/10 hover:text-loss"
+              className="rounded-full p-1.5 text-lg leading-none text-slate-400 transition-colors hover:bg-loss/10 hover:text-loss"
               aria-label={`Remover regra de ${d.modelo}`}
             >
               ×

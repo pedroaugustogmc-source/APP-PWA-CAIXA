@@ -70,14 +70,14 @@ export function InstalarAppCard() {
             </div>
           )}
 
-          <div className="mb-3 flex rounded-lg border border-slate-200 p-1 text-[13px] font-semibold" role="group" aria-label="Seu aparelho">
+          <div className="mb-3 flex rounded-full border border-linha p-1 text-[13px] font-semibold" role="group" aria-label="Seu aparelho">
             {(['iphone', 'android', 'computador'] as Aparelho[]).map((a) => (
               <button
                 key={a}
                 type="button"
                 aria-pressed={aba === a}
                 onClick={() => setAba(a)}
-                className={`min-h-9 flex-1 rounded-md px-1 transition-colors ${aba === a ? 'bg-brand text-white' : 'text-slate-500 hover:text-slate-900'}`}
+                className={`min-h-9 flex-1 rounded-full px-1 transition-colors ${aba === a ? 'bg-brand text-white' : 'text-slate-500 hover:text-slate-900'}`}
               >
                 {ROTULO[a]}
               </button>

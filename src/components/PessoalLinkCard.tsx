@@ -26,7 +26,7 @@ export function PessoalLinkCard() {
       )}
       <Link
         to="/pessoal/renda"
-        className="block rounded-lg bg-brand px-3 py-2 text-center text-xs font-semibold text-white transition-colors hover:bg-brand-hover"
+        className="block rounded-full bg-brand px-3 py-2 text-center text-xs font-medium text-white transition-colors hover:bg-brand-hover"
       >
         Abrir
       </Link>

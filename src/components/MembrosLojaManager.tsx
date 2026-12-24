@@ -93,7 +93,7 @@ export function MembrosLojaManager({ embutido = false }: { embutido?: boolean } 
         {error && <ErrorMessage message={error} />}
 
         {codigoGerado && (
-          <div className="rounded-lg bg-slate-50 p-3 text-center">
+          <div className="rounded-2xl bg-slate-50 p-3 text-center">
             <p className="text-xs text-slate-500">Compartilhe este código com o vendedor:</p>
             <p className="mt-1 text-xl font-bold tracking-widest text-slate-900">{codigoGerado}</p>
           </div>

@@ -17,7 +17,7 @@ export function DateInput(props: Props) {
     // min-h-11, igual ao inputClass (Field.tsx): mesma altura padrão de
     // todo campo do app, não a que o <input type="date"> nativo decidir
     // sozinho dependendo do navegador/sistema.
-    <div className="flex min-h-11 items-center overflow-hidden rounded-lg border border-slate-300 bg-white transition-colors focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/15">
+    <div className="flex min-h-11 items-center overflow-hidden rounded-xl border border-linha-forte bg-papel transition-colors focus-within:border-grafite focus-within:ring-2 focus-within:ring-grafite/10">
       <input
         type="date"
         {...props}

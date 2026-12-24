@@ -58,7 +58,7 @@ function Item({
   abertoInicial?: boolean
 }) {
   return (
-    <details className="group rounded-lg bg-slate-50 open:bg-white open:ring-1 open:ring-slate-200" open={abertoInicial}>
+    <details className="group rounded-2xl bg-slate-50 open:bg-white open:ring-1 open:ring-slate-200" open={abertoInicial}>
       <summary className="flex min-h-11 cursor-pointer list-none items-start justify-between gap-3 px-3 py-2.5 [&::-webkit-details-marker]:hidden">
         <span className="min-w-0">
           <span className="block text-sm font-medium text-slate-900">{titulo}</span>
@@ -124,14 +124,14 @@ export function SimuladorParcelas() {
   return (
     <>
       {!temTaxa && (
-        <p className="rounded-lg bg-stale/10 px-3 py-2 text-xs text-slate-700">
+        <p className="rounded-2xl bg-stale/10 px-3 py-2 text-xs text-slate-700">
           Falta preencher as taxas da maquininha.{' '}
           {dono ? (
             <Link to="/estoque/vitrine/ajustes" className="font-semibold underline underline-offset-2">
-              Preencher em Vitrine › Ajustes
+              Preencher em Loja › Mais › Configurações
             </Link>
           ) : (
-            'Peça para o dono da loja preencher em Vitrine › Ajustes.'
+            'Peça para o dono da loja preencher em Loja › Mais › Configurações.'
           )}
         </p>
       )}
@@ -154,7 +154,7 @@ export function SimuladorParcelas() {
 
       {tabela.length > 0 && preco && (
         <>
-          <div className="overflow-hidden rounded-lg border border-slate-200">
+          <div className="overflow-hidden rounded-2xl border border-linha">
             <table className="w-full text-sm tabular-nums">
               <thead className="bg-slate-50 text-left text-xs text-slate-500">
                 <tr>
@@ -300,7 +300,7 @@ export function ComprovanteVenda() {
       {gerado && (
         <>
           {gerado.falta.length > 0 && (
-            <p className="rounded-lg bg-stale/10 px-3 py-2 text-xs text-slate-700">Complete antes de mandar: {gerado.falta.join(', ')}.</p>
+            <p className="rounded-2xl bg-stale/10 px-3 py-2 text-xs text-slate-700">Complete antes de mandar: {gerado.falta.join(', ')}.</p>
           )}
           <Rotulo texto="Dados do comprovante (pode completar aqui)">
             <textarea className={`${inputClass} min-h-72 font-mono text-[13px] leading-relaxed`} rows={19} value={texto} onChange={(e) => setTextoEditado(e.target.value)} />

@@ -84,7 +84,7 @@ export function ImportarCsvModal<T>({
   return (
     <Modal title={titulo} onClose={onClose}>
       <div className="space-y-4">
-        <div className="rounded-lg bg-slate-50 p-3 text-xs text-slate-500">
+        <div className="rounded-2xl bg-slate-50 p-3 text-xs text-slate-500">
           <p className="mb-1 font-semibold text-slate-700">Colunas esperadas</p>
           <p>{colunasAjuda}</p>
           <button type="button" onClick={baixarTemplate} className="mt-2 font-semibold text-slate-700 underline hover:text-slate-900">
@@ -99,7 +99,7 @@ export function ImportarCsvModal<T>({
               type="file"
               accept=".csv,text/csv"
               onChange={handleArquivo}
-              className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-lg file:border-0 file:bg-brand file:px-3 file:py-2 file:text-xs file:font-semibold file:text-white"
+              className="block w-full text-sm text-slate-600 file:mr-3 file:rounded-full file:border-0 file:bg-brand file:px-3 file:py-2 file:text-xs file:font-medium file:text-white"
             />
           </div>
         )}
@@ -119,7 +119,7 @@ export function ImportarCsvModal<T>({
             </p>
 
             {invalidos.length > 0 && (
-              <ul className="max-h-40 space-y-1 overflow-y-auto rounded-lg border border-red-100 bg-red-50 p-2 text-xs text-loss">
+              <ul className="max-h-40 space-y-1 overflow-y-auto rounded-2xl border border-red-100 bg-red-50 p-2 text-xs text-loss">
                 {invalidos.map((r) => (
                   <li key={r.linha}>
                     Linha {r.linha}: {r.erro}
@@ -136,13 +136,13 @@ export function ImportarCsvModal<T>({
 
         {resultadoFinal && (
           <div className="space-y-3">
-            <p className="rounded-lg border border-profit/25 bg-profit/5 px-3 py-2 text-sm font-medium text-profit">
+            <p className="rounded-2xl border border-profit/25 bg-profit/5 px-3 py-2 text-sm font-medium text-profit">
               {resultadoFinal.sucesso} importado(s) com sucesso.
             </p>
             {resultadoFinal.falhas.length > 0 && (
               <>
                 <p className="text-sm font-medium text-loss">{resultadoFinal.falhas.length} falharam:</p>
-                <ul className="max-h-40 space-y-1 overflow-y-auto rounded-lg border border-red-100 bg-red-50 p-2 text-xs text-loss">
+                <ul className="max-h-40 space-y-1 overflow-y-auto rounded-2xl border border-red-100 bg-red-50 p-2 text-xs text-loss">
                   {resultadoFinal.falhas.map((f) => (
                     <li key={f.linha}>
                       Linha {f.linha}: {f.erro}

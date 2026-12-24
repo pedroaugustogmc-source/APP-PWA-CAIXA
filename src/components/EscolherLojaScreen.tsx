@@ -49,7 +49,7 @@ export function EscolherLojaScreen() {
           <p className="mt-1 text-center text-sm text-slate-500">Antes de começar, precisamos saber uma coisa</p>
         </div>
 
-        <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <div className="space-y-4 rounded-3xl border border-linha bg-papel p-6">
           {modo === 'escolhendo' ? (
             <>
               <div>

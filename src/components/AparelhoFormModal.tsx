@@ -412,7 +412,7 @@ export function AparelhoFormModal({
                 <button
                   type="button"
                   onClick={() => removerCustoExtra(i)}
-                  className="shrink-0 self-center rounded-md p-1.5 text-lg leading-none text-slate-400 transition-colors hover:bg-slate-100 hover:text-loss"
+                  className="shrink-0 self-center rounded-full p-1.5 text-lg leading-none text-slate-400 transition-colors hover:bg-slate-100 hover:text-loss"
                   aria-label="Remover custo extra"
                 >
                   ×
@@ -454,7 +454,7 @@ export function AparelhoFormModal({
           Preenchido = este aparelho aparece no seu link de vitrine, visível sem login. Vazio = fica só no seu estoque interno.
         </p>
 
-        <div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2.5 text-sm text-slate-600">
+        <div className="flex items-center justify-between rounded-2xl bg-slate-50 px-3 py-2.5 text-sm text-slate-600">
           <span>Custo total do aparelho</span>
           <strong className="tabular-nums text-slate-900">{formatBRL(custoTotal)}</strong>
         </div>

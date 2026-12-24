@@ -13,8 +13,8 @@ export function AcessorioCard({ acessorio, onEditar, onExcluir }: Props) {
 
   return (
     <li
-      className={`rounded-xl border bg-white p-4 shadow-sm transition-shadow hover:shadow-md ${
-        estoqueBaixo ? 'border-stale/40 border-l-4' : 'border-slate-200'
+      className={`rounded-3xl border bg-papel p-5 transition-colors hover:border-linha-forte ${
+        estoqueBaixo ? 'border-stale/40 border-l-4' : 'border-linha'
       }`}
     >
       <div className="flex items-start justify-between gap-2">
@@ -30,7 +30,7 @@ export function AcessorioCard({ acessorio, onEditar, onExcluir }: Props) {
             type="button"
             onClick={onEditar}
             aria-label="Editar acessório"
-            className="rounded-md p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+            className="rounded-full p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
           >
             <IconEdit className="h-4 w-4" />
           </button>
@@ -38,7 +38,7 @@ export function AcessorioCard({ acessorio, onEditar, onExcluir }: Props) {
             type="button"
             onClick={onExcluir}
             aria-label="Excluir acessório"
-            className="rounded-md p-1.5 text-slate-400 transition-colors hover:bg-loss/10 hover:text-loss"
+            className="rounded-full p-1.5 text-slate-400 transition-colors hover:bg-loss/10 hover:text-loss"
           >
             <IconTrash className="h-4 w-4" />
           </button>

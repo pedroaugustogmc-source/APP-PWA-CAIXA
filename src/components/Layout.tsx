@@ -9,8 +9,9 @@ import { SyncStatusBadge } from './SyncStatusBadge'
 const TABS = [
   { to: '/', label: 'Início', Icon: IconHome },
   { to: '/estoque', label: 'Estoque', Icon: IconTag },
-  { to: '/estoque/vitrine', label: 'Loja', Icon: IconStore },
   { to: '/vendas', label: 'Vendas', Icon: IconCart },
+  // Loja no centro do menu, a 4ª de 7 (pedido do Pedro, 24/12/2026).
+  { to: '/estoque/vitrine', label: 'Loja', Icon: IconStore },
   { to: '/financeiro', label: 'Financeiro', Icon: IconWallet },
   { to: '/avisos', label: 'Avisos', Icon: IconBell },
   { to: '/config', label: 'Ajustes', Icon: IconSettings },
@@ -66,35 +67,40 @@ function LayoutComAvisos() {
           <button
             type="button"
             onClick={signOut}
-            className="rounded-md text-sm text-slate-500 transition-colors hover:text-slate-900"
+            className="rounded-full text-sm text-slate-500 transition-colors hover:text-slate-900"
           >
             Sair
           </button>
         </div>
       </header>
 
-      <main className="flex-1 overflow-y-auto px-4 py-4 pb-28 [scroll-padding-bottom:7rem]">
+      <main className="flex-1 overflow-y-auto px-4 py-4 pb-32 [scroll-padding-bottom:8rem]">
         <Outlet />
       </main>
 
-      <nav className="safe-bottom fixed inset-x-0 bottom-0 z-40 flex border-t border-slate-200 bg-white/95 backdrop-blur-sm">
+      <nav className="safe-bottom fixed inset-x-0 bottom-0 z-40 flex border-t border-linha bg-papel/95 backdrop-blur-sm">
         {TABS.map(({ to, label, Icon }) => {
           const isActive = abaAtiva(to, pathname)
+          const centro = to === '/estoque/vitrine'
           return (
             <Link
               key={to}
               to={to}
               aria-current={isActive ? 'page' : undefined}
               aria-label={to === '/avisos' && importantes > 0 ? `Avisos, ${importantes} pedindo atenção` : undefined}
-              className={`relative flex min-w-0 flex-1 flex-col items-center gap-0.5 px-0.5 py-2.5 text-[10px] transition-colors ${
-                isActive ? 'font-semibold text-brand' : 'text-slate-400 hover:text-slate-600'
+              className={`relative flex min-h-[4.25rem] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 px-0 pt-2 pb-2.5 text-[11px] transition-colors ${
+                isActive ? 'font-semibold text-grafite' : 'text-slate-500 hover:text-grafite'
               }`}
             >
-              {isActive && <span className="absolute top-0 h-0.5 w-8 rounded-full bg-brand" />}
-              <span className="relative">
-                <Icon className="h-5 w-5 shrink-0" />
+              {isActive && !centro && <span className="absolute top-0 h-0.5 w-9 rounded-full bg-grafite" />}
+              <span
+                className={`relative grid h-10 place-items-center ${
+                  centro ? `w-10 rounded-full ${isActive ? 'bg-grafite text-creme' : 'border border-linha-forte bg-papel text-grafite'}` : 'w-full'
+                }`}
+              >
+                <Icon className={`shrink-0 ${centro ? 'h-[22px] w-[22px]' : 'h-6 w-6'}`} />
                 {to === '/avisos' && importantes > 0 && (
-                  <span className="absolute -top-1.5 -right-2 grid h-4 min-w-4 place-items-center rounded-full bg-terracota px-1 text-[10px] font-semibold leading-none text-white tabular-nums">
+                  <span className="absolute top-0.5 left-1/2 ml-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-terracota px-1 text-[11px] font-semibold leading-none text-white tabular-nums">
                     {importantes > 9 ? '9+' : importantes}
                   </span>
                 )}

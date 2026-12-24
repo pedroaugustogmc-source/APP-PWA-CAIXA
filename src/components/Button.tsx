@@ -10,15 +10,15 @@ interface Props extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const VARIANT_CLASSES: Record<Variant, string> = {
-  primary: 'bg-brand text-white hover:bg-brand-hover active:bg-brand-active',
-  secondary: 'border border-slate-300 text-slate-700 hover:border-slate-400 hover:bg-slate-50 active:bg-slate-100',
-  danger: 'border border-red-200 text-loss hover:bg-red-50 active:bg-red-100',
-  ghost: 'text-slate-500 hover:text-slate-700',
+  primary: 'bg-grafite text-creme hover:bg-brand-hover active:bg-brand-active',
+  secondary: 'border border-linha-forte bg-papel text-grafite hover:border-grafite active:bg-vitrine',
+  danger: 'border border-alerta/30 bg-papel text-alerta hover:border-alerta active:bg-alerta/5',
+  ghost: 'text-suave hover:text-grafite',
 }
 
 const SIZE_CLASSES: Record<Size, string> = {
-  sm: 'min-h-9 px-3 py-1.5 text-xs',
-  md: 'min-h-11 px-4 py-2.5 text-sm',
+  sm: 'min-h-9 px-3.5 py-1.5 text-[13.5px]',
+  md: 'min-h-11 px-5 py-2.5 text-[14.5px]',
 }
 
 export function Button({
@@ -32,7 +32,7 @@ export function Button({
   return (
     <button
       type={type}
-      className={`inline-flex items-center justify-center gap-1.5 rounded-lg font-semibold transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50 ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${fullWidth ? 'w-full' : ''} ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 rounded-full font-medium transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-50 ${VARIANT_CLASSES[variant]} ${SIZE_CLASSES[size]} ${fullWidth ? 'w-full' : ''} ${className}`}
       {...rest}
     />
   )

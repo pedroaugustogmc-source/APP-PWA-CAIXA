@@ -32,7 +32,7 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
           <button
             type="button"
             onClick={onClose}
-            className="-mt-1 -mr-1 rounded-md p-1.5 text-2xl leading-none text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+            className="-mt-1 -mr-1 rounded-full p-1.5 text-2xl leading-none text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
             aria-label="Fechar"
           >
             ×
