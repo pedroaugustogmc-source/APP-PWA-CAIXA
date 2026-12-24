@@ -3,6 +3,7 @@ import { createContext, use, useEffect, useRef, useState, type ReactNode } from 
 import { mensagemErroAmigavel, mensagemErroAuth } from '../lib/erros'
 import { definirManterConectado, supabase } from '../lib/supabase'
 import { senhaVazada } from '../lib/senhaVazada'
+import { marcarDesbloqueado } from '../lib/biometria'
 
 export type LojaStatus = 'ociosa' | 'preparando' | 'pronta' | 'erro' | 'escolher'
 
@@ -174,6 +175,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // do supabase-js.
     definirManterConectado(manterConectado)
     const { error } = await supabase.auth.signInWithPassword({ email, password })
+    if (!error) marcarDesbloqueado()
     return { error: mensagemErroAuth(error) }
   }
 
