@@ -11,6 +11,9 @@ import { linhasApple, modeloApple } from '../loja/lib/catalogo-apple'
 import { proximoCodigo } from '../loja/lib/aparelho'
 import { Etapa, Opcao } from '../loja/components/comum/Opcao'
 import { lerReais } from '../loja/lib/dinheiro'
+import { BotaoLerImei } from '../components/BotaoLerImei'
+import { imeiValido, soDigitos } from '../lib/integracoes'
+import { imeiRepetido, sugerirModeloPeloImei, type AparelhoConhecido } from '../lib/imeiCamera'
 
 type Geracao = ReturnType<typeof linhasApple>[number]
 
@@ -44,6 +47,21 @@ export function VitrineNovoAparelhoPage() {
   }, [v.lojaId, v.painel])
   const codigoSugerido = useMemo(() => proximoCodigo(codigosUsados ?? []), [codigosUsados])
 
+  // Aparelhos já cadastrados: avisam IMEI repetido e sugerem o modelo pelo começo do IMEI.
+  const [conhecidos, setConhecidos] = useState<AparelhoConhecido[]>([])
+  useEffect(() => {
+    let vivo = true
+    void supabase
+      .from('aparelhos')
+      .select('id, nome, modelo, imei, imei2')
+      .then(({ data }) => {
+        if (vivo) setConhecidos((data ?? []) as AparelhoConhecido[])
+      })
+    return () => {
+      vivo = false
+    }
+  }, [])
+
   const ativos = useMemo(() => new Set([...(v.painel?.modelos.values() ?? [])].filter((m) => m.ativo).map((m) => m.slug)), [v.painel])
   // Gerações com pelo menos um modelo ativo, da mais nova para a mais antiga.
   const geracoes: Geracao[] = useMemo(
@@ -66,6 +84,24 @@ export function VitrineNovoAparelhoPage() {
   const [mudarCodigo, setMudarCodigo] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   const [salvando, setSalvando] = useState(false)
+  const [imei, setImei] = useState('')
+  const [notaImei, setNotaImei] = useState<string | null>(null)
+  const imeiDigitos = soDigitos(imei)
+  const imeiInvalido = imeiDigitos.length > 0 && !imeiValido(imeiDigitos)
+  const repetido = imeiDigitos.length === 15 && !imeiInvalido ? imeiRepetido(imeiDigitos, conhecidos) : null
+
+  function aoLerImei(lido: string) {
+    setImei(lido)
+    const s = sugerirModeloPeloImei(lido, conhecidos)
+    const gen = s ? geracoes.find((x) => x.modelos.some((mm) => mm.slug === s.modelo.slug)) : undefined
+    if (s && gen && !modelo) {
+      setGeracao(gen.slug)
+      escolherModelo(s.modelo.slug)
+      setNotaImei(`Escolhi ${s.modelo.nome} pelo começo do IMEI (igual ao ${s.igualA}). Confira.`)
+    } else {
+      setNotaImei(null)
+    }
+  }
 
   const codigoFinal = (codigo ?? codigoSugerido).trim().toUpperCase()
   const g = geracoes.find((x) => x.slug === geracao)
@@ -87,7 +123,13 @@ export function VitrineNovoAparelhoPage() {
   }
 
   const custoCentavos = custo.trim() ? lerReais(custo) : null
-  const falta = [!modelo && 'o iPhone', !capacidade && 'a capacidade', !cor.trim() && 'a cor', (custoCentavos === null || custoCentavos < 0) && 'quanto você pagou'].filter(
+  const falta = [
+    imeiInvalido && 'o IMEI certo (15 números)',
+    !modelo && 'o iPhone',
+    !capacidade && 'a capacidade',
+    !cor.trim() && 'a cor',
+    (custoCentavos === null || custoCentavos < 0) && 'quanto você pagou',
+  ].filter(
     Boolean,
   ) as string[]
   const pronto = falta.length === 0
@@ -116,6 +158,7 @@ export function VitrineNovoAparelhoPage() {
       data_compra: hojeNoBrasil(),
       custo_compra: (custoCentavos ?? 0) / 100,
       custos_extras: [],
+      imei: imeiDigitos.length === 15 && !imeiInvalido ? imeiDigitos : null,
     })
     if (error) {
       setSalvando(false)
@@ -157,6 +200,39 @@ export function VitrineNovoAparelhoPage() {
         <LoadingSpinner />
       ) : (
         <form onSubmit={continuar} className="space-y-6 rounded-3xl border border-linha bg-papel p-5 sm:p-6">
+          <Etapa titulo="IMEI" nota="Leia pela câmera e o app já escolhe o modelo quando você tiver um igual. Nunca aparece para o cliente.">
+            <div className="flex items-center gap-2">
+              <label htmlFor="n-imei" className="sr-only">
+                IMEI
+              </label>
+              <input
+                id="n-imei"
+                className={`${inputClass} flex-1 ${imeiInvalido ? 'border-loss' : ''}`}
+                inputMode="numeric"
+                autoComplete="off"
+                placeholder="15 números (opcional agora)"
+                maxLength={20}
+                value={imei}
+                onChange={(e) => {
+                  setImei(e.target.value)
+                  setNotaImei(null)
+                }}
+              />
+              <BotaoLerImei aoLer={aoLerImei} />
+            </div>
+            {imeiInvalido && <p className="mt-2 text-[13px] text-loss">Esse IMEI tem algum número errado. Confira de novo.</p>}
+            {repetido && (
+              <p className="mt-2 rounded-2xl border border-alerta/30 bg-alerta/5 px-3 py-2 text-[13px] text-alerta" data-imei-repetido>
+                Esse IMEI já está cadastrado: {repetido.nome ?? 'outro aparelho'}. Confira antes de continuar.
+              </p>
+            )}
+            {notaImei && (
+              <p className="mt-2 rounded-2xl bg-vitrine px-3 py-2 text-[13.5px] text-grafite" data-nota-imei>
+                {notaImei}
+              </p>
+            )}
+          </Etapa>
+
           <Etapa titulo="Qual iPhone?">
             <div className="grid grid-cols-4 gap-2 sm:grid-cols-5">
               {geracoes.map((x) => (

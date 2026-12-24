@@ -202,6 +202,7 @@ export function EstoqueAparelhosPage({ aba = 'todos' }: { aba?: 'todos' | 'lacra
           categorias={categorias}
           fornecedores={fornecedores}
           aparelhoInicial={aparelhoEditando}
+          conhecidos={aparelhos}
           onClose={fecharFormulario}
           onSubmit={(input, categoria, fornecedor) =>
             aparelhoEditando ? editar(aparelhoEditando.id, input) : criar(input, categoria, fornecedor)
