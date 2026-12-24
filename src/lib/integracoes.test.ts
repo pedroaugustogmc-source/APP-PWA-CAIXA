@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest'
 import {
   cpfValido,
   dadosDoComprovante,
+  camposDoComprovante,
+  textoDoComprovante,
+  faltaNoComprovante,
+  modeloDoAparelho,
   formatarCpf,
   imeiValido,
 } from './integracoes'
@@ -76,5 +80,29 @@ describe('comprovante de venda', () => {
     expect(texto).toContain('Saúde da bateria (só seminovo): \n')
     expect(texto).toContain('Pix + Dinheiro')
     expect(texto).toContain('Observações (opcional): Aparelho recebido na troca: iPhone 11, avaliado em R$ 1.000,00.')
+  })
+  it('título de cada linha é fixo; dado do registro não some; só dá para acrescentar', () => {
+    const c = camposDoComprovante({ ...venda, cliente_nome: 'João' })
+    const nome = c.campos.find((x) => x.chave === 'nome')!
+    const imei = c.campos.find((x) => x.chave === 'imei1')!
+    expect(nome.modo).toBe('acrescentar')
+    expect(imei.modo).toBe('fixo')
+    const texto = textoDoComprovante(c, { nome: 'Victor Silva', imei1: '000', marcas: 'risco leve na lateral', acompanha: 'cabo e capa' })
+    expect(texto).toContain('Cliente – nome completo: João Victor Silva')
+    expect(texto).toContain('IMEI 1: 490154203237518')
+    expect(texto).toContain('Estado (seminovo ou lacrado + detalhe das marcas): seminovo (detalhe das marcas: risco leve na lateral)')
+    expect(texto).toContain('Acompanha (carregador, película, capa...): cabo e capa')
+    expect(faltaNoComprovante(c, { nome: 'Victor Silva', marcas: 'ok', acompanha: 'cabo' })).toEqual([])
+    // mesmo sem acréscimo, o nome do registro continua lá
+    expect(textoDoComprovante(c, { nome: '' })).toContain('Cliente – nome completo: João')
+  })
+  it('modelo sai com o nome do iPhone, não só a versão', () => {
+    expect(modeloDoAparelho({ nome: 'iPhone 13 Preto', modelo: 'Normal' })).toBe('iPhone 13')
+    expect(modeloDoAparelho({ nome: 'IPHONE 14', modelo: 'Pro Max' })).toBe('iPhone 14 Pro Max')
+    expect(modeloDoAparelho({ nome: 'iPhone 15 Azul', modelo: '' })).toBe('iPhone 15')
+    expect(modeloDoAparelho({ nome: 'qualquer', modelo: 'iPhone 12 Mini' })).toBe('iPhone 12 Mini')
+    expect(modeloDoAparelho({ nome: 'iphone se 3ª', modelo: 'Normal' })).toBe('iPhone SE')
+    const c = camposDoComprovante({ ...venda, itens: [{ ...venda.itens[0]!, aparelho: { ...venda.itens[0]!.aparelho, nome: 'iPhone 13 Preto', modelo: 'Normal' } }] })
+    expect(textoDoComprovante(c)).toContain('Modelo: iPhone 13\n')
   })
 })
