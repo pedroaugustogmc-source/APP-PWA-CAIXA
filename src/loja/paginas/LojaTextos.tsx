@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { Navigate } from 'react-router-dom'
 import { PaginaTexto } from '../components/loja/PaginaTexto'
 import Link from '../nav'
 import { textoComoComprar } from '../lib/textos'
@@ -9,6 +10,15 @@ export function LojaComoComprar() {
   const { config } = useLoja()
   useEffect(() => definirTitulo('Como comprar'), [])
   return <PaginaTexto titulo="Como comprar" texto={textoComoComprar(config)} passos />
+}
+
+/** Só existe quando o lojista escreve o texto nos ajustes. Vazio = a página não aparece (volta para o início). */
+export function LojaGarantiaTrocas() {
+  const { config } = useLoja()
+  const texto = config.texto_garantia_trocas?.trim()
+  useEffect(() => definirTitulo('Garantia e trocas'), [])
+  if (!texto) return <Navigate to="/loja" replace />
+  return <PaginaTexto titulo="Garantia e trocas" texto={texto} />
 }
 
 export function LojaNaoEncontrada() {
