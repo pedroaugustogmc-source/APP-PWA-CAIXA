@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { PostgrestError } from '@supabase/supabase-js'
 import { mensagemErroAmigavel } from '../lib/erros'
+import { INTERVALO_PAINEL, useAtualizacaoAutomatica } from '../lib/sincronia'
 
 /**
  * Busca uma lista via Supabase e expõe loading/erro/refetch.
@@ -28,6 +29,17 @@ export function useSupabaseList<T>(fetcher: () => Promise<{ data: T[] | null; er
   useEffect(() => {
     refetch()
   }, [refetch])
+
+  // Sincronia ao vivo: busca de novo em silêncio (sem piscar a tela). Se der erro, mantém o que já estava.
+  const atualizarEmSilencio = useCallback(async () => {
+    const { data: result, error: fetchError } = await fetcher()
+    if (!fetchError) {
+      setData(result ?? [])
+      setError(null)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  useAtualizacaoAutomatica(atualizarEmSilencio, INTERVALO_PAINEL)
 
   return { data, loading, error, refetch }
 }

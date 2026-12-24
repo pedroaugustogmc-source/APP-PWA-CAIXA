@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { mensagemErroAmigavel } from '../lib/erros'
+import { INTERVALO_PAINEL, useAtualizacaoAutomatica } from '../lib/sincronia'
 import type { Configuracoes } from '../types/domain'
 
 type ConfigValues = Pick<
@@ -20,7 +21,8 @@ const PADRAO: ConfigValues = {
   cashback_pct_padrao: 0,
 }
 
-export function useConfiguracoes() {
+/** `aoVivo`: atualiza sozinho (metas mudadas em outro aparelho aparecem no Início). Fica desligado no formulário de Ajustes para não mexer no que a pessoa está digitando. */
+export function useConfiguracoes(aoVivo = false) {
   const [config, setConfig] = useState<Configuracoes | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -40,6 +42,12 @@ export function useConfiguracoes() {
   useEffect(() => {
     refetch()
   }, [refetch])
+
+  const atualizarEmSilencio = useCallback(async () => {
+    const { data, error } = await supabase.from('configuracoes').select('*').maybeSingle()
+    if (!error) setConfig((antes) => (JSON.stringify(antes) === JSON.stringify(data) ? antes : data))
+  }, [])
+  useAtualizacaoAutomatica(atualizarEmSilencio, INTERVALO_PAINEL, aoVivo)
 
   async function salvar(input: Partial<ConfigValues>) {
     const {

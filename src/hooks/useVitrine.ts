@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { INTERVALO_PAINEL, useAtualizacaoAutomatica } from '../lib/sincronia'
 import { lerConfigVitrine, lerLojaAtual, lerPainelVitrine, type PainelVitrine, type VitrineLoja, type VitrineLojaPrivado } from '../lib/vitrineApi'
 
 export interface EstadoVitrine {
@@ -13,8 +14,11 @@ export interface EstadoVitrine {
   recarregar: () => Promise<void>
 }
 
-/** Carrega tudo da vitrine da loja atual. `comPainel` = também aparelhos, fotos, avisos e números. */
-export function useVitrine(comPainel = true): EstadoVitrine {
+/**
+ * Carrega tudo da vitrine da loja atual. `comPainel` = também aparelhos, fotos, avisos e números.
+ * `aoVivo` = atualiza sozinho em silêncio (só na lista; telas com formulário não usam, para não mexer no que está sendo digitado).
+ */
+export function useVitrine(comPainel = true, aoVivo = false): EstadoVitrine {
   const [estado, setEstado] = useState<Omit<EstadoVitrine, 'recarregar'>>({
     carregando: true,
     erro: null,
@@ -50,6 +54,17 @@ export function useVitrine(comPainel = true): EstadoVitrine {
   useEffect(() => {
     void recarregar()
   }, [recarregar])
+
+  const atualizarEmSilencio = useCallback(async () => {
+    const loja = await lerLojaAtual()
+    if (!loja.lojaId) return
+    const { config, privado, erro } = await lerConfigVitrine(loja.lojaId)
+    if (erro) return
+    const painel = config && comPainel ? await lerPainelVitrine(loja.lojaId) : null
+    if (painel?.erro) return
+    setEstado((e) => ({ ...e, lojaId: loja.lojaId, dono: loja.dono, nomeLoja: loja.nomeLoja, config, privado, painel }))
+  }, [comPainel])
+  useAtualizacaoAutomatica(atualizarEmSilencio, INTERVALO_PAINEL, aoVivo)
 
   return { ...estado, recarregar }
 }
