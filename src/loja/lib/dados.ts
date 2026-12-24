@@ -30,7 +30,19 @@ export async function buscarLoja(slug: string = LOJA_SLUG): Promise<LojaCarregad
   if (error) throw new Error(`Não foi possível ler a loja: ${error.message}`)
   const loja = (data as LojaVitrine | null) ?? null
   const equipe = !!sessao.session
-  return { loja, config: configDaLoja(loja), previa: !!loja && !loja.ativa && equipe, equipe }
+  const config = configDaLoja(loja)
+  if (loja) {
+    // Dados do vendedor para o rodapé (só aparece o que o lojista preencheu). Se falhar, o site segue sem eles.
+    const { data: v } = await db.rpc('vitrine_vendedor', { p_slug: slug })
+    const linha = (Array.isArray(v) ? v[0] : v) as Partial<Configuracoes> | null | undefined
+    if (linha) {
+      config.vendedor_nome = linha.vendedor_nome ?? null
+      config.vendedor_documento = linha.vendedor_documento ?? null
+      config.vendedor_endereco = linha.vendedor_endereco ?? null
+      config.vendedor_email = linha.vendedor_email ?? null
+    }
+  }
+  return { loja, config, previa: !!loja && !loja.ativa && equipe, equipe }
 }
 
 /** Aparelhos à venda (reservado fica fora), mais recentes primeiro. Na prévia entram também os rascunhos. */
