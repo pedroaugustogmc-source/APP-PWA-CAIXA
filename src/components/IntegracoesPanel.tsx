@@ -7,7 +7,16 @@ import { inputClass } from './Field'
 import { useVitrine } from '../hooks/useVitrine'
 import { useVendas } from '../hooks/useVendas'
 import { useClientes } from '../hooks/useClientes'
-import { dadosDoComprovante, imeiValido, LINK_CONSULTA_IMEI, LINK_CONVERSA_COMPROVANTE, soDigitos } from '../lib/integracoes'
+import {
+  camposDoComprovante,
+  faltaNoComprovante,
+  textoDoComprovante,
+  type CampoComprovante,
+  imeiValido,
+  LINK_CONSULTA_IMEI,
+  LINK_CONVERSA_COMPROVANTE,
+  soDigitos,
+} from '../lib/integracoes'
 import { formatarReais, formatarReaisCurto, lerReais, tabelaParcelas } from '../loja/lib/dinheiro'
 
 async function copiar(texto: string): Promise<boolean> {
@@ -252,22 +261,68 @@ function dataCurta(iso: string): string {
   return m ? `${m[3]}/${m[2]}` : iso
 }
 
+type Acrescimos = Partial<Record<CampoComprovante['chave'], string>>
+
+const GRUPOS: { id: CampoComprovante['grupo']; titulo: string }[] = [
+  { id: 'cliente', titulo: 'Cliente' },
+  { id: 'aparelho', titulo: 'Aparelho' },
+  { id: 'pagamento', titulo: 'Pagamento' },
+]
+
+/**
+ * Uma linha do comprovante. O título é fixo (não é campo de texto).
+ * O que veio do registro aparece travado: dá para completar ao lado, nunca apagar.
+ */
+function LinhaComprovante({ campo, valor, onChange }: { campo: CampoComprovante; valor: string; onChange: (v: string) => void }) {
+  const id = `comprovante-${campo.chave}`
+  return (
+    <div className="grid grid-cols-1 gap-1 py-2.5 sm:grid-cols-[11rem_1fr] sm:items-center sm:gap-3">
+      <label htmlFor={campo.modo === 'fixo' ? undefined : id} className="text-[13px] font-medium text-slate-600 select-none">
+        {campo.titulo}
+      </label>
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        {campo.original && (
+          <span
+            className="inline-flex min-h-10 max-w-full items-center rounded-xl bg-suave px-3 text-sm text-slate-900 break-all"
+            title="Veio do registro da venda. Não dá para apagar aqui."
+            data-campo-fixo={campo.chave}
+          >
+            {campo.original}
+          </span>
+        )}
+        {campo.modo !== 'fixo' && (
+          <input
+            id={id}
+            className={`${inputClass} min-w-0 flex-1 basis-40`}
+            value={valor}
+            placeholder={campo.modo === 'acrescentar' ? 'Completar (opcional)' : (campo.dica ?? 'Preencher')}
+            autoComplete="off"
+            inputMode={campo.chave === 'cpf' || campo.chave === 'imei1' || campo.chave === 'imei2' ? 'numeric' : campo.chave === 'telefone' ? 'tel' : undefined}
+            onChange={(e) => onChange(e.target.value)}
+          />
+        )}
+      </div>
+    </div>
+  )
+}
+
 /** Também usado na página Loja › Nota fiscal (pedido do Pedro, 24/12/2026). */
 export function ComprovanteVenda() {
   const { vendas, loading } = useVendas()
   const { clientes } = useClientes()
   const [vendaId, setVendaId] = useState('')
-  const [textoEditado, setTextoEditado] = useState<string | null>(null)
+  const [acrescimos, setAcrescimos] = useState<Acrescimos>({})
   const [aviso, setAviso] = useState<string | null>(null)
   const comAparelho = useMemo(() => vendas.filter((v) => v.status === 'concluida' && v.itens.some((i) => i.aparelho)).slice(0, 60), [vendas])
   const venda = comAparelho.find((v) => v.id === vendaId) ?? null
   const cliente = venda?.cliente_id ? clientes.find((c) => c.id === venda.cliente_id) ?? null : null
-  const gerado = venda ? dadosDoComprovante(venda, cliente) : null
-  const texto = textoEditado ?? gerado?.texto ?? ''
+  const comprovante = useMemo(() => (venda ? camposDoComprovante(venda, cliente) : null), [venda, cliente])
+  const texto = comprovante ? textoDoComprovante(comprovante, acrescimos) : ''
+  const falta = comprovante ? faltaNoComprovante(comprovante, acrescimos) : []
 
   async function mandar() {
     const ok = await copiar(texto)
-    setAviso(ok ? 'Copiado. Na conversa do comprovante, cole e envie. O PDF assinado volta lá.' : 'Não deu para copiar. Selecione o texto e copie na mão.')
+    setAviso(ok ? 'Copiado. Na conversa do comprovante, cole e envie. O PDF assinado volta lá.' : 'Não deu para copiar. Tente de novo.')
     window.open(LINK_CONVERSA_COMPROVANTE, '_blank', 'noopener,noreferrer')
   }
 
@@ -282,7 +337,7 @@ export function ComprovanteVenda() {
           value={vendaId}
           onChange={(e) => {
             setVendaId(e.target.value)
-            setTextoEditado(null)
+            setAcrescimos({})
             setAviso(null)
           }}
         >
@@ -297,14 +352,40 @@ export function ComprovanteVenda() {
           })}
         </select>
       </Rotulo>
-      {gerado && (
+      {comprovante && (
         <>
-          {gerado.falta.length > 0 && (
-            <p className="rounded-2xl bg-stale/10 px-3 py-2 text-xs text-slate-700">Complete antes de mandar: {gerado.falta.join(', ')}.</p>
+          {falta.length > 0 ? (
+            <p className="rounded-2xl bg-stale/10 px-3 py-2 text-xs text-slate-700">Complete antes de mandar: {falta.join(', ')}.</p>
+          ) : (
+            <p className="rounded-2xl bg-profit/10 px-3 py-2 text-xs font-medium text-profit">Tudo preenchido. Pode mandar.</p>
           )}
-          <Rotulo texto="Dados do comprovante (pode completar aqui)">
-            <textarea className={`${inputClass} min-h-72 font-mono text-[13px] leading-relaxed`} rows={19} value={texto} onChange={(e) => setTextoEditado(e.target.value)} />
-          </Rotulo>
+          <div className="space-y-3" data-comprovante-campos>
+            {GRUPOS.map((g) => {
+              const doGrupo = comprovante.campos.filter((c) => c.grupo === g.id && !c.oculto)
+              if (doGrupo.length === 0) return null
+              return (
+                <div key={g.id} className="rounded-2xl border border-linha bg-papel px-3">
+                  <p className="pt-3 text-[11px] font-semibold uppercase tracking-wide text-slate-500">{g.titulo}</p>
+                  <div className="divide-y divide-linha">
+                    {doGrupo.map((c) => (
+                      <LinhaComprovante
+                        key={c.chave}
+                        campo={c}
+                        valor={acrescimos[c.chave] ?? ''}
+                        onChange={(v) => {
+                          setAcrescimos((atual) => ({ ...atual, [c.chave]: v }))
+                          setAviso(null)
+                        }}
+                      />
+                    ))}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+          <p className="text-xs text-slate-500">
+            Os títulos e o que veio do registro da venda ficam travados. Você só preenche o que está em branco ou completa ao lado.
+          </p>
           <button type="button" className={botaoPrincipal} onClick={() => void mandar()}>
             Copiar e abrir a conversa do comprovante
           </button>
