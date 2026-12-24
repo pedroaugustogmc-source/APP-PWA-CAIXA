@@ -4,6 +4,7 @@ import { Field, inputClass } from './Field'
 import { DateInput } from './DateInput'
 import { ErrorMessage } from './ErrorMessage'
 import { Button } from './Button'
+import { TipoRepeticao } from './TipoRepeticao'
 import { todayISO } from '../lib/calculations'
 import type { ContaReceber } from '../types/domain'
 import type { ContaReceberInput } from '../hooks/useContasReceber'
@@ -22,6 +23,7 @@ export function ContaReceberFormModal({ contaInicial, padrao, onClose, onSubmit 
   const [descricao, setDescricao] = useState(contaInicial?.descricao ?? padrao?.descricao ?? '')
   const [valor, setValor] = useState(contaInicial?.valor ?? padrao?.valor ?? 0)
   const [dataVencimento, setDataVencimento] = useState(contaInicial?.data_vencimento ?? todayISO())
+  const [recorrente, setRecorrente] = useState(contaInicial?.recorrente ?? padrao?.recorrente ?? false)
   const [observacoes, setObservacoes] = useState(contaInicial?.observacoes ?? '')
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
@@ -46,6 +48,7 @@ export function ContaReceberFormModal({ contaInicial, padrao, onClose, onSubmit 
       descricao: descricao.trim(),
       valor,
       data_vencimento: dataVencimento,
+      recorrente,
       observacoes: observacoes.trim() || null,
     }
 
@@ -101,6 +104,8 @@ export function ContaReceberFormModal({ contaInicial, padrao, onClose, onSubmit 
             <DateInput required value={dataVencimento} onChange={(e) => setDataVencimento(e.target.value)} />
           </Field>
         </div>
+
+        <TipoRepeticao tipo="receber" fixa={recorrente} onChange={setRecorrente} />
 
         <Field label="Observações">
           <textarea value={observacoes} onChange={(e) => setObservacoes(e.target.value)} className={inputClass} rows={2} />

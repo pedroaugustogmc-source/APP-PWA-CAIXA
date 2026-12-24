@@ -4,6 +4,7 @@ import { Field, inputClass } from './Field'
 import { DateInput } from './DateInput'
 import { ErrorMessage } from './ErrorMessage'
 import { Button } from './Button'
+import { TipoRepeticao } from './TipoRepeticao'
 import { todayISO } from '../lib/calculations'
 import type { ContaPagar, Fornecedor } from '../types/domain'
 import type { ContaPagarInput } from '../hooks/useContasPagar'
@@ -74,7 +75,7 @@ export function ContaPagarFormModal({ fornecedores, contaInicial, onClose, onSub
           <Field label="Categoria">
             <input
               type="text"
-              placeholder="Opcional"
+              placeholder="Ex.: Aluguel, Anúncio, Garantia"
               value={categoria}
               onChange={(e) => setCategoria(e.target.value)}
               className={inputClass}
@@ -109,10 +110,7 @@ export function ContaPagarFormModal({ fornecedores, contaInicial, onClose, onSub
           </Field>
         </div>
 
-        <label className="flex items-center gap-2 text-sm text-slate-700">
-          <input type="checkbox" checked={recorrente} onChange={(e) => setRecorrente(e.target.checked)} className="h-4 w-4 accent-slate-900" />
-          Despesa recorrente (repete todo mês)
-        </label>
+        <TipoRepeticao tipo="pagar" fixa={recorrente} onChange={setRecorrente} />
 
         <Field label="Observações">
           <textarea value={observacoes} onChange={(e) => setObservacoes(e.target.value)} className={inputClass} rows={2} />

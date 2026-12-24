@@ -2,6 +2,7 @@ import { NavLink } from 'react-router-dom'
 import { CASHBACK_LIGADO } from '../lib/recursos'
 
 const ABAS = [
+  { to: '/financeiro/resumo', label: 'Resumo' },
   { to: '/financeiro/pagar', label: 'A pagar' },
   { to: '/financeiro/receber', label: 'A receber' },
   ...(CASHBACK_LIGADO ? [{ to: '/financeiro/cashback', label: 'Cashback' }] : []),

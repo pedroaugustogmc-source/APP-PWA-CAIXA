@@ -23,7 +23,7 @@ function abaAtiva(to: string, caminho: string): boolean {
   if (to === '/') return caminho === '/'
   if (to === '/estoque') return (caminho === '/estoque' || caminho.startsWith('/estoque/')) && !naVitrine
   if (to === '/estoque/vitrine') return naVitrine
-  if (to === '/financeiro') return caminho.startsWith('/financeiro') || caminho.startsWith('/pessoal')
+  if (to === '/financeiro') return caminho.startsWith('/financeiro')
   return caminho === to || caminho.startsWith(`${to}/`)
 }
 
