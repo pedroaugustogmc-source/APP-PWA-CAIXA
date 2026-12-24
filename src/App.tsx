@@ -2,6 +2,7 @@ import { lazy, Suspense } from 'react'
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
 import { AuthProvider } from './hooks/useAuth'
 import { ProtectedRoute } from './components/ProtectedRoute'
+import { CASHBACK_LIGADO } from './lib/recursos'
 import { Layout } from './components/Layout'
 import { IosInstallBanner } from './components/IosInstallBanner'
 import { PwaUpdatePrompt } from './components/PwaUpdatePrompt'
@@ -26,6 +27,7 @@ const VitrineAparelhoPage = lazy(() =>
 const VitrineAjustesPage = lazy(() =>
   import('./pages/VitrineAjustesPage').then((m) => ({ default: m.VitrineAjustesPage })),
 )
+const AvisosPage = lazy(() => import('./pages/AvisosPage').then((m) => ({ default: m.AvisosPage })))
 const VendasPage = lazy(() => import('./pages/VendasPage').then((m) => ({ default: m.VendasPage })))
 const NovaVendaPage = lazy(() => import('./pages/NovaVendaPage').then((m) => ({ default: m.NovaVendaPage })))
 const ContasPagarPage = lazy(() => import('./pages/ContasPagarPage').then((m) => ({ default: m.ContasPagarPage })))
@@ -84,12 +86,13 @@ function App() {
 
                 <Route path="/estoque/vitrine/integracoes" element={<VitrineIntegracoesPage />} />
                 <Route path="/estoque/vitrine/:id" element={<VitrineAparelhoPage />} />
+                <Route path="/avisos" element={<AvisosPage />} />
                 <Route path="/vendas" element={<VendasPage />} />
                 <Route path="/vendas/nova" element={<NovaVendaPage />} />
                 <Route path="/financeiro" element={<Navigate to="/financeiro/pagar" replace />} />
                 <Route path="/financeiro/pagar" element={<ContasPagarPage />} />
                 <Route path="/financeiro/receber" element={<ContasReceberPage />} />
-                <Route path="/financeiro/cashback" element={<CashbackPage />} />
+                <Route path="/financeiro/cashback" element={CASHBACK_LIGADO ? <CashbackPage /> : <Navigate to="/financeiro/pagar" replace />} />
                 <Route path="/financeiro/clientes" element={<ClientesPage />} />
                 <Route path="/config" element={<ConfiguracoesPage />} />
                 <Route path="/pessoal" element={<Navigate to="/pessoal/renda" replace />} />
