@@ -122,7 +122,8 @@ export function NovaVendaWizard({
   const [clienteContato, setClienteContato] = useState('')
   const [observacoes, setObservacoes] = useState('')
   const [dataVenda, setDataVenda] = useState(todayISO())
-  const [comissaoPct, setComissaoPct] = useState(comissaoPctPadrao * 100)
+  // Sem padrão salvo (ou valor inválido) a comissão começa em 0, nunca em "NaN".
+  const [comissaoPct, setComissaoPct] = useState(() => (Number.isFinite(Number(comissaoPctPadrao)) ? Number(comissaoPctPadrao) * 100 : 0))
   const [cashbackPct, setCashbackPct] = useState(cashbackPctPadrao * 100)
 
   const [carrinho, setCarrinho] = useState<ItemCarrinho[]>(() => {
@@ -447,14 +448,14 @@ export function NovaVendaWizard({
         {carrinho.length > 0 && (
           <ul className="space-y-2">
             {carrinho.map((item) => (
-              <li key={item.key} className="rounded-lg bg-slate-50 p-2.5">
+              <li key={item.key} className="rounded-2xl bg-slate-50 p-2.5">
                 <div className="flex items-start justify-between gap-2">
                   <p className="min-w-0 truncate text-sm font-medium text-slate-800">{item.nome}</p>
                   <button
                     type="button"
                     onClick={() => removerItem(item.key)}
                     aria-label="Remover item"
-                    className="shrink-0 rounded-md p-1 text-lg leading-none text-slate-400 transition-colors hover:bg-slate-200 hover:text-loss"
+                    className="shrink-0 rounded-full p-1 text-lg leading-none text-slate-400 transition-colors hover:bg-slate-200 hover:text-loss"
                   >
                     ×
                   </button>
@@ -545,7 +546,7 @@ export function NovaVendaWizard({
 
         <div className="space-y-2.5">
           {pagamentos.map((p) => (
-            <div key={p.id} className="rounded-lg bg-slate-50 p-2.5">
+            <div key={p.id} className="rounded-2xl bg-slate-50 p-2.5">
               <div className="grid grid-cols-2 gap-2">
                 <select value={p.forma} onChange={(e) => atualizarPagamento(p.id, { forma: e.target.value as FormaPagamento })} className={inputClass}>
                   {FORMA_PAGAMENTO_OPTIONS.map((opt) => (
@@ -568,7 +569,7 @@ export function NovaVendaWizard({
                   <button
                     type="button"
                     onClick={() => atualizarPagamento(p.id, { valor: restanteParaPagamento(p.id).toNumber() })}
-                    className="shrink-0 rounded-lg border border-slate-300 px-2 text-[11px] font-semibold text-slate-600 transition-colors hover:border-slate-400 hover:bg-white"
+                    className="shrink-0 rounded-full border border-slate-300 px-2 text-[11px] font-medium text-slate-600 transition-colors hover:border-slate-400 hover:bg-white"
                   >
                     restante
                   </button>
@@ -599,7 +600,7 @@ export function NovaVendaWizard({
                   type="button"
                   onClick={() => removerPagamento(p.id)}
                   aria-label="Remover pagamento"
-                  className="shrink-0 rounded-md p-1.5 text-lg leading-none text-slate-400 transition-colors hover:bg-slate-200 hover:text-loss"
+                  className="shrink-0 rounded-full p-1.5 text-lg leading-none text-slate-400 transition-colors hover:bg-slate-200 hover:text-loss"
                 >
                   ×
                 </button>
@@ -718,7 +719,7 @@ export function NovaVendaWizard({
             </div>
 
             {valorSugeridoTradeIn && (
-              <div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-sm">
+              <div className="flex items-center justify-between rounded-2xl bg-slate-50 px-3 py-2 text-sm">
                 <span className="text-slate-600">Sugestão pela regra de depreciação: {formatBRL(valorSugeridoTradeIn)}</span>
                 <button
                   type="button"
@@ -755,7 +756,7 @@ export function NovaVendaWizard({
             step={0.01}
             inputMode="decimal"
             value={comissaoPct || ''}
-            onChange={(e) => setComissaoPct(Number(e.target.value))}
+            onChange={(e) => setComissaoPct(Number.isFinite(Number(e.target.value)) ? Number(e.target.value) : 0)}
             className={inputClass}
           />
         </Field>

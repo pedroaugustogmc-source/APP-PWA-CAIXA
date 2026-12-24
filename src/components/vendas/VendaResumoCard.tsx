@@ -50,7 +50,7 @@ export function VendaResumoCard({ venda, onCancelar }: Props) {
   const margemPositiva = !margem.margemVenda.isNegative()
 
   return (
-    <li className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+    <li className="rounded-3xl border border-linha bg-papel p-5">
       <div className="flex items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="font-semibold text-slate-900">{venda.cliente_nome || 'Cliente não informado'}</p>
