@@ -1,12 +1,13 @@
 import { supabase } from '../lib/supabase'
 import { mensagemErroAmigavel, mensagemErroExclusao } from '../lib/erros'
-import type { Fornecedor } from '../types/domain'
+import type { Fornecedor, TipoFornecedor } from '../types/domain'
 import { useSupabaseList } from './useSupabaseList'
 
 export interface FornecedorInput {
   nome: string
   contato?: string | null
   observacoes?: string | null
+  tipo?: TipoFornecedor | null
 }
 
 export function useFornecedores() {
@@ -26,5 +27,11 @@ export function useFornecedores() {
     return { error: mensagemErroExclusao(error) }
   }
 
-  return { fornecedores: data, loading, error, criar, remover, refetch }
+  async function mudarTipo(id: string, tipo: TipoFornecedor) {
+    const { error } = await supabase.from('fornecedores').update({ tipo }).eq('id', id)
+    if (!error) await refetch()
+    return { error: mensagemErroAmigavel(error) }
+  }
+
+  return { fornecedores: data, loading, error, criar, remover, mudarTipo, refetch }
 }

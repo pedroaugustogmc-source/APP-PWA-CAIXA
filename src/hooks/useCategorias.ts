@@ -20,11 +20,24 @@ export function useCategorias() {
     return { error: mensagemErroAmigavel(error) }
   }
 
-  async function remover(id: string) {
-    const { error } = await supabase.from('categorias').delete().eq('id', id)
-    if (!error) await refetch()
-    return { error: mensagemErroExclusao(error) }
+  /** Quantos aparelhos e acessórios usam a categoria (para avisar antes de excluir). */
+  async function contarUso(id: string): Promise<number> {
+    const [ap, ac] = await Promise.all([
+      supabase.from('aparelhos').select('id', { count: 'exact', head: true }).eq('categoria_id', id),
+      supabase.from('acessorios').select('id', { count: 'exact', head: true }).eq('categoria_id', id),
+    ])
+    return (ap.count ?? 0) + (ac.count ?? 0)
   }
 
-  return { categorias: data, loading, error, criar, editar, remover, refetch }
+  /**
+   * Exclui mesmo em uso (pedido do Pedro, 24/12): os aparelhos e acessórios dela ficam sem categoria,
+   * tudo de uma vez no banco (função excluir_categoria, migração 0046).
+   */
+  async function remover(id: string) {
+    const { error } = await supabase.rpc('excluir_categoria', { p_id: id })
+    if (!error) await refetch()
+    return { error: error ? (mensagemErroAmigavel(error) ?? mensagemErroExclusao(error)) : null }
+  }
+
+  return { categorias: data, loading, error, criar, editar, remover, contarUso, refetch }
 }
