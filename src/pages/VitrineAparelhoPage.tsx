@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import { LoadingSpinner } from '../components/LoadingSpinner'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { Button } from '../components/Button'
@@ -11,6 +11,7 @@ import {
   enviarFoto,
   reordenarFotos,
   salvarAparelhoVitrine,
+  mandarParaLixeira,
   urlFoto,
   type AtualizacaoAparelho,
   type VitrineAparelho,
@@ -345,6 +346,7 @@ function Formulario({
   modelos: { slug: string; nome: string }[]
   aoSalvar: () => Promise<void>
 }) {
+  const navigate = useNavigate()
   const [ocupado, setOcupado] = useState(false)
   const [msg, setMsg] = useState<{ tipo: 'ok' | 'erro'; texto: string; falta?: string[] } | null>(null)
   const mudar = (p: Partial<Formulario>) => setF({ ...f, ...p })
@@ -632,6 +634,21 @@ function Formulario({
               Salvar
             </Button>
           )}
+          <button
+            type="button"
+            disabled={ocupado}
+            onClick={async () => {
+              if (!confirm('Tirar este aparelho da loja e mandar para a lixeira? Ele continua no estoque e dá para restaurar por 30 dias.')) return
+              setOcupado(true)
+              const r = await mandarParaLixeira(a.id)
+              setOcupado(false)
+              if (r.erro) setMsg({ tipo: 'erro', texto: r.erro })
+              else navigate('/estoque/vitrine')
+            }}
+            className="mt-1 w-full py-2 text-center text-[13.5px] font-medium text-alerta underline underline-offset-4 disabled:opacity-50"
+          >
+            Mandar para a lixeira
+          </button>
         </div>
       </div>
     </>

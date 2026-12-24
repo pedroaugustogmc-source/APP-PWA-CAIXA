@@ -1,45 +1,93 @@
-import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useMemo, useState, type ReactNode } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
 import { EstoqueSubNav } from '../components/EstoqueSubNav'
 import { LoadingSpinner } from '../components/LoadingSpinner'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { Button } from '../components/Button'
 import { Card, CardLabel } from '../components/Card'
 import { Field, inputClass } from '../components/Field'
+import { Modal } from '../components/Modal'
 import { useVitrine } from '../hooks/useVitrine'
-import { ligarVitrine, marcarAvisado, urlFoto, type VitrineAparelho, type VitrineAviso } from '../lib/vitrineApi'
 import {
-  compararCodigo,
-  faltaParaPublicar,
-  formatarCentavos,
-  rotuloCapacidade,
-  slugValido,
-  ROTULO_STATUS,
-  type StatusVitrine,
-} from '../lib/vitrine'
+  confirmarQueContinua,
+  ligarVitrine,
+  manterReserva,
+  marcarAvisado,
+  mudarPreco,
+  salvarAparelhoVitrine,
+  urlFoto,
+  type VitrineAparelho,
+} from '../lib/vitrineApi'
+import { compararCodigo, faltaParaPublicar, rotuloCapacidade, slugValido, type StatusVitrine } from '../lib/vitrine'
 import { custoTotalAparelho } from '../lib/calculations'
+import { avisosDeDesfecho, avisosNaTela, type AvisoDeDesfecho, type AvisoNaTela } from '../lib/avisosChegaram'
+import { horasDesde, precisaConferir, tempoDesde, DIAS_PARA_CONFERIR } from '../loja/lib/datas'
+import { DIAS_SUGERIR_BAIXA, DIAS_SUGERIR_MINIMO, sugestaoParaParado, type SugestaoPreco } from '../loja/lib/parados'
+import { formatarReaisCurto } from '../loja/lib/dinheiro'
+import { IconeAjustes, IconeBaixar, IconeDocumento, IconeGrafico, IconeLixeira, IconeSeta, IconeSino } from '../loja/components/icones'
+import type { TipoPdf } from '../lib/vitrinePdf'
 
-type Filtro = 'publicar' | 'site' | 'vendidos'
+type Filtro = StatusVitrine | 'todos'
 
+// Mesmas cores e nomes do painel antigo do site.
+const ROTULO: Record<StatusVitrine, string> = {
+  rascunho: 'Rascunho',
+  disponivel: 'Disponível',
+  reservado: 'Reservado',
+  vendido: 'Vendido',
+}
 const COR_STATUS: Record<StatusVitrine, string> = {
-  rascunho: 'bg-slate-100 text-slate-600',
-  disponivel: 'bg-emerald-50 text-emerald-700',
-  reservado: 'bg-amber-50 text-amber-700',
-  vendido: 'bg-slate-900 text-white',
+  rascunho: 'bg-vitrine text-suave',
+  disponivel: 'bg-ok/10 text-ok',
+  reservado: 'bg-grafite text-creme',
+  vendido: 'bg-terracota/10 text-alerta',
+}
+
+interface Mensagem {
+  ok: boolean
+  texto: string
+}
+
+interface ParaBaixar {
+  a: VitrineAparelho
+  nome: string
+  atual: number
+  sugerido: number
+  lucro: number | null
 }
 
 export function VitrinePage() {
-  const v = useVitrine()
-  const [filtro, setFiltro] = useState<Filtro>('publicar')
+  const v = useVitrine(true, true)
+  const navigate = useNavigate()
+  const [filtro, setFiltro] = useState<Filtro>('todos')
+  const [busca, setBusca] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  const [mensagem, setMensagem] = useState<Mensagem | null>(null)
+  const [baixando, setBaixando] = useState<ParaBaixar | null>(null)
+  const [gerando, setGerando] = useState<string | null>(null)
 
-  const grupos = useMemo(() => {
-    const lista = [...(v.painel?.aparelhos ?? [])].sort((a, b) => compararCodigo(a.codigo, b.codigo))
-    return {
-      publicar: lista.filter((a) => a.status === 'rascunho'),
-      site: lista.filter((a) => a.status === 'disponivel' || a.status === 'reservado'),
-      vendidos: lista.filter((a) => a.status === 'vendido').reverse(),
+  const p = v.painel
+  const nomeModelo = (slug: string) => p?.modelos.get(slug)?.nome ?? slug
+  const nome = (a: VitrineAparelho) => `${nomeModelo(a.modelo_slug)} ${rotuloCapacidade(a.capacidade_gb)} ${a.cor}`
+
+  const custoCentavos = useMemo(() => {
+    const m = new Map<string, number>()
+    for (const a of p?.aparelhos ?? []) {
+      const e = p?.estoque.get(a.aparelho_id)
+      if (e) m.set(a.id, Math.round(custoTotalAparelho(e).toNumber() * 100))
     }
-  }, [v.painel])
+    return m
+  }, [p])
+
+  const fotos = useMemo(() => {
+    const qtd = new Map<string, number>()
+    const capa = new Map<string, string>()
+    for (const f of p?.fotos ?? []) {
+      qtd.set(f.vitrine_aparelho_id, (qtd.get(f.vitrine_aparelho_id) ?? 0) + 1)
+      if (!capa.has(f.vitrine_aparelho_id)) capa.set(f.vitrine_aparelho_id, urlFoto(f.caminho_miniatura))
+    }
+    return { qtd, capa }
+  }, [p])
 
   if (v.carregando && !v.painel && !v.config) {
     return (
@@ -60,195 +108,563 @@ export function VitrinePage() {
     )
   }
 
-  const p = v.painel
-  const fotosPorAparelho = new Map<string, number>()
-  const capa = new Map<string, string>()
-  for (const f of p?.fotos ?? []) {
-    fotosPorAparelho.set(f.vitrine_aparelho_id, (fotosPorAparelho.get(f.vitrine_aparelho_id) ?? 0) + 1)
-    if (!capa.has(f.vitrine_aparelho_id)) capa.set(f.vitrine_aparelho_id, urlFoto(f.caminho_miniatura))
-  }
-  const lista = grupos[filtro]
+  const config = v.config
+  const lucroMinimo = v.privado?.lucro_minimo_centavos ?? 25_000
+  const aparelhos = p?.aparelhos ?? []
   const avisosPendentes = (p?.avisos ?? []).filter((a) => !a.avisado_em)
+  const avisos = p ? avisosNaTela(avisosPendentes, p.aparelhos, (slug) => p.modelos.get(slug)?.linha, window.location.origin) : []
+  const avisosQueChegaram = avisos.filter((x) => x.chegou)
+  const desfechos = p
+    ? avisosDeDesfecho(p.avisos, p.aparelhos, (slug) => p.modelos.get(slug)?.linha, nomeModelo, rotuloCapacidade)
+    : []
+
+  const pendenciasConfig: string[] = []
+  if (!config.whatsapp) pendenciasConfig.push('Número do WhatsApp da loja (enquanto isso, o contato da loja vai para o Instagram)')
+  if ((config.taxas_bp ?? []).every((t) => t === null)) pendenciasConfig.push('Taxas do cartão (1x a 12x)')
+
+  const rascunhos = aparelhos.filter((a) => a.status === 'rascunho').length
+  const porCodigo = (x: VitrineAparelho, y: VitrineAparelho) => compararCodigo(x.codigo, y.codigo)
+  const reservasEsquecidas = aparelhos.filter((a) => a.status === 'reservado' && horasDesde(a.reservado_em) > 24).sort(porCodigo)
+  const paraConferir = aparelhos.filter((a) => precisaConferir(a)).sort(porCodigo)
+  const parados = aparelhos
+    .flatMap((a) => {
+      const s = sugestaoParaParado({ ...a, custo_centavos: custoCentavos.get(a.id) ?? null }, lucroMinimo)
+      return s ? [{ a, s }] : []
+    })
+    .sort((x, y) => y.s.dias - x.s.dias || porCodigo(x.a, y.a)) satisfies { a: VitrineAparelho; s: SugestaoPreco }[]
+
+  const termo = busca.trim().toLowerCase()
+  const lista = aparelhos
+    .filter((a) => (filtro === 'todos' || a.status === filtro) && (!termo || `${a.codigo} ${nome(a)}`.toLowerCase().includes(termo)))
+    .sort(porCodigo)
+  const contagem = (s: StatusVitrine) => aparelhos.filter((a) => a.status === s).length
+
+  async function executar(acao: () => Promise<{ erro: string | null; falta?: string[] }>, ok: string, confirmacao?: string) {
+    if (confirmacao && !window.confirm(confirmacao)) return
+    setOcupado(true)
+    setMensagem(null)
+    const r = await acao()
+    setOcupado(false)
+    if (r.erro) setMensagem({ ok: false, texto: r.falta?.length ? `${r.erro} Falta: ${r.falta.join(', ')}.` : r.erro })
+    else {
+      setMensagem({ ok: true, texto: ok })
+      await v.recarregar()
+    }
+  }
+
+  function publicar(a: VitrineAparelho) {
+    const falta = faltaParaPublicar(a, fotos.qtd.get(a.id) ?? 0)
+    if (falta.length) {
+      navigate(`/estoque/vitrine/${a.id}`)
+      return
+    }
+    void executar(() => salvarAparelhoVitrine(a.id, { status: 'disponivel' }), `${a.codigo} publicado: já aparece na loja.`)
+  }
+
+  // Venda de verdade sai pela tela de venda: assim entra no caixa, no lucro do mês e no estoque.
+  function vender(a: VitrineAparelho) {
+    navigate('/vendas/nova', { state: { aparelhoId: a.aparelho_id } })
+  }
+
+  async function baixarPdf(tipo: TipoPdf) {
+    if (!p) return
+    setGerando(tipo)
+    setMensagem(null)
+    try {
+      const { gerarPdfVitrine, nomeDoArquivo } = await import('../lib/vitrinePdf')
+      const itens = aparelhos.map((a) => ({
+        aparelho: a,
+        nomeModelo: nomeModelo(a.modelo_slug),
+        capa: fotos.capa.get(a.id) ?? null,
+        custoCentavos: tipo === 'interno' ? (custoCentavos.get(a.id) ?? null) : null,
+        entrouEm: p.estoque.get(a.aparelho_id)?.data_compra ?? null,
+      }))
+      const blob = await gerarPdfVitrine(itens, { instagram: config.instagram, cidade: config.cidade, taxasBp: config.taxas_bp ?? [] }, tipo, '/marca/simbolo.png')
+      entregarArquivo(blob, nomeDoArquivo(tipo))
+    } catch {
+      setMensagem({ ok: false, texto: 'Não consegui montar o PDF. Confira a internet e tente de novo.' })
+    } finally {
+      setGerando(null)
+    }
+  }
+
+  async function baixarCopia() {
+    if (!v.lojaId) return
+    setGerando('copia')
+    setMensagem(null)
+    const { gerarCopiaVitrine } = await import('../lib/vitrineCopia')
+    const r = await gerarCopiaVitrine(v.lojaId, nomeModelo, window.location.origin)
+    setGerando(null)
+    if (!r.texto) return setMensagem({ ok: false, texto: r.erro ?? 'Não consegui montar a planilha.' })
+    const hoje = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Fortaleza' }).format(new Date()).replace(/\//g, '-')
+    entregarArquivo(new Blob([r.texto], { type: 'text/csv;charset=utf-8' }), `PhoneItz - Copia de seguranca ${hoje}.csv`)
+  }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <EstoqueSubNav />
 
-      <div className="flex items-center justify-between">
-        <h2 className="text-lg font-bold text-slate-900">Vitrine</h2>
-        <Link
-          to="/estoque/vitrine/ajustes"
-          className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-        >
-          Ajustes da vitrine
-        </Link>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-grafite">Vitrine</h2>
+        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
+          <Link
+            to="/estoque/aparelhos"
+            state={{ novo: true }}
+            className="inline-flex h-12 items-center justify-center whitespace-nowrap rounded-full bg-grafite px-3 text-[14px] font-medium text-creme hover:bg-black sm:order-2 sm:px-5 sm:text-[15px]"
+          >
+            Cadastrar aparelho
+          </Link>
+          <button
+            type="button"
+            onClick={() => void baixarPdf('interno')}
+            disabled={!!gerando}
+            className="inline-flex h-12 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-linha-forte bg-papel px-3 text-[14px] font-medium text-grafite hover:border-grafite disabled:opacity-60 sm:order-1 sm:px-4 sm:text-[15px]"
+          >
+            <IconeDocumento />
+            {gerando === 'interno' ? 'Montando PDF…' : 'Estoque em PDF'}
+          </button>
+        </div>
       </div>
 
+      {mensagem && (
+        <p
+          role="status"
+          className={`rounded-2xl border px-4 py-3 text-[14.5px] ${mensagem.ok ? 'border-ok/30 bg-ok/5 text-ok' : 'border-alerta/30 bg-alerta/5 text-alerta'}`}
+        >
+          {mensagem.texto}
+        </p>
+      )}
       {v.erro && <ErrorMessage message={v.erro} />}
 
-      {v.config.ativa ? (
-        <p className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
-          A loja está no ar: os clientes veem o que está como <strong>No site</strong>, <strong>Reservado</strong> e{' '}
-          {v.config.mostrar_vendidos ? <strong>Vendido</strong> : 'nada vendido (os vendidos estão escondidos)'}.
+      {config.ativa ? (
+        <p className="rounded-2xl border border-ok/30 bg-ok/5 px-4 py-3 text-[14.5px] text-ok">
+          A loja está no ar: os clientes veem o que está <strong className="font-semibold">Disponível</strong>, <strong className="font-semibold">Reservado</strong> e{' '}
+          {config.mostrar_vendidos ? <strong className="font-semibold">Vendido</strong> : 'nada vendido (os vendidos estão escondidos)'}.
         </p>
       ) : (
-        <p className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-600">
-          A vitrine está <strong>escondida</strong>: nenhum cliente vê nada ainda. Arrume os aparelhos com calma; quando
-          quiser lançar, ligue em Ajustes da vitrine.
+        <p className="rounded-2xl border border-linha bg-papel px-4 py-3 text-[14.5px] text-suave">
+          A loja está <strong className="font-semibold text-grafite">escondida</strong>: nenhum cliente vê nada ainda. Arrume os aparelhos com calma; quando quiser lançar, ligue em Configurações.
         </p>
+      )}
+
+      {pendenciasConfig.length > 0 && (
+        <Link to="/estoque/vitrine/ajustes" className="block rounded-3xl border border-alerta/30 bg-alerta/5 p-5 hover:border-alerta/60">
+          <p className="text-[15px] font-medium text-alerta">Falta preencher nas configurações:</p>
+          <ul className="mt-1.5 list-disc pl-5 text-[14.5px] text-alerta">
+            {pendenciasConfig.map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+          </ul>
+        </Link>
+      )}
+
+      {avisosQueChegaram.length > 0 && (
+        <a href="#avisos" className="block rounded-3xl border border-ok/30 bg-ok/5 p-5 hover:border-ok/60">
+          <p className="text-[15px] font-medium text-ok">
+            {avisosQueChegaram.length === 1
+              ? `${avisosQueChegaram[0]!.pedido.nome.split(' ')[0]} está esperando um aparelho que você tem agora.`
+              : `${avisosQueChegaram.length} clientes estão esperando aparelhos que você tem agora.`}
+          </p>
+          <p className="mt-1 text-[14px] text-ok">Toque para ver e chamar no WhatsApp com a mensagem pronta.</p>
+        </a>
+      )}
+
+      {rascunhos > 0 && (
+        <button
+          type="button"
+          onClick={() => setFiltro('rascunho')}
+          className="block w-full rounded-3xl border border-linha-forte bg-papel p-5 text-left hover:border-grafite"
+        >
+          <p className="text-[15px] font-medium text-grafite">
+            {rascunhos === 1 ? '1 aparelho chegou do estoque e está esperando fotos e preço.' : `${rascunhos} aparelhos chegaram do estoque e estão esperando fotos e preço.`}
+          </p>
+          <p className="mt-1 text-[14px] text-suave">Toque para ver quais são.</p>
+        </button>
       )}
 
       {p && p.pendencias.length > 0 && (
-        <Card>
-          <CardLabel>Não entraram na vitrine sozinhos</CardLabel>
-          <ul className="space-y-1.5 text-sm text-slate-700">
+        <section className="rounded-3xl border border-alerta/30 bg-papel p-5">
+          <h3 className="text-[16px] font-medium text-alerta">Não entraram na vitrine sozinhos</h3>
+          <ul className="mt-2 space-y-1.5 text-[14.5px] text-grafite">
             {p.pendencias.map((x) => (
               <li key={x.aparelho_id}>
-                <strong className="font-semibold">{x.nome ?? 'Aparelho'}</strong>: {x.motivo}
+                <strong className="font-medium">{x.nome ?? 'Aparelho'}</strong>: {x.motivo}
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-xs text-slate-500">Corrija o cadastro no Estoque (modelo, capacidade ou condição) e ele entra aqui.</p>
-        </Card>
+          <p className="mt-2 text-[13.5px] text-suave">Corrija o cadastro no Estoque (modelo, capacidade ou condição) e ele entra aqui.</p>
+        </section>
       )}
 
-      <div className="flex rounded-lg border border-slate-200 bg-white p-1 text-sm font-semibold" role="tablist">
-        {(
-          [
-            ['publicar', `Para publicar (${grupos.publicar.length})`],
-            ['site', `No site (${grupos.site.length})`],
-            ['vendidos', `Vendidos (${grupos.vendidos.length})`],
-          ] as [Filtro, string][]
-        ).map(([chave, rotulo]) => (
-          <button
-            key={chave}
-            type="button"
-            role="tab"
-            aria-selected={filtro === chave}
-            onClick={() => setFiltro(chave)}
-            className={`flex-1 rounded-md px-1 py-1.5 text-center text-xs transition-colors sm:text-sm ${
-              filtro === chave ? 'bg-brand text-white' : 'text-slate-500 hover:text-slate-900'
-            }`}
-          >
-            {rotulo}
-          </button>
-        ))}
+      {reservasEsquecidas.length > 0 && (
+        <section className="rounded-3xl border border-alerta/30 bg-papel p-5">
+          <h3 className="text-[16px] font-medium text-alerta">Reserva esquecida (mais de 24 horas)</h3>
+          <ul className="mt-3 space-y-3">
+            {reservasEsquecidas.map((a) => (
+              <li key={a.id} className="flex flex-wrap items-center gap-3">
+                <span className="min-w-0 basis-full text-[14.5px] text-grafite sm:basis-0 sm:flex-1">
+                  <strong className="font-medium">{a.codigo}</strong> {nome(a)} · reservado {tempoDesde(a.reservado_em)}
+                </span>
+                <div className="flex flex-wrap gap-2">
+                  <BotaoPequeno disabled={ocupado} onClick={() => void executar(() => salvarAparelhoVitrine(a.id, { status: 'disponivel' }), `${a.codigo} voltou para disponível.`)}>
+                    Voltar para disponível
+                  </BotaoPequeno>
+                  <BotaoPequeno disabled={ocupado} onClick={() => vender(a)}>
+                    Vendido
+                  </BotaoPequeno>
+                  <BotaoPequeno disabled={ocupado} onClick={() => void executar(() => manterReserva(a.id), `Reserva do ${a.codigo} mantida por mais 24 horas.`)}>
+                    Manter reservado
+                  </BotaoPequeno>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {parados.length > 0 && (
+        <section className="rounded-3xl border border-linha bg-papel p-5" aria-labelledby="parados">
+          <h3 id="parados" className="text-[16px] font-medium text-grafite">
+            Parados no site: sugestão de preço
+          </h3>
+          <p className="mt-0.5 text-[13.5px] text-suave">
+            {`Só você vê. Com ${DIAS_SUGERIR_BAIXA} dias no site, 5% a menos; com ${DIAS_SUGERIR_MINIMO}, 10% a menos. Para no preço mínimo (custo mais ${formatarReaisCurto(lucroMinimo)} de lucro). Se o lucro já está abaixo disso, segue em porcentagem, mas nunca abaixo do que você pagou.`}
+          </p>
+          <ul className="mt-3 space-y-4">
+            {parados.map(({ a, s }) => (
+              <li key={a.id} className="flex flex-wrap items-center gap-3">
+                <div className="min-w-0 basis-full text-[14.5px] text-grafite sm:basis-0 sm:flex-1">
+                  <p>
+                    <strong className="font-medium">{a.codigo}</strong> {nome(a)}
+                    <span className={`ml-2 inline-block rounded-full px-2 py-0.5 text-[12px] font-medium ${s.etapa === 2 ? 'bg-terracota/10 text-alerta' : 'bg-vitrine text-suave'}`}>
+                      {s.dias} dias no site
+                    </span>
+                  </p>
+                  {s.sugerido !== null ? (
+                    <p className="mt-0.5 text-[13.5px] text-suave">
+                      Está {formatarReaisCurto(s.atual)}. Sugestão: <strong className="font-medium text-grafite">{formatarReaisCurto(s.sugerido)}</strong>
+                      {s.lucro !== null ? ` (lucro ${formatarReaisCurto(s.lucro)}${s.lucro < lucroMinimo ? ', abaixo do mínimo' : ''})` : '. Cadastre o custo no estoque para ver o lucro.'}
+                    </p>
+                  ) : (
+                    <p className="mt-0.5 text-[13.5px] text-suave">
+                      {`Está ${formatarReaisCurto(s.atual)}, ${s.lucro !== null && s.lucro < 0 ? 'abaixo do' : 'no'} que você pagou. Baixar mais daria prejuízo: refaça as fotos e o vídeo e divulgue de novo.`}
+                    </p>
+                  )}
+                </div>
+                <div className="flex gap-2">
+                  {s.sugerido !== null && (
+                    <BotaoPequeno disabled={ocupado} onClick={() => setBaixando({ a, nome: nome(a), atual: s.atual, sugerido: s.sugerido!, lucro: s.lucro })}>
+                      Baixar para {formatarReaisCurto(s.sugerido)}
+                    </BotaoPequeno>
+                  )}
+                  <LinkPequeno to={`/estoque/vitrine/${a.id}`}>{s.sugerido !== null ? 'Outro preço' : 'Editar'}</LinkPequeno>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {paraConferir.length > 0 && (
+        <section className="rounded-3xl border border-linha bg-papel p-5">
+          <h3 className="text-[16px] font-medium text-grafite">Confira se continuam com você</h3>
+          <p className="mt-0.5 text-[13.5px] text-suave">{`Disponíveis no site e não conferidos há mais de ${DIAS_PARA_CONFERIR} dias.`}</p>
+          <ul className="mt-3 space-y-3">
+            {paraConferir.map((a) => (
+              <li key={a.id} className="flex flex-wrap items-center gap-3">
+                <span className="min-w-0 basis-full text-[14.5px] text-grafite sm:basis-0 sm:flex-1">
+                  <strong className="font-medium">{a.codigo}</strong> {nome(a)} · conferido {tempoDesde(a.conferido_em)}
+                </span>
+                <div className="flex gap-2">
+                  <BotaoPequeno disabled={ocupado} onClick={() => void executar(() => confirmarQueContinua(a.id), `Anotado: o ${a.codigo} continua com você.`)}>
+                    Continua comigo
+                  </BotaoPequeno>
+                  <BotaoPequeno disabled={ocupado} onClick={() => vender(a)}>
+                    Vendido
+                  </BotaoPequeno>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <div className="space-y-3">
+        <input
+          type="search"
+          value={busca}
+          onChange={(e) => setBusca(e.target.value)}
+          placeholder="Buscar por código ou modelo"
+          aria-label="Buscar aparelho"
+          className="block h-12 w-full rounded-xl border border-linha-forte bg-papel px-4 text-[16px] text-grafite placeholder:text-suave/70 focus:border-grafite focus:outline-none"
+        />
+        <div className="sem-barra -mx-1 flex gap-2 overflow-x-auto px-1" role="group" aria-label="Filtrar por situação">
+          {(['todos', 'disponivel', 'reservado', 'rascunho', 'vendido'] as const).map((s) => (
+            <button
+              key={s}
+              type="button"
+              onClick={() => setFiltro(s)}
+              aria-pressed={filtro === s}
+              className={`h-9 shrink-0 rounded-full px-3.5 text-[14px] ${filtro === s ? 'bg-grafite text-creme' : 'border border-linha bg-papel text-grafite'}`}
+            >
+              {s === 'todos' ? `Todos (${aparelhos.length})` : `${ROTULO[s]} (${contagem(s)})`}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {lista.length === 0 && (
-        <p className="py-8 text-center text-sm text-slate-400">
-          {filtro === 'publicar'
-            ? 'Nada esperando para publicar. Aparelho que entra no estoque aparece aqui sozinho.'
-            : filtro === 'site'
-              ? 'Nenhum aparelho publicado ainda.'
-              : 'Nenhum aparelho vendido pela vitrine ainda.'}
+      {lista.length === 0 ? (
+        <p className="rounded-3xl border border-linha bg-papel px-5 py-8 text-center text-[14.5px] text-suave">
+          {aparelhos.length === 0
+            ? 'Nenhum aparelho na vitrine ainda. Todo aparelho cadastrado no estoque entra aqui sozinho, como rascunho.'
+            : 'Nenhum aparelho com esse filtro.'}
         </p>
+      ) : (
+        <ul className="divide-y divide-linha overflow-hidden rounded-3xl border border-linha bg-papel">
+          {lista.map((a) => {
+            const custo = custoCentavos.get(a.id) ?? null
+            const lucro = a.preco_centavos !== null && custo !== null ? a.preco_centavos - custo : null
+            const qtd = fotos.qtd.get(a.id) ?? 0
+            const capa = fotos.capa.get(a.id)
+            const falta = a.status === 'rascunho' ? faltaParaPublicar(a, qtd) : []
+            return (
+              <li key={a.id} className="p-4">
+                <Link to={`/estoque/vitrine/${a.id}`} className="flex gap-3.5">
+                  <div className="size-16 shrink-0 overflow-hidden rounded-xl bg-vitrine">
+                    {capa && <img src={capa} alt="" className="h-full w-full object-cover" loading="lazy" />}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="flex flex-wrap items-center gap-2">
+                      <span className={`rounded-full px-2 py-0.5 text-[12px] font-medium ${COR_STATUS[a.status]}`}>{ROTULO[a.status]}</span>
+                      <span className="text-[13px] text-suave">{a.codigo}</span>
+                    </p>
+                    <p className="mt-1 truncate text-[15.5px] font-medium text-grafite">{nome(a)}</p>
+                    <p className="text-[13.5px] text-suave">
+                      {a.preco_centavos !== null ? formatarReaisCurto(a.preco_centavos) : 'sem preço'}
+                      {lucro !== null && a.status !== 'vendido' && (
+                        <span className={lucro < 0 ? 'text-alerta' : ''}>{lucro < 0 ? ` · prejuízo ${formatarReaisCurto(-lucro)}` : ` · lucro ${formatarReaisCurto(lucro)}`}</span>
+                      )}
+                      {` · ${qtd} foto${qtd === 1 ? '' : 's'}`}
+                    </p>
+                    {falta.length > 0 && <p className="mt-0.5 text-[13px] text-alerta">Falta: {falta.join(', ')}</p>}
+                  </div>
+                </Link>
+                <div className="mt-3 flex flex-wrap gap-2 pl-[4.875rem]">
+                  {a.status === 'rascunho' && (
+                    <BotaoPequeno disabled={ocupado} onClick={() => publicar(a)}>
+                      {falta.length ? 'Completar e publicar' : 'Publicar'}
+                    </BotaoPequeno>
+                  )}
+                  {a.status === 'reservado' && (
+                    <BotaoPequeno disabled={ocupado} onClick={() => void executar(() => salvarAparelhoVitrine(a.id, { status: 'disponivel' }), `${a.codigo} voltou para disponível.`)}>
+                      Disponível
+                    </BotaoPequeno>
+                  )}
+                  {a.status === 'disponivel' && (
+                    <BotaoPequeno disabled={ocupado} onClick={() => void executar(() => salvarAparelhoVitrine(a.id, { status: 'reservado' }), `${a.codigo} reservado.`)}>
+                      Reservado
+                    </BotaoPequeno>
+                  )}
+                  {(a.status === 'disponivel' || a.status === 'reservado') && (
+                    <BotaoPequeno disabled={ocupado} onClick={() => vender(a)}>
+                      Vendido
+                    </BotaoPequeno>
+                  )}
+                  <LinkPequeno to={`/estoque/vitrine/${a.id}`} sublinhado>
+                    Editar
+                  </LinkPequeno>
+                </div>
+              </li>
+            )
+          })}
+        </ul>
       )}
 
-      <ul className="space-y-3">
-        {lista.map((a) => (
-          <ItemVitrine
-            key={a.id}
-            a={a}
-            nomeModelo={p?.modelos.get(a.modelo_slug)?.nome ?? a.modelo_slug}
-            capa={capa.get(a.id) ?? null}
-            qtdFotos={fotosPorAparelho.get(a.id) ?? 0}
-            custo={(() => {
-              const e = p?.estoque.get(a.aparelho_id)
-              return e ? custoTotalAparelho(e).toNumber() : null
-            })()}
+      {desfechos.length > 0 && <AvisarDesfecho itens={desfechos} />}
+
+      {p && (
+        <div id="avisos" className="scroll-mt-20">
+          <Avisos pendentes={avisos} totalFeitos={p.avisos.length - avisosPendentes.length} nomeModelo={nomeModelo} aoMudar={v.recarregar} />
+        </div>
+      )}
+
+      <section aria-labelledby="atalhos">
+        <h3 id="atalhos" className="mb-3 text-[13px] font-medium uppercase tracking-[0.12em] text-suave">
+          Mais
+        </h3>
+        <div className="divide-y divide-linha overflow-hidden rounded-3xl border border-linha bg-papel">
+          <Atalho
+            href="#avisos"
+            icone={<IconeSino />}
+            titulo="Pedidos de aviso"
+            descricao="Clientes esperando um modelo chegar"
+            extra={
+              avisosPendentes.length > 0 ? (
+                <span className="grid min-w-6 place-items-center rounded-full bg-grafite px-1.5 py-0.5 text-[12px] font-medium text-creme">{avisosPendentes.length}</span>
+              ) : null
+            }
           />
-        ))}
-      </ul>
-
-      {p && (
-        <Card>
-          <CardLabel>Números da vitrine</CardLabel>
-          <div className="grid grid-cols-2 gap-3 text-sm">
-            <Numero rotulo="Visitas em 7 dias" valor={p.numeros.visitas7} />
-            <Numero rotulo="Cliques no WhatsApp em 7 dias" valor={p.numeros.whatsapp7} />
-            <Numero rotulo="Visitas em 30 dias" valor={p.numeros.visitas30} />
-            <Numero rotulo="Cliques no WhatsApp em 30 dias" valor={p.numeros.whatsapp30} />
-          </div>
-        </Card>
-      )}
-
-      {p && (
-        <Avisos
-          pendentes={avisosPendentes}
-          totalFeitos={p.avisos.length - avisosPendentes.length}
-          nomeModelo={(s) => p.modelos.get(s)?.nome ?? s}
-          aoMudar={v.recarregar}
-        />
-      )}
-    </div>
-  )
-}
-
-function Numero({ rotulo, valor }: { rotulo: string; valor: number }) {
-  return (
-    <div className="rounded-lg bg-slate-50 px-3 py-2">
-      <p className="text-xl font-bold text-slate-900 tabular-nums">{valor}</p>
-      <p className="text-xs text-slate-500">{rotulo}</p>
-    </div>
-  )
-}
-
-function ItemVitrine({
-  a,
-  nomeModelo,
-  capa,
-  qtdFotos,
-  custo,
-}: {
-  a: VitrineAparelho
-  nomeModelo: string
-  capa: string | null
-  qtdFotos: number
-  custo: number | null
-}) {
-  const falta = a.status === 'rascunho' ? faltaParaPublicar(a, qtdFotos) : []
-  const lucro = a.preco_centavos !== null && custo !== null ? a.preco_centavos - Math.round(custo * 100) : null
-  return (
-    <li>
-      <Link
-        to={`/estoque/vitrine/${a.id}`}
-        className="flex gap-3 rounded-xl border border-slate-200/70 bg-white p-3 shadow-[0_1px_2px_rgba(15,23,42,0.04)] transition-colors hover:border-slate-300"
-      >
-        <div className="h-20 w-16 shrink-0 overflow-hidden rounded-lg bg-slate-100">
-          {capa ? (
-            <img src={capa} alt="" className="h-full w-full object-cover" loading="lazy" />
-          ) : (
-            <span className="flex h-full items-center justify-center text-[10px] text-slate-400">sem foto</span>
-          )}
+          <Atalho to="/estoque/vitrine/numeros" icone={<IconeGrafico />} titulo="Números da loja" descricao="Visitas e toques em contato, por aparelho" />
+          <Atalho to="/estoque/vitrine/ajustes" icone={<IconeAjustes />} titulo="Configurações" descricao="Contato, taxas do cartão e textos da loja" />
+          <Atalho
+            onClick={() => void baixarPdf('interno')}
+            icone={<IconeDocumento />}
+            titulo={gerando === 'interno' ? 'Montando o PDF…' : 'Estoque em PDF'}
+            descricao="Completo, com custo e lucro. Só para você"
+          />
+          <Atalho
+            onClick={() => void baixarPdf('clientes')}
+            icone={<IconeDocumento />}
+            titulo={gerando === 'clientes' ? 'Montando o PDF…' : 'Lista para clientes em PDF'}
+            descricao="Só o que está à venda, com preço e parcelas"
+          />
+          <Atalho
+            onClick={() => void baixarCopia()}
+            icone={<IconeBaixar />}
+            titulo={gerando === 'copia' ? 'Montando a planilha…' : 'Baixar cópia de segurança'}
+            descricao="Planilha com todos os aparelhos"
+          />
+          <Atalho to="/estoque/vitrine/lixeira" icone={<IconeLixeira />} titulo="Lixeira" descricao="Dá para restaurar por 30 dias" />
         </div>
-        <div className="min-w-0 flex-1">
-          <div className="flex items-center justify-between gap-2">
-            <p className="truncate text-sm font-semibold text-slate-900">
-              <span className="mr-1.5 text-slate-400">{a.codigo}</span>
-              {nomeModelo} {rotuloCapacidade(a.capacidade_gb)}
+      </section>
+
+      {baixando && (
+        <Modal title="Baixar o preço" onClose={() => setBaixando(null)}>
+          <div className="space-y-4">
+            <p className="text-[14.5px] text-suave">
+              <span className="font-medium text-grafite">{baixando.a.codigo}</span> · {baixando.nome}
             </p>
-            <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${COR_STATUS[a.status]}`}>
-              {ROTULO_STATUS[a.status]}
-            </span>
+            <p className="text-[17px] leading-snug text-grafite">
+              Tem certeza que quer baixar de <span className="font-medium">{formatarReaisCurto(baixando.atual)}</span> para{' '}
+              <span className="font-semibold text-terracota">{formatarReaisCurto(baixando.sugerido)}</span>?
+            </p>
+            <div className="rounded-xl bg-vitrine px-3.5 py-3 text-[14px] leading-relaxed text-grafite">
+              <p>O preço muda na loja na hora.</p>
+              <p className="mt-1">
+                O anúncio passa a mostrar: <span className="text-suave line-through">{formatarReaisCurto(baixando.atual)}</span>{' '}
+                <span className="font-medium text-terracota">{formatarReaisCurto(baixando.sugerido)}</span>
+              </p>
+              {baixando.lucro !== null && (
+                <p className={`mt-1 ${baixando.lucro < lucroMinimo ? 'text-alerta' : ''}`}>
+                  Seu lucro fica em {formatarReaisCurto(baixando.lucro)}
+                  {baixando.lucro < lucroMinimo ? `, abaixo do mínimo de ${formatarReaisCurto(lucroMinimo)}.` : '.'}
+                </p>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <Button onClick={() => setBaixando(null)} disabled={ocupado}>
+                Não, voltar
+              </Button>
+              <Button
+                variant="primary"
+                disabled={ocupado}
+                onClick={() => {
+                  const alvo = baixando
+                  setBaixando(null)
+                  void executar(() => mudarPreco(alvo.a.id, alvo.sugerido), `Preço do ${alvo.a.codigo} baixado para ${formatarReaisCurto(alvo.sugerido)}.`)
+                }}
+              >
+                {ocupado ? 'Baixando…' : 'Sim, baixar'}
+              </Button>
+            </div>
           </div>
-          <p className="text-xs text-slate-500">
-            {a.cor}
-            {a.condicao === 'lacrado' ? ' · lacrado' : a.bateria_saude ? ` · bateria ${a.bateria_saude}%` : ''}
-            {` · ${qtdFotos} foto${qtdFotos === 1 ? '' : 's'}`}
-          </p>
-          <p className="mt-1 text-sm font-semibold text-slate-900">
-            {a.preco_centavos !== null ? formatarCentavos(a.preco_centavos) : <span className="text-slate-400">sem preço</span>}
-            {lucro !== null && (
-              <span className={`ml-2 text-xs font-medium ${lucro < 0 ? 'text-loss' : 'text-slate-500'}`}>
-                lucro {formatarCentavos(lucro)}
-              </span>
-            )}
-          </p>
-          {falta.length > 0 && <p className="mt-1 text-xs text-amber-700">Falta: {falta.join(', ')}</p>}
-        </div>
+        </Modal>
+      )}
+    </div>
+  )
+}
+
+/** Entrega um arquivo feito no celular: no iPhone abre o compartilhar (salvar, mandar no WhatsApp); no computador baixa. */
+function entregarArquivo(blob: Blob, nomeArquivo: string) {
+  const arquivo = new File([blob], nomeArquivo, { type: blob.type })
+  const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean }
+  if (nav.canShare?.({ files: [arquivo] }) && /iPhone|iPad|Android/i.test(navigator.userAgent)) {
+    nav.share({ files: [arquivo], title: nomeArquivo }).catch(() => undefined)
+    return
+  }
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = nomeArquivo
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 60_000)
+}
+
+function BotaoPequeno({ children, onClick, disabled }: { children: ReactNode; onClick: () => void; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className="inline-flex h-9 items-center rounded-full border border-linha-forte bg-papel px-3.5 text-[13.5px] font-medium text-grafite hover:border-grafite disabled:opacity-50"
+    >
+      {children}
+    </button>
+  )
+}
+
+function LinkPequeno({ to, children, sublinhado }: { to: string; children: ReactNode; sublinhado?: boolean }) {
+  return sublinhado ? (
+    <Link to={to} className="inline-flex h-9 items-center px-2 text-[13.5px] font-medium text-grafite underline decoration-grafite underline-offset-4">
+      {children}
+    </Link>
+  ) : (
+    <Link to={to} className="inline-flex h-9 items-center rounded-full border border-linha-forte bg-papel px-3.5 text-[13.5px] font-medium text-grafite hover:border-grafite">
+      {children}
+    </Link>
+  )
+}
+
+const CLASSE_ATALHO = 'flex w-full items-center gap-3.5 px-4 py-3.5 text-left transition-colors hover:bg-vitrine/60 focus-visible:bg-vitrine/60'
+
+function Atalho({
+  to,
+  href,
+  onClick,
+  icone,
+  titulo,
+  descricao,
+  extra,
+}: {
+  to?: string
+  href?: string
+  onClick?: () => void
+  icone: ReactNode
+  titulo: string
+  descricao: string
+  extra?: ReactNode
+}) {
+  const conteudo = (
+    <>
+      <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-vitrine text-grafite">{icone}</span>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-center gap-2 text-[15.5px] font-medium text-grafite">
+          {titulo}
+          {extra}
+        </span>
+        <span className="block text-[13.5px] leading-snug text-suave">{descricao}</span>
+      </span>
+      <IconeSeta className="size-4 shrink-0 text-suave" />
+    </>
+  )
+  if (to)
+    return (
+      <Link to={to} className={CLASSE_ATALHO}>
+        {conteudo}
       </Link>
-    </li>
+    )
+  if (href)
+    return (
+      <a href={href} className={CLASSE_ATALHO}>
+        {conteudo}
+      </a>
+    )
+  return (
+    <button type="button" onClick={onClick} className={CLASSE_ATALHO}>
+      {conteudo}
+    </button>
   )
 }
 
@@ -258,13 +674,14 @@ function Avisos({
   nomeModelo,
   aoMudar,
 }: {
-  pendentes: VitrineAviso[]
+  pendentes: AvisoNaTela[]
   totalFeitos: number
   nomeModelo: (slug: string) => string
   aoMudar: () => Promise<void>
 }) {
   const [ocupado, setOcupado] = useState<string | null>(null)
   const [erro, setErro] = useState<string | null>(null)
+  const chegaram = pendentes.filter((x) => x.chegou).length
 
   async function avisei(id: string) {
     setOcupado(id)
@@ -278,6 +695,11 @@ function Avisos({
   return (
     <Card>
       <CardLabel>Clientes esperando um modelo</CardLabel>
+      {chegaram > 0 && (
+        <p className="mb-2 rounded-lg bg-profit/10 px-3 py-2 text-sm font-medium text-profit">
+          Chegou o que {chegaram === 1 ? '1 cliente pediu' : `${chegaram} clientes pediram`}. Toque em Avisar: a mensagem já vai com o link do aparelho.
+        </p>
+      )}
       {erro && <ErrorMessage message={erro} />}
       {pendentes.length === 0 ? (
         <p className="text-sm text-slate-500">
@@ -285,7 +707,7 @@ function Avisos({
         </p>
       ) : (
         <ul className="divide-y divide-slate-100">
-          {pendentes.map((x) => {
+          {pendentes.map(({ pedido: x, chegou, link }) => {
             const oque = [x.modelo_slug ? nomeModelo(x.modelo_slug) : x.linha, x.capacidade_gb ? rotuloCapacidade(x.capacidade_gb) : null]
               .filter(Boolean)
               .join(' ')
@@ -296,18 +718,25 @@ function Avisos({
                   <p className="text-xs text-slate-500">
                     Quer {oque || 'um iPhone'} · desde {new Date(x.criado_em).toLocaleDateString('pt-BR')}
                   </p>
+                  {chegou && (
+                    <p className="text-xs font-semibold text-profit">
+                      Chegou: {chegou.codigo} {nomeModelo(chegou.modelo_slug)} {rotuloCapacidade(chegou.capacidade_gb)} {chegou.cor}
+                    </p>
+                  )}
                   {x.observacao && <p className="text-xs text-slate-500">“{x.observacao}”</p>}
                 </div>
                 <div className="flex shrink-0 gap-2">
                   <a
-                    href={`https://wa.me/${x.whatsapp}`}
+                    href={link}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex min-h-9 items-center rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    className={`inline-flex min-h-9 items-center rounded-lg px-3 text-xs font-semibold ${
+                      chegou ? 'bg-brand text-white hover:bg-brand-hover' : 'border border-slate-300 text-slate-700 hover:bg-slate-50'
+                    }`}
                   >
-                    WhatsApp
+                    {chegou ? 'Avisar' : 'WhatsApp'}
                   </a>
-                  <Button size="sm" variant="primary" disabled={ocupado === x.id} onClick={() => avisei(x.id)}>
+                  <Button size="sm" variant="secondary" disabled={ocupado === x.id} onClick={() => avisei(x.id)}>
                     Já avisei
                   </Button>
                 </div>
@@ -316,6 +745,67 @@ function Avisos({
           })}
         </ul>
       )}
+    </Card>
+  )
+}
+
+const CHAVE_DESFECHO = 'phoneitz-desfecho-avisado'
+
+function lerMandados(): Set<string> {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(CHAVE_DESFECHO) ?? '[]') as string[])
+  } catch {
+    return new Set()
+  }
+}
+
+/** Reservou ou vendeu: quem tinha sido avisado que o aparelho chegou recebe a notícia, com a mensagem pronta. */
+function AvisarDesfecho({ itens }: { itens: AvisoDeDesfecho[] }) {
+  const [mandados, setMandados] = useState<Set<string>>(() => lerMandados())
+  const pendentes = itens.filter((i) => !mandados.has(i.chave))
+  if (pendentes.length === 0) return null
+
+  function marcar(chave: string) {
+    const novo = new Set(mandados)
+    novo.add(chave)
+    setMandados(novo)
+    try {
+      localStorage.setItem(CHAVE_DESFECHO, JSON.stringify([...novo].slice(-500)))
+    } catch {
+      // sem armazenamento: some só até recarregar
+    }
+  }
+
+  return (
+    <Card>
+      <CardLabel>Avisar que o aparelho já foi</CardLabel>
+      <p className="mb-2 text-xs text-slate-500">Você avisou estas pessoas que o aparelho tinha chegado. Ele foi reservado ou vendido: mande a notícia, a mensagem já está pronta.</p>
+      <ul className="divide-y divide-slate-100">
+        {pendentes.map((i) => (
+          <li key={i.chave} className="flex items-center justify-between gap-3 py-2.5">
+            <div className="min-w-0 text-sm">
+              <p className="font-semibold text-slate-900">{i.pedido.nome}</p>
+              <p className="text-xs text-slate-500">
+                {i.aparelho.codigo} · {i.aparelho.status === 'reservado' ? 'reservado' : 'vendido'}
+              </p>
+            </div>
+            <div className="flex shrink-0 gap-2">
+              <a
+                href={i.link}
+                target="_blank"
+                rel="noreferrer"
+                onClick={() => marcar(i.chave)}
+                className="inline-flex min-h-9 items-center rounded-lg bg-brand px-3 text-xs font-semibold text-white hover:bg-brand-hover"
+              >
+                Avisar no WhatsApp
+              </a>
+              <Button size="sm" variant="secondary" onClick={() => marcar(i.chave)}>
+                Já avisei
+              </Button>
+            </div>
+          </li>
+        ))}
+      </ul>
     </Card>
   )
 }

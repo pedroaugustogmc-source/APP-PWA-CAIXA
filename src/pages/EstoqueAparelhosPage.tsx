@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useAparelhos } from '../hooks/useAparelhos'
 import { useCategorias } from '../hooks/useCategorias'
 import { useFornecedores } from '../hooks/useFornecedores'
@@ -14,7 +14,7 @@ import { Button } from '../components/Button'
 import { IconPlus } from '../components/icons'
 import { inputClass } from '../components/Field'
 import { TEMPLATE_CSV_APARELHOS, validarAparelhos } from '../lib/csvImport'
-import type { StatusAparelho } from '../types/domain'
+import type { CondicaoAparelho, StatusAparelho } from '../types/domain'
 
 const STATUS_OPTIONS: { value: StatusAparelho | 'todos'; label: string }[] = [
   { value: 'todos', label: 'Todos os status' },
@@ -26,8 +26,19 @@ const STATUS_OPTIONS: { value: StatusAparelho | 'todos'; label: string }[] = [
   { value: 'perdido_danificado', label: 'Perdido/danificado' },
 ]
 
-export function EstoqueAparelhosPage() {
+// Tipo do aparelho (pedido do Pedro, 23/12/2026: poder ver só os lacrados).
+const CONDICAO_OPTIONS: { value: CondicaoAparelho | 'todas'; label: string }[] = [
+  { value: 'todas', label: 'Lacrados e seminovos' },
+  { value: 'novo', label: 'Lacrados' },
+  { value: 'seminovo', label: 'Seminovos' },
+  { value: 'vitrine', label: 'Vitrine' },
+  { value: 'defeito', label: 'Com defeito' },
+]
+
+/** `soLacrados`: aba Lacrados do estoque (mesma tela, só com os aparelhos lacrados). */
+export function EstoqueAparelhosPage({ soLacrados = false }: { soLacrados?: boolean }) {
   const navigate = useNavigate()
+  const location = useLocation()
   const { aparelhos, loading, error, criar, editar, alterarStatus, remover, importarVarios } = useAparelhos()
   const { categorias, criar: criarCategoria } = useCategorias()
   const { fornecedores, criar: criarFornecedor } = useFornecedores()
@@ -35,7 +46,9 @@ export function EstoqueAparelhosPage() {
 
   const [statusFiltro, setStatusFiltro] = useState<StatusAparelho | 'todos'>('em_estoque')
   const [categoriaFiltro, setCategoriaFiltro] = useState('')
-  const [showForm, setShowForm] = useState(false)
+  const [condicaoFiltro, setCondicaoFiltro] = useState<CondicaoAparelho | 'todas'>('todas')
+  // "Cadastrar aparelho" da Vitrine abre o formulário direto.
+  const [showForm, setShowForm] = useState(() => !!(location.state as { novo?: boolean } | null)?.novo)
   const [showImportar, setShowImportar] = useState(false)
   const [aparelhoEditandoId, setAparelhoEditandoId] = useState<string | null>(null)
   const [erroExclusao, setErroExclusao] = useState<string | null>(null)
@@ -50,6 +63,8 @@ export function EstoqueAparelhosPage() {
   const aparelhosFiltrados = aparelhos.filter((aparelho) => {
     if (statusFiltro !== 'todos' && aparelho.status !== statusFiltro) return false
     if (categoriaFiltro && aparelho.categoria_id !== categoriaFiltro) return false
+    if (soLacrados && aparelho.condicao !== 'novo') return false
+    if (!soLacrados && condicaoFiltro !== 'todas' && aparelho.condicao !== condicaoFiltro) return false
     return true
   })
 
@@ -65,7 +80,7 @@ export function EstoqueAparelhosPage() {
       <EstoqueSubNav />
 
       <div className="mb-4 flex items-center justify-between gap-2">
-        <h2 className="text-lg font-bold text-slate-900">Aparelhos</h2>
+        <h2 className="text-lg font-bold text-slate-900">{soLacrados ? 'Lacrados' : 'Aparelhos'}</h2>
         <div className="flex gap-2">
           <Button variant="secondary" size="sm" onClick={() => setShowImportar(true)}>
             Importar CSV
@@ -76,18 +91,28 @@ export function EstoqueAparelhosPage() {
         </div>
       </div>
 
-      <div className="mb-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
-        <select
-          value={statusFiltro}
-          onChange={(e) => setStatusFiltro(e.target.value as StatusAparelho | 'todos')}
-          className={inputClass}
-        >
+      <div className={`mb-4 grid grid-cols-1 gap-2 ${soLacrados ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
+        <select value={statusFiltro} onChange={(e) => setStatusFiltro(e.target.value as StatusAparelho | 'todos')} className={inputClass}>
           {STATUS_OPTIONS.map((opt) => (
             <option key={opt.value} value={opt.value}>
               {opt.label}
             </option>
           ))}
         </select>
+        {!soLacrados && (
+          <select
+            value={condicaoFiltro}
+            onChange={(e) => setCondicaoFiltro(e.target.value as CondicaoAparelho | 'todas')}
+            className={inputClass}
+            aria-label="Tipo do aparelho"
+          >
+            {CONDICAO_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
+        )}
         <select value={categoriaFiltro} onChange={(e) => setCategoriaFiltro(e.target.value)} className={inputClass}>
           <option value="">Todas as categorias</option>
           {categorias.map((c) => (
