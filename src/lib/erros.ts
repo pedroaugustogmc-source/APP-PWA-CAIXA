@@ -40,7 +40,7 @@ const MENSAGENS_AUTH: Record<string, string> = {
   email_not_confirmed: 'Confirme seu e-mail antes de entrar. Veja sua caixa de entrada.',
   user_already_exists: 'Já existe uma conta com esse e-mail. Tente entrar em vez de criar uma nova.',
   user_not_found: 'Não encontramos uma conta com esse e-mail.',
-  weak_password: 'Senha muito fraca. Use pelo menos 6 caracteres.',
+  weak_password: 'Senha muito fraca. Use 8 caracteres ou mais, com letra e número.',
   same_password: 'A nova senha precisa ser diferente da atual.',
   email_address_invalid: 'Esse e-mail não é válido.',
   email_exists: 'Já existe uma conta com esse e-mail. Tente entrar em vez de criar uma nova.',
@@ -48,6 +48,10 @@ const MENSAGENS_AUTH: Record<string, string> = {
   over_request_rate_limit: 'Muitas tentativas seguidas. Aguarde um instante e tente de novo.',
   over_email_send_rate_limit: 'Muitas tentativas seguidas. Aguarde um instante e tente de novo.',
   signup_disabled: 'Criação de contas está temporariamente desativada.',
+  provider_disabled: 'O login com Google ainda não foi ligado. Entre com e-mail e senha.',
+  otp_expired: 'O link venceu. Peça outro em "Esqueci a senha".',
+  mfa_verification_failed: 'Código errado ou vencido. Digite o que está aparecendo agora no app autenticador.',
+  reauthentication_needed: 'Por segurança, saia e entre de novo antes de trocar a senha.',
 }
 
 const FALLBACK_AUTH = 'Não foi possível concluir. Verifique os dados e tente de novo.'
