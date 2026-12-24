@@ -33,9 +33,15 @@ function base64UrlParaUint8Array(base64Url: string): Uint8Array {
   return saida
 }
 
-export async function obterInscricaoAtual(): Promise<PushSubscription | null> {
+/** O service worker pode demorar (ou nunca ficar pronto, se o navegador bloquear): não deixa a tela esperando para sempre. */
+async function registroPronto(ms = 4000): Promise<ServiceWorkerRegistration | null> {
   if (!('serviceWorker' in navigator)) return null
-  const registration = await navigator.serviceWorker.ready
+  return Promise.race([navigator.serviceWorker.ready, new Promise<null>((r) => setTimeout(() => r(null), ms))])
+}
+
+export async function obterInscricaoAtual(): Promise<PushSubscription | null> {
+  const registration = await registroPronto()
+  if (!registration) return null
   return registration.pushManager.getSubscription()
 }
 
@@ -51,7 +57,8 @@ export async function ativarNotificacoes(): Promise<{ error: string | null }> {
 
   let inscricao: PushSubscription
   try {
-    const registration = await navigator.serviceWorker.ready
+    const registration = await registroPronto(10000)
+    if (!registration) return { error: 'O app ainda está terminando de carregar. Feche, abra de novo e toque em Ligar.' }
     inscricao = (await registration.pushManager.getSubscription()) ?? (await registration.pushManager.subscribe({
       userVisibleOnly: true,
       applicationServerKey: base64UrlParaUint8Array(VAPID_PUBLIC_KEY) as BufferSource,

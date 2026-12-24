@@ -1,0 +1,350 @@
+import type { AvisoDeDesfecho, AvisoNaTela } from './avisosChegaram'
+
+/**
+ * Aba "Avisos" (pedido do Pedro, 24/12/2026): junta num lugar só o que pede
+ * atenção na plataforma, separado por área. Tudo é calculado na hora a partir
+ * dos dados que já existem: quando a conta é paga, o aparelho vende ou o
+ * cliente é avisado, o aviso some sozinho.
+ */
+
+export type AreaAviso = 'financeiro' | 'loja' | 'clientes' | 'tarefas'
+export type NivelAviso = 'urgente' | 'atencao' | 'info'
+export type RepeticaoAviso = 'nunca' | 'diario' | 'semanal' | 'mensal'
+
+export const AREAS: AreaAviso[] = ['financeiro', 'loja', 'clientes', 'tarefas']
+
+export const ROTULO_AREA: Record<AreaAviso, string> = {
+  financeiro: 'Financeiro',
+  loja: 'Loja',
+  clientes: 'Clientes',
+  tarefas: 'Para fazer',
+}
+
+export const ROTULO_REPETICAO: Record<RepeticaoAviso, string> = {
+  nunca: 'Não repete',
+  diario: 'Todo dia',
+  semanal: 'Toda semana',
+  mensal: 'Todo mês',
+}
+
+export interface AvisoPlataforma {
+  chave: string
+  area: AreaAviso
+  nivel: NivelAviso
+  titulo: string
+  texto: string
+  /** Data/hora de referência (ISO), usada para ordenar e mostrar "há 2 dias". */
+  quando: string
+  /** Tela do painel que resolve o aviso. */
+  link?: string
+  rotuloLink?: string
+  /** Link externo (WhatsApp com a mensagem pronta). */
+  externo?: { href: string; rotulo: string }
+  /** Aviso que o próprio lojista programou: ganha o botão "Feito". */
+  programadoId?: string
+  repetir?: RepeticaoAviso
+}
+
+export interface AvisoProgramado {
+  id: string
+  titulo: string
+  detalhe: string | null
+  area: AreaAviso
+  quando: string
+  repetir: RepeticaoAviso
+  concluido_em: string | null
+}
+
+interface Conta {
+  id: string
+  descricao: string
+  valor: number
+  data_vencimento: string
+  status: string
+}
+
+export interface EntradaAvisos {
+  /** Data de hoje no fuso da loja, AAAA-MM-DD. */
+  hoje: string
+  agora: number
+  contasPagar: Conta[]
+  contasReceber: (Conta & { cliente_nome: string | null })[]
+  aparelhosEmEstoque: { id: string; nome: string | null; modelo: string | null; data_compra: string }[]
+  diasParado: number
+  loja: {
+    rascunhos: number
+    pendencias: { aparelho_id: string; nome: string | null; motivo: string }[]
+    reservasEsquecidas: { id: string; codigo: string; nome: string; reservado_em: string | null }[]
+    clientes: { aviso: AvisoNaTela; oque: string }[]
+    desfechos: AvisoDeDesfecho[]
+    whatsappFaltando: boolean
+    taxasFaltando?: boolean
+  } | null
+  programados: AvisoProgramado[]
+}
+
+const PESO_NIVEL: Record<NivelAviso, number> = { urgente: 0, atencao: 1, info: 2 }
+
+function dia(iso: string): number {
+  const [a, m, d] = iso.slice(0, 10).split('-').map(Number)
+  return Date.UTC(a!, (m ?? 1) - 1, d ?? 1)
+}
+
+/** Dias de `de` até `ate` (datas AAAA-MM-DD). Positivo = `ate` depois de `de`. */
+export function diasEntre(de: string, ate: string): number {
+  return Math.round((dia(ate) - dia(de)) / 86_400_000)
+}
+
+export function dataCurta(iso: string): string {
+  const [, m, d] = iso.slice(0, 10).split('-')
+  return `${d}/${m}`
+}
+
+export function reais(valor: number): string {
+  return valor.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
+}
+
+function plural(n: number, um: string, varios: string): string {
+  return n === 1 ? um : varios
+}
+
+export function montarAvisos(e: EntradaAvisos): AvisoPlataforma[] {
+  const saida: AvisoPlataforma[] = []
+
+  /* ---------- Financeiro ---------- */
+  for (const c of e.contasPagar) {
+    if (c.status !== 'pendente') continue
+    const faltam = diasEntre(e.hoje, c.data_vencimento)
+    if (faltam > 3) continue
+    const base = `${c.descricao} · ${reais(c.valor)}`
+    saida.push({
+      chave: `pagar:${c.id}`,
+      area: 'financeiro',
+      nivel: faltam <= 0 ? 'urgente' : 'atencao',
+      titulo: faltam < 0 ? 'Conta atrasada' : faltam === 0 ? 'Conta vence hoje' : `Conta vence em ${faltam} ${plural(faltam, 'dia', 'dias')}`,
+      texto:
+        faltam < 0
+          ? `${base} · venceu ${dataCurta(c.data_vencimento)}, há ${-faltam} ${plural(-faltam, 'dia', 'dias')}`
+          : `${base} · vencimento ${dataCurta(c.data_vencimento)}`,
+      quando: c.data_vencimento,
+      link: '/financeiro/pagar',
+      rotuloLink: 'Abrir contas a pagar',
+    })
+  }
+  for (const c of e.contasReceber) {
+    if (c.status !== 'pendente') continue
+    const faltam = diasEntre(e.hoje, c.data_vencimento)
+    if (faltam > 3) continue
+    const quem = c.cliente_nome?.trim() ? `${c.cliente_nome.trim()}: ` : ''
+    const base = `${quem}${c.descricao} · ${reais(c.valor)}`
+    saida.push({
+      chave: `receber:${c.id}`,
+      area: 'financeiro',
+      nivel: faltam <= 0 ? 'atencao' : 'info',
+      titulo: faltam < 0 ? 'Recebimento atrasado' : faltam === 0 ? 'Dia de receber' : `Recebe em ${faltam} ${plural(faltam, 'dia', 'dias')}`,
+      texto:
+        faltam < 0
+          ? `${base} · era para ${dataCurta(c.data_vencimento)}, há ${-faltam} ${plural(-faltam, 'dia', 'dias')}`
+          : `${base} · vencimento ${dataCurta(c.data_vencimento)}`,
+      quando: c.data_vencimento,
+      link: '/financeiro/receber',
+      rotuloLink: 'Abrir contas a receber',
+    })
+  }
+
+  /* ---------- Loja ---------- */
+  const parados = e.aparelhosEmEstoque
+    .map((a) => ({ a, dias: diasEntre(a.data_compra, e.hoje) }))
+    .filter((x) => x.dias >= e.diasParado)
+    .sort((x, y) => y.dias - x.dias)
+  if (parados.length > 0) {
+    const nomes = parados.slice(0, 3).map((x) => `${(x.a.nome || x.a.modelo || 'Aparelho').trim()} (${x.dias} dias)`)
+    const resto = parados.length - nomes.length
+    saida.push({
+      chave: 'parados',
+      area: 'loja',
+      nivel: 'atencao',
+      titulo:
+        parados.length === 1
+          ? `1 aparelho parado há mais de ${e.diasParado} dias`
+          : `${parados.length} aparelhos parados há mais de ${e.diasParado} dias`,
+      texto: nomes.join(', ') + (resto > 0 ? ` e mais ${resto}` : ''),
+      quando: parados[0]!.a.data_compra,
+      link: '/estoque/aparelhos',
+      rotuloLink: 'Ver no estoque',
+    })
+  }
+
+  if (e.loja) {
+    for (const r of e.loja.reservasEsquecidas) {
+      saida.push({
+        chave: `reserva:${r.id}`,
+        area: 'loja',
+        nivel: 'atencao',
+        titulo: 'Reserva esquecida',
+        texto: `${r.codigo} ${r.nome} está reservado há mais de 24 horas. Volte para disponível ou marque como vendido.`,
+        quando: r.reservado_em ?? new Date(e.agora).toISOString(),
+        link: '/estoque/vitrine',
+        rotuloLink: 'Abrir a loja',
+      })
+    }
+    for (const p of e.loja.pendencias) {
+      saida.push({
+        chave: `pendencia:${p.aparelho_id}`,
+        area: 'loja',
+        nivel: 'atencao',
+        titulo: 'Não entrou na loja sozinho',
+        texto: `${p.nome ?? 'Aparelho'}: ${p.motivo}`,
+        quando: new Date(e.agora).toISOString(),
+        link: '/estoque/aparelhos',
+        rotuloLink: 'Corrigir no estoque',
+      })
+    }
+    if (e.loja.rascunhos > 0) {
+      saida.push({
+        chave: 'rascunhos',
+        area: 'loja',
+        nivel: 'info',
+        titulo:
+          e.loja.rascunhos === 1 ? '1 aparelho esperando fotos e preço' : `${e.loja.rascunhos} aparelhos esperando fotos e preço`,
+        texto: 'Chegaram do estoque e só aparecem para o cliente depois das fotos e do preço.',
+        quando: new Date(e.agora).toISOString(),
+        link: '/estoque/vitrine?filtro=rascunho',
+        rotuloLink: 'Ver quais são',
+      })
+    }
+    if (e.loja.whatsappFaltando) {
+      saida.push({
+        chave: 'whatsapp-loja',
+        area: 'loja',
+        nivel: 'info',
+        titulo: 'Falta o WhatsApp da loja',
+        texto: 'Enquanto não tiver, o botão de contato da loja leva para o Instagram.',
+        quando: new Date(e.agora).toISOString(),
+        link: '/estoque/vitrine/ajustes',
+        rotuloLink: 'Abrir configurações da loja',
+      })
+    }
+
+    if (e.loja.taxasFaltando) {
+      saida.push({
+        chave: 'taxas-cartao',
+        area: 'loja',
+        nivel: 'info',
+        titulo: 'Faltam as taxas do cartão',
+        texto: 'Preencha as taxas de 1x a 12x para a loja mostrar o parcelamento certo.',
+        quando: new Date(e.agora).toISOString(),
+        link: '/estoque/vitrine/ajustes',
+        rotuloLink: 'Abrir configurações da loja',
+      })
+    }
+
+    /* ---------- Clientes ---------- */
+    for (const { aviso, oque } of e.loja.clientes) {
+      const primeiro = aviso.pedido.nome.trim().split(/\s+/)[0] ?? aviso.pedido.nome
+      saida.push(
+        aviso.chegou
+          ? {
+              chave: `cliente:${aviso.pedido.id}`,
+              area: 'clientes',
+              nivel: 'urgente',
+              titulo: `${primeiro} está esperando e você tem o aparelho`,
+              texto: `Pediu ${oque}. A mensagem com o link do aparelho já está pronta.`,
+              quando: aviso.pedido.criado_em,
+              externo: { href: aviso.link, rotulo: 'Chamar no WhatsApp' },
+              link: '/estoque/vitrine#avisos',
+              rotuloLink: 'Marcar como avisado',
+            }
+          : {
+              chave: `cliente:${aviso.pedido.id}`,
+              area: 'clientes',
+              nivel: 'info',
+              titulo: `${primeiro} espera ${oque}`,
+              texto: aviso.pedido.observacao?.trim() ? `Obs.: ${aviso.pedido.observacao.trim()}` : 'Quando chegar, o aviso muda sozinho com a mensagem pronta.',
+              quando: aviso.pedido.criado_em,
+              link: '/estoque/vitrine#avisos',
+              rotuloLink: 'Ver pedidos de aviso',
+            },
+      )
+    }
+    for (const d of e.loja.desfechos) {
+      const primeiro = d.pedido.nome.trim().split(/\s+/)[0] ?? d.pedido.nome
+      saida.push({
+        chave: `desfecho:${d.chave}`,
+        area: 'clientes',
+        nivel: 'atencao',
+        titulo: `Avise ${primeiro}: o aparelho foi ${d.aparelho.status === 'vendido' ? 'vendido' : 'reservado'}`,
+        texto: 'Você tinha mandado esse aparelho para ele. A mensagem já está pronta.',
+        quando: d.pedido.avisado_em,
+        externo: { href: d.link, rotulo: 'Mandar no WhatsApp' },
+      })
+    }
+  }
+
+  /* ---------- Programados que já chegaram na hora ---------- */
+  for (const p of e.programados) {
+    if (p.concluido_em) continue
+    if (Date.parse(p.quando) > e.agora) continue
+    saida.push({
+      chave: `programado:${p.id}`,
+      area: p.area,
+      nivel: 'urgente',
+      titulo: p.titulo,
+      texto: p.detalhe?.trim() || `Você programou para ${dataHora(p.quando)}.`,
+      quando: p.quando,
+      programadoId: p.id,
+      repetir: p.repetir,
+    })
+  }
+
+  return saida.sort(
+    (a, b) => PESO_NIVEL[a.nivel] - PESO_NIVEL[b.nivel] || Date.parse(a.quando) - Date.parse(b.quando) || a.chave.localeCompare(b.chave),
+  )
+}
+
+/** Quantos avisos pedem atenção agora (o número em cima do sino). */
+export function contarImportantes(avisos: AvisoPlataforma[]): number {
+  return avisos.filter((a) => a.nivel !== 'info').length
+}
+
+/** Próxima vez que um aviso repetido deve aparecer, depois de `depoisDe`. */
+export function proximaOcorrencia(quando: Date, repetir: RepeticaoAviso, depoisDe: Date): Date | null {
+  if (repetir === 'nunca') return null
+  const d = new Date(quando.getTime())
+  let guarda = 0
+  while (d.getTime() <= depoisDe.getTime() && guarda++ < 5000) {
+    if (repetir === 'diario') d.setDate(d.getDate() + 1)
+    else if (repetir === 'semanal') d.setDate(d.getDate() + 7)
+    else {
+      const diaOriginal = quando.getDate()
+      d.setDate(1)
+      d.setMonth(d.getMonth() + 1)
+      const ultimo = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()
+      d.setDate(Math.min(diaOriginal, ultimo))
+    }
+  }
+  return d
+}
+
+export function dataHora(iso: string): string {
+  const d = new Date(iso)
+  return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')} às ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+
+/** "agora", "há 5 min", "há 3 horas", "há 2 dias", "em 4 dias". */
+export function tempoRelativo(iso: string, agora: number): string {
+  const t = Date.parse(iso.length === 10 ? `${iso}T12:00:00` : iso)
+  const dif = agora - t
+  const abs = Math.abs(dif)
+  const min = Math.round(abs / 60_000)
+  const horas = Math.round(abs / 3_600_000)
+  const dias = Math.round(abs / 86_400_000)
+  const texto = min < 1 ? 'agora' : min < 60 ? `${min} min` : horas < 24 ? `${horas} ${plural(horas, 'hora', 'horas')}` : `${dias} ${plural(dias, 'dia', 'dias')}`
+  if (texto === 'agora') return texto
+  return dif >= 0 ? `há ${texto}` : `em ${texto}`
+}
+
+/** Data de hoje no fuso da loja (Imperatriz, mesmo de Fortaleza). */
+export function hojeNaLoja(agora = Date.now()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Fortaleza', year: 'numeric', month: '2-digit', day: '2-digit' }).format(agora)
+}
