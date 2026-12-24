@@ -8,7 +8,7 @@ import { useSupabaseList } from './useSupabaseList'
 type AparelhoRow = Aparelho & {
   categoria: Categoria | null
   fornecedor: Fornecedor | null
-  venda_itens: { preco_unitario: number; created_at: string }[]
+  venda_itens: { preco_unitario: number; custo_unitario_snapshot: number; created_at: string }[]
 }
 
 export interface AparelhoInput {
@@ -52,7 +52,7 @@ export function useAparelhos() {
   const { data, loading, error, refetch } = useSupabaseList<AparelhoRow>(async () =>
     supabase
       .from('aparelhos')
-      .select('*, categoria:categorias(*), fornecedor:fornecedores(*), venda_itens(preco_unitario, created_at)')
+      .select('*, categoria:categorias(*), fornecedor:fornecedores(*), venda_itens(preco_unitario, custo_unitario_snapshot, created_at)')
       .order('created_at', { ascending: false }),
   )
 
@@ -73,14 +73,17 @@ export function useAparelhos() {
   )
 
   /** Preço real de venda (registrado em venda_itens pelo RPC concluir_venda) — pega o mais recente se o aparelho já foi vendido mais de uma vez (ex.: devolvido e revendido). */
-  function precoVendaMaisRecente(vendaItens: AparelhoRow['venda_itens']): number | null {
-    const maisRecente = [...(vendaItens ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at)).at(0)
-    return maisRecente?.preco_unitario ?? null
+  function vendaMaisRecente(vendaItens: AparelhoRow['venda_itens']) {
+    return [...(vendaItens ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at)).at(0) ?? null
   }
 
-  const aparelhos: (Aparelho & { pendenteSync?: boolean; precoVenda?: number | null })[] = [
+  const aparelhos: (Aparelho & { pendenteSync?: boolean; precoVenda?: number | null; custoNaVenda?: number | null })[] = [
     ...criacoesPendentes.map((p) => aparelhoDePendenciaCriada(p)),
-    ...data.map(({ venda_itens, ...a }) => ({ ...a, precoVenda: precoVendaMaisRecente(venda_itens) })),
+    ...data.map(({ venda_itens, ...a }) => {
+      const v = vendaMaisRecente(venda_itens)
+      // custo_unitario_snapshot: o custo do aparelho no momento da venda (o mesmo que o Início usa na margem por modelo).
+      return { ...a, precoVenda: v?.preco_unitario ?? null, custoNaVenda: v?.custo_unitario_snapshot ?? null }
+    }),
   ]
 
   async function criar(
