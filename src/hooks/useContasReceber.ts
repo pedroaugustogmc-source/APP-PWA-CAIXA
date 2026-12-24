@@ -10,6 +10,8 @@ export interface ContaReceberInput {
   descricao: string
   valor: number
   data_vencimento: string
+  /** Mensal (fixa) ou avulsa. */
+  recorrente?: boolean
   observacoes: string | null
 }
 

@@ -13,6 +13,18 @@ type ConfigValues = Pick<
   | 'cashback_pct_padrao'
 >
 
+/** Campos do Financeiro (0049): ficam vazios até o Pedro preencher. */
+export type ConfigFinanceiro = Pick<
+  Configuracoes,
+  | 'caixa_inicial'
+  | 'caixa_inicial_data'
+  | 'divisao_reinvestir_pct'
+  | 'divisao_bezerros_pct'
+  | 'divisao_pessoal_pct'
+  | 'reserva_garantia_por_aparelho'
+  | 'reserva_garantia_desde'
+>
+
 const PADRAO: ConfigValues = {
   meta_mensal_lucro: 0,
   meta_semanal_lucro: 0,
@@ -49,7 +61,7 @@ export function useConfiguracoes(aoVivo = false) {
   }, [])
   useAtualizacaoAutomatica(atualizarEmSilencio, INTERVALO_PAINEL, aoVivo)
 
-  async function salvar(input: Partial<ConfigValues>) {
+  async function salvar(input: Partial<ConfigValues & ConfigFinanceiro>) {
     const {
       data: { user },
     } = await supabase.auth.getUser()
