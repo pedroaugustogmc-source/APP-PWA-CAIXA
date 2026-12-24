@@ -33,6 +33,7 @@ const AvisosPage = lazy(() => import('./pages/AvisosPage').then((m) => ({ defaul
 const VendasPage = lazy(() => import('./pages/VendasPage').then((m) => ({ default: m.VendasPage })))
 const NovaVendaPage = lazy(() => import('./pages/NovaVendaPage').then((m) => ({ default: m.NovaVendaPage })))
 const ContasPagarPage = lazy(() => import('./pages/ContasPagarPage').then((m) => ({ default: m.ContasPagarPage })))
+const FinanceiroResumoPage = lazy(() => import('./pages/FinanceiroResumoPage').then((m) => ({ default: m.FinanceiroResumoPage })))
 const ContasReceberPage = lazy(() =>
   import('./pages/ContasReceberPage').then((m) => ({ default: m.ContasReceberPage })),
 )
@@ -41,8 +42,6 @@ const ClientesPage = lazy(() => import('./pages/ClientesPage').then((m) => ({ de
 const ConfiguracoesPage = lazy(() =>
   import('./pages/ConfiguracoesPage').then((m) => ({ default: m.ConfiguracoesPage })),
 )
-const RendaPage = lazy(() => import('./pages/RendaPage').then((m) => ({ default: m.RendaPage })))
-const MesadaPage = lazy(() => import('./pages/MesadaPage').then((m) => ({ default: m.MesadaPage })))
 // Loja do cliente (link da bio): carrega à parte, sem o peso do painel.
 const LojaLayout = lazy(() => import('./loja/paginas/LojaLayout').then((m) => ({ default: m.LojaLayout })))
 const LojaInicio = lazy(() => import('./loja/paginas/LojaInicio').then((m) => ({ default: m.LojaInicio })))
@@ -51,9 +50,6 @@ const LojaComoComprar = lazy(() => import('./loja/paginas/LojaTextos').then((m) 
 const LojaGarantiaTrocas = lazy(() => import('./loja/paginas/LojaTextos').then((m) => ({ default: m.LojaGarantiaTrocas })))
 const LojaNaoEncontrada = lazy(() => import('./loja/paginas/LojaTextos').then((m) => ({ default: m.LojaNaoEncontrada })))
 const LojaPrivacidade = lazy(() => import('./loja/paginas/LojaPrivacidade').then((m) => ({ default: m.LojaPrivacidade })))
-const InvestimentosPage = lazy(() =>
-  import('./pages/InvestimentosPage').then((m) => ({ default: m.InvestimentosPage })),
-)
 
 function App() {
   return (
@@ -99,16 +95,15 @@ function App() {
                 <Route path="/avisos" element={<AvisosPage />} />
                 <Route path="/vendas" element={<VendasPage />} />
                 <Route path="/vendas/nova" element={<NovaVendaPage />} />
-                <Route path="/financeiro" element={<Navigate to="/financeiro/pagar" replace />} />
+                <Route path="/financeiro" element={<Navigate to="/financeiro/resumo" replace />} />
+                <Route path="/financeiro/resumo" element={<FinanceiroResumoPage />} />
                 <Route path="/financeiro/pagar" element={<ContasPagarPage />} />
                 <Route path="/financeiro/receber" element={<ContasReceberPage />} />
-                <Route path="/financeiro/cashback" element={CASHBACK_LIGADO ? <CashbackPage /> : <Navigate to="/financeiro/pagar" replace />} />
+                <Route path="/financeiro/cashback" element={CASHBACK_LIGADO ? <CashbackPage /> : <Navigate to="/financeiro/resumo" replace />} />
                 <Route path="/financeiro/clientes" element={<ClientesPage />} />
                 <Route path="/config" element={<ConfiguracoesPage />} />
-                <Route path="/pessoal" element={<Navigate to="/pessoal/renda" replace />} />
-                <Route path="/pessoal/renda" element={<RendaPage />} />
-                <Route path="/pessoal/mesada" element={<MesadaPage />} />
-                <Route path="/pessoal/investimentos" element={<InvestimentosPage />} />
+                {/* "Minha vida financeira" saiu da plataforma (pedido do Pedro, 24/12/2026). Os dados continuam guardados. */}
+                <Route path="/pessoal/*" element={<Navigate to="/financeiro" replace />} />
               </Route>
             </Route>
           </Routes>
