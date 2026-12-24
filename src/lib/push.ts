@@ -13,6 +13,15 @@ function ehIos(): boolean {
   return /iphone|ipad|ipod/i.test(navigator.userAgent)
 }
 
+/** O aparelho bloqueou as notificações deste site (a pessoa tocou em "Bloquear" antes). */
+export function notificacaoBloqueada(): boolean {
+  return typeof Notification !== 'undefined' && Notification.permission === 'denied'
+}
+
+export function appInstalado(): boolean {
+  return rodandoStandalone()
+}
+
 export function detectarSuportePush(): SuportePush {
   if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) {
     return ehIos() ? 'ios_precisa_instalar' : 'nao_suportado'
@@ -45,14 +54,15 @@ export async function obterInscricaoAtual(): Promise<PushSubscription | null> {
   return registration.pushManager.getSubscription()
 }
 
-export async function ativarNotificacoes(): Promise<{ error: string | null }> {
+export async function ativarNotificacoes(): Promise<{ error: string | null; negada?: boolean }> {
   if (!VAPID_PUBLIC_KEY) {
     return { error: 'Notificações push não configuradas neste ambiente.' }
   }
 
   const permissao = await Notification.requestPermission()
+  if (permissao === 'denied') return { error: null, negada: true }
   if (permissao !== 'granted') {
-    return { error: 'Permissão de notificação negada. Ative nas configurações do navegador/app.' }
+    return { error: 'As notificações não foram liberadas. Toque em Ligar de novo e escolha Permitir.' }
   }
 
   let inscricao: PushSubscription
