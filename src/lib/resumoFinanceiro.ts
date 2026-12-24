@@ -1,0 +1,244 @@
+import Decimal from 'decimal.js'
+import { custoTotalAparelho, diasEntre, todayISO } from './calculations'
+import { dentroDoPeriodo, kpiLucro, vendasNoPeriodo, type PeriodoFiltro } from './dashboard'
+import { kpiFluxoCaixa } from './financeiro'
+import { somar, toMoney } from './money'
+import type { Aparelho, Configuracoes, ContaPagar, ContaReceber, Retirada, VendaCompleta } from '../types/domain'
+
+/**
+ * Financeiro completo (pedido do Pedro, 24/12/2026). Todas as contas do Resumo
+ * e do relatório em PDF saem daqui, para a tela e o PDF nunca discordarem.
+ *
+ * Regras:
+ * - Caixa: o que tinha no dia do "caixa inicial" + tudo o que entrou − tudo o que saiu − retiradas, até hoje.
+ * - Lucro líquido real do mês: lucro das vendas (já sem custo, taxa da maquininha e comissão) − despesas pagas no mês.
+ *   Retirada NÃO é despesa: é o Pedro tirando o lucro, sai do caixa e não do lucro.
+ * - Divisão do lucro: as porcentagens que o Pedro definir, sobre o lucro líquido do mês.
+ * - Reserva de garantia: valor fixo por aparelho vendido, menos o que foi pago com categoria "Garantia".
+ */
+
+export const CATEGORIA_GARANTIA = /garantia/i
+
+export interface ResumoMes {
+  periodo: PeriodoFiltro
+  entradas: { vendas: Decimal; recebimentos: Decimal; total: Decimal }
+  saidas: { compras: Decimal; contasPagas: Decimal; comissoes: Decimal; total: Decimal }
+  retiradas: Decimal
+  /** Entrou − saiu − retiradas, só deste mês. */
+  saldoMes: Decimal
+  lucroVendas: Decimal
+  despesas: Decimal
+  lucroLiquido: Decimal
+  meta: Decimal
+  /** 0 a 100+ (pode passar de 100). null quando não há meta. */
+  pctMeta: number | null
+  qtdVendas: number
+  aparelhosVendidos: number
+}
+
+export interface EntradaFinanceiro {
+  vendas: VendaCompleta[]
+  contasPagar: ContaPagar[]
+  contasReceber: ContaReceber[]
+  aparelhos: Aparelho[]
+  retiradas: Retirada[]
+  config: Partial<Configuracoes>
+}
+
+function retiradasNo(retiradas: Retirada[], periodo: PeriodoFiltro): Decimal {
+  return somar(retiradas.filter((r) => dentroDoPeriodo(r.data, periodo)).map((r) => r.valor))
+}
+
+function aparelhosVendidosNo(vendas: VendaCompleta[], periodo: PeriodoFiltro): number {
+  return vendasNoPeriodo(vendas, periodo).reduce((n, v) => n + v.itens.filter((i) => i.aparelho_id).length, 0)
+}
+
+export function resumoDoMes(e: EntradaFinanceiro, periodo: PeriodoFiltro): ResumoMes {
+  const fluxo = kpiFluxoCaixa(e.vendas, e.contasReceber, e.contasPagar, periodo, e.aparelhos)
+  const retiradas = retiradasNo(e.retiradas, periodo)
+  const lucroVendas = kpiLucro(e.vendas, periodo)
+  const despesas = somar(
+    e.contasPagar
+      .filter((c) => c.status === 'quitada' && c.data_pagamento && dentroDoPeriodo(c.data_pagamento, periodo))
+      .map((c) => c.valor),
+  )
+  const lucroLiquido = lucroVendas.minus(despesas)
+  const meta = toMoney(e.config.meta_mensal_lucro ?? 0)
+  return {
+    periodo,
+    entradas: { vendas: fluxo.detalhe.vendas, recebimentos: fluxo.detalhe.recebimentos, total: fluxo.entrou },
+    saidas: { compras: fluxo.detalhe.compras, contasPagas: fluxo.detalhe.contasPagas, comissoes: fluxo.detalhe.comissoes, total: fluxo.saiu },
+    retiradas,
+    saldoMes: fluxo.saldo.minus(retiradas),
+    lucroVendas,
+    despesas,
+    lucroLiquido,
+    meta,
+    pctMeta: meta.greaterThan(0) ? lucroLiquido.dividedBy(meta).times(100).toDecimalPlaces(0).toNumber() : null,
+    qtdVendas: vendasNoPeriodo(e.vendas, periodo).length,
+    aparelhosVendidos: aparelhosVendidosNo(e.vendas, periodo),
+  }
+}
+
+export interface CaixaAtual {
+  inicial: Decimal
+  desde: string
+  entrou: Decimal
+  saiu: Decimal
+  retiradas: Decimal
+  saldo: Decimal
+}
+
+/** null enquanto o Pedro não informar quanto tinha no caixa e em que dia. */
+export function caixaAtual(e: EntradaFinanceiro, hoje = todayISO()): CaixaAtual | null {
+  const inicial = e.config.caixa_inicial
+  const desde = e.config.caixa_inicial_data
+  if (inicial === null || inicial === undefined || !desde) return null
+  const periodo = { inicio: desde, fim: hoje }
+  const fluxo = kpiFluxoCaixa(e.vendas, e.contasReceber, e.contasPagar, periodo, e.aparelhos)
+  const retiradas = retiradasNo(e.retiradas, periodo)
+  const ini = toMoney(inicial)
+  return { inicial: ini, desde, entrou: fluxo.entrou, saiu: fluxo.saiu, retiradas, saldo: ini.plus(fluxo.saldo).minus(retiradas) }
+}
+
+export interface DivisaoLucro {
+  reinvestir: Decimal
+  bezerros: Decimal
+  pessoal: Decimal
+  pcts: { reinvestir: number; bezerros: number; pessoal: number }
+  /** false quando as porcentagens não somam 100. */
+  fechaEm100: boolean
+  /** Lucro do mês zero ou negativo: não há o que dividir. */
+  semLucro: boolean
+}
+
+export function pctsDivisao(config: Partial<Configuracoes>): { reinvestir: number; bezerros: number; pessoal: number } | null {
+  const r = config.divisao_reinvestir_pct
+  const b = config.divisao_bezerros_pct
+  const p = config.divisao_pessoal_pct
+  if (r == null || b == null || p == null) return null
+  return { reinvestir: Number(r), bezerros: Number(b), pessoal: Number(p) }
+}
+
+export function divisaoDoLucro(lucroLiquido: Decimal, config: Partial<Configuracoes>): DivisaoLucro | null {
+  const pcts = pctsDivisao(config)
+  if (!pcts) return null
+  const base = lucroLiquido.greaterThan(0) ? lucroLiquido : new Decimal(0)
+  const parte = (pct: number) => base.times(pct).dividedBy(100).toDecimalPlaces(2)
+  const reinvestir = parte(pcts.reinvestir)
+  const bezerros = parte(pcts.bezerros)
+  // O que sobrar do arredondamento vai para o pessoal, para a soma bater com o lucro.
+  const soma = pcts.reinvestir + pcts.bezerros + pcts.pessoal
+  const pessoal = Math.abs(soma - 100) < 0.001 ? base.minus(reinvestir).minus(bezerros) : parte(pcts.pessoal)
+  return { reinvestir, bezerros, pessoal, pcts, fechaEm100: Math.abs(soma - 100) < 0.001, semLucro: !lucroLiquido.greaterThan(0) }
+}
+
+export interface ReservaGarantia {
+  porAparelho: Decimal
+  desde: string | null
+  aparelhosVendidos: number
+  acumulado: Decimal
+  usado: Decimal
+  saldo: Decimal
+  /** Quanto separar pelas vendas do mês escolhido. */
+  separarNoMes: Decimal
+}
+
+export function reservaGarantia(e: EntradaFinanceiro, periodoMes: PeriodoFiltro, hoje = todayISO()): ReservaGarantia | null {
+  const valor = e.config.reserva_garantia_por_aparelho
+  if (valor === null || valor === undefined || Number(valor) <= 0) return null
+  const desde = e.config.reserva_garantia_desde ?? null
+  const periodo = { inicio: desde ?? '0000-01-01', fim: hoje }
+  const porAparelho = toMoney(valor)
+  const vendidos = aparelhosVendidosNo(e.vendas, periodo)
+  const acumulado = porAparelho.times(vendidos)
+  const usado = somar(
+    e.contasPagar
+      .filter((c) => c.status === 'quitada' && c.data_pagamento && dentroDoPeriodo(c.data_pagamento, periodo) && CATEGORIA_GARANTIA.test(c.categoria ?? ''))
+      .map((c) => c.valor),
+  )
+  return {
+    porAparelho,
+    desde,
+    aparelhosVendidos: vendidos,
+    acumulado,
+    usado,
+    saldo: acumulado.minus(usado),
+    separarNoMes: porAparelho.times(aparelhosVendidosNo(e.vendas, periodoMes)),
+  }
+}
+
+export interface ItemParado {
+  id: string
+  nome: string
+  dias: number
+  custo: Decimal
+  /** % do capital da loja (caixa + estoque) preso neste aparelho. null sem caixa informado. */
+  pctCapital: number | null
+}
+
+export interface DinheiroParado {
+  total: Decimal
+  quantidade: number
+  mediaDias: number
+  itens: ItemParado[]
+  /** Aparelhos acima de 30% do capital (regra do Pedro: nunca mais de 30% do caixa num aparelho só). */
+  acimaDe30: ItemParado[]
+  capital: Decimal | null
+}
+
+export const LIMITE_POR_APARELHO_PCT = 30
+
+export function dinheiroParado(aparelhos: Aparelho[], caixa: CaixaAtual | null, hoje = todayISO()): DinheiroParado {
+  const emEstoque = aparelhos.filter((a) => a.status === 'em_estoque' || a.status === 'reservado')
+  const total = somar(emEstoque.map((a) => custoTotalAparelho(a)))
+  const capital = caixa ? caixa.saldo.plus(total) : null
+  const itens = emEstoque
+    .map((a) => {
+      const custo = custoTotalAparelho(a)
+      return {
+        id: a.id,
+        nome: (a.nome || a.modelo || 'Aparelho').trim(),
+        dias: a.data_compra ? diasEntre(a.data_compra, hoje) : 0,
+        custo,
+        pctCapital: capital && capital.greaterThan(0) ? custo.dividedBy(capital).times(100).toDecimalPlaces(0).toNumber() : null,
+      }
+    })
+    .sort((x, y) => y.dias - x.dias || y.custo.comparedTo(x.custo))
+  return {
+    total,
+    quantidade: itens.length,
+    mediaDias: itens.length ? Math.round(itens.reduce((s, i) => s + i.dias, 0) / itens.length) : 0,
+    itens,
+    acimaDe30: itens.filter((i) => i.pctCapital !== null && i.pctCapital > LIMITE_POR_APARELHO_PCT),
+    capital,
+  }
+}
+
+/** Quanto as contas fixas somam por mês (a última de cada série). */
+export function totalFixasPorMes<T extends { recorrente?: boolean; serie_id?: string | null; status: string; valor: number; data_vencimento: string }>(
+  contas: T[],
+): { quantidade: number; total: Decimal } {
+  const ultimaDaSerie = new Map<string, T>()
+  for (const c of contas) {
+    if (!c.recorrente || !c.serie_id) continue
+    const atual = ultimaDaSerie.get(c.serie_id)
+    if (!atual || c.data_vencimento > atual.data_vencimento) ultimaDaSerie.set(c.serie_id, c)
+  }
+  const ativas = [...ultimaDaSerie.values()].filter((c) => c.status !== 'cancelada')
+  return { quantidade: ativas.length, total: somar(ativas.map((c) => c.valor)) }
+}
+
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
+
+export function nomeDoMes(periodo: PeriodoFiltro): string {
+  const [ano, mes] = periodo.inicio.split('-')
+  return `${MESES[Number(mes) - 1]} de ${ano}`
+}
+
+/** Mês anterior/seguinte a partir do primeiro dia (YYYY-MM-01). */
+export function mesVizinho(inicio: string, delta: number): string {
+  const [ano, mes] = inicio.split('-').map(Number)
+  const d = new Date(ano!, mes! - 1 + delta, 1)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`
+}
