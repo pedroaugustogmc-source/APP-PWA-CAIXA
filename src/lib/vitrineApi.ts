@@ -220,3 +220,92 @@ export async function reordenarFotos(fotos: VitrineFoto[]): Promise<Resultado> {
   }
   return { erro: null }
 }
+
+// ---------- Ações rápidas da lista (as mesmas do painel antigo do site) ----------
+
+const agoraISO = () => new Date().toISOString()
+
+/** "Continua comigo": o aparelho ainda está na mão, zera a contagem de dias sem conferir. */
+export function confirmarQueContinua(id: string): Promise<Resultado> {
+  return salvarAparelhoVitrine(id, { conferido_em: agoraISO() })
+}
+
+/** "Manter reservado": renova a reserva por mais 24 horas sem mudar nada no site. */
+export function manterReserva(id: string): Promise<Resultado> {
+  return salvarAparelhoVitrine(id, { reservado_em: agoraISO() })
+}
+
+/** Troca o preço (o banco guarda o preço antigo riscado quando é uma baixa de verdade). */
+export function mudarPreco(id: string, centavos: number): Promise<Resultado> {
+  return salvarAparelhoVitrine(id, { preco_centavos: centavos })
+}
+
+/** Tira da vitrine e manda para a lixeira (o aparelho continua no estoque; dá para restaurar por 30 dias). */
+export function mandarParaLixeira(id: string): Promise<Resultado> {
+  return salvarAparelhoVitrine(id, { excluido_em: agoraISO(), status: 'rascunho' })
+}
+
+/** Volta da lixeira como rascunho, com fotos e dados como estavam. */
+export function restaurarDaLixeira(id: string): Promise<Resultado> {
+  return salvarAparelhoVitrine(id, { excluido_em: null, status: 'rascunho' })
+}
+
+export const DIAS_NA_LIXEIRA = 30
+
+export interface ItemLixeira {
+  aparelho: VitrineAparelho
+  /** false quando o aparelho também foi apagado do estoque: aí não tem o que restaurar. */
+  noEstoque: boolean
+}
+
+export async function listarLixeira(lojaId: string): Promise<{ itens: ItemLixeira[]; erro: string | null }> {
+  const desde = new Date(Date.now() - DIAS_NA_LIXEIRA * 86_400_000).toISOString()
+  const { data, error } = await supabase
+    .from('vitrine_aparelhos')
+    .select('*')
+    .eq('loja_id', lojaId)
+    .not('excluido_em', 'is', null)
+    .gte('excluido_em', desde)
+    .order('excluido_em', { ascending: false })
+  if (error) return { itens: [], erro: mensagemErroAmigavel(error) }
+  const lista = data ?? []
+  const ids = lista.map((a) => a.aparelho_id)
+  const noEstoque = new Set<string>()
+  if (ids.length) {
+    const { data: est } = await supabase.from('aparelhos').select('id').in('id', ids)
+    for (const e of est ?? []) noEstoque.add(e.id)
+  }
+  return { itens: lista.map((a) => ({ aparelho: a, noEstoque: noEstoque.has(a.aparelho_id) })), erro: null }
+}
+
+export interface NumerosAparelho {
+  visitas: number
+  whatsapp: number
+}
+
+/** Visitas e toques no WhatsApp por aparelho, nos últimos `dias` dias. */
+export async function numerosPorAparelho(lojaId: string, dias: number): Promise<{ porAparelho: Map<string, NumerosAparelho>; erro: string | null }> {
+  const desde = new Date(Date.now() - dias * 86_400_000).toISOString()
+  const porAparelho = new Map<string, NumerosAparelho>()
+  const PAGINA = 1000
+  for (let inicio = 0; inicio < 20_000; inicio += PAGINA) {
+    const { data, error } = await supabase
+      .from('vitrine_eventos')
+      .select('vitrine_aparelho_id, tipo')
+      .eq('loja_id', lojaId)
+      .not('vitrine_aparelho_id', 'is', null)
+      .gte('criado_em', desde)
+      .order('id')
+      .range(inicio, inicio + PAGINA - 1)
+    if (error) return { porAparelho, erro: mensagemErroAmigavel(error) }
+    for (const e of data ?? []) {
+      const id = e.vitrine_aparelho_id as string
+      const n = porAparelho.get(id) ?? { visitas: 0, whatsapp: 0 }
+      if (e.tipo === 'visita') n.visitas++
+      else n.whatsapp++
+      porAparelho.set(id, n)
+    }
+    if (!data || data.length < PAGINA) break
+  }
+  return { porAparelho, erro: null }
+}
