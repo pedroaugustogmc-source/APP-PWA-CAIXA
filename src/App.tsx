@@ -69,6 +69,7 @@ function App() {
                 <Route path="/" element={<DashboardPage />} />
                 <Route path="/estoque" element={<Navigate to="/estoque/aparelhos" replace />} />
                 <Route path="/estoque/aparelhos" element={<EstoqueAparelhosPage />} />
+                <Route path="/estoque/lacrados" element={<EstoqueAparelhosPage soLacrados />} />
                 <Route path="/estoque/acessorios" element={<EstoqueAcessoriosPage />} />
                 <Route path="/estoque/vitrine" element={<VitrinePage />} />
                 <Route path="/estoque/vitrine/ajustes" element={<VitrineAjustesPage />} />
