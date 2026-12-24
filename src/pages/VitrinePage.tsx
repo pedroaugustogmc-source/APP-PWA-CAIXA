@@ -1,6 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { EstoqueSubNav } from '../components/EstoqueSubNav'
 import { LoadingSpinner } from '../components/LoadingSpinner'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { Button } from '../components/Button'
@@ -92,7 +91,6 @@ export function VitrinePage() {
   if (v.carregando && !v.painel && !v.config) {
     return (
       <div>
-        <EstoqueSubNav />
         <LoadingSpinner />
       </div>
     )
@@ -101,7 +99,6 @@ export function VitrinePage() {
   if (!v.config) {
     return (
       <div>
-        <EstoqueSubNav />
         {v.erro && <ErrorMessage message={v.erro} />}
         {v.lojaId && (v.dono ? <LigarVitrine nomeLoja={v.nomeLoja} aoLigar={v.recarregar} /> : <SemVitrine />)}
       </div>
@@ -202,7 +199,6 @@ export function VitrinePage() {
 
   return (
     <div className="space-y-6">
-      <EstoqueSubNav />
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-grafite">Vitrine</h2>

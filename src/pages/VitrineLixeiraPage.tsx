@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { EstoqueSubNav } from '../components/EstoqueSubNav'
 import { LoadingSpinner } from '../components/LoadingSpinner'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { useVitrine } from '../hooks/useVitrine'
@@ -42,7 +41,6 @@ export function VitrineLixeiraPage() {
 
   return (
     <div className="space-y-5">
-      <EstoqueSubNav />
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-grafite">Lixeira</h2>
         <Link to="/estoque/vitrine" className="text-[14px] font-medium text-grafite underline underline-offset-4">

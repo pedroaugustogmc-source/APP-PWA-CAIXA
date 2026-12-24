@@ -35,8 +35,21 @@ const CONDICAO_OPTIONS: { value: CondicaoAparelho | 'todas'; label: string }[] =
   { value: 'defeito', label: 'Com defeito' },
 ]
 
-/** `soLacrados`: aba Lacrados do estoque (mesma tela, só com os aparelhos lacrados). */
-export function EstoqueAparelhosPage({ soLacrados = false }: { soLacrados?: boolean }) {
+// Aba Seminovos: tudo o que não é lacrado (seminovo, vitrine e com defeito), com filtro só desses tipos.
+const CONDICAO_SEMINOVOS: { value: CondicaoAparelho | 'todas'; label: string }[] = [
+  { value: 'todas', label: 'Todos os seminovos' },
+  { value: 'seminovo', label: 'Seminovo' },
+  { value: 'vitrine', label: 'Vitrine' },
+  { value: 'defeito', label: 'Com defeito' },
+]
+
+/**
+ * Abas do estoque (pedido do Pedro, 23/12/2026): Aparelhos (todos), Lacrados e Seminovos.
+ * `aba` = 'lacrados' mostra só os lacrados; 'seminovos' mostra todos os que não são lacrados.
+ */
+export function EstoqueAparelhosPage({ aba = 'todos' }: { aba?: 'todos' | 'lacrados' | 'seminovos' }) {
+  const soLacrados = aba === 'lacrados'
+  const soSeminovos = aba === 'seminovos'
   const navigate = useNavigate()
   const location = useLocation()
   const { aparelhos, loading, error, criar, editar, alterarStatus, remover, importarVarios } = useAparelhos()
@@ -64,6 +77,7 @@ export function EstoqueAparelhosPage({ soLacrados = false }: { soLacrados?: bool
     if (statusFiltro !== 'todos' && aparelho.status !== statusFiltro) return false
     if (categoriaFiltro && aparelho.categoria_id !== categoriaFiltro) return false
     if (soLacrados && aparelho.condicao !== 'novo') return false
+    if (soSeminovos && aparelho.condicao === 'novo') return false
     if (!soLacrados && condicaoFiltro !== 'todas' && aparelho.condicao !== condicaoFiltro) return false
     return true
   })
@@ -80,7 +94,7 @@ export function EstoqueAparelhosPage({ soLacrados = false }: { soLacrados?: bool
       <EstoqueSubNav />
 
       <div className="mb-4 flex items-center justify-between gap-2">
-        <h2 className="text-lg font-bold text-slate-900">{soLacrados ? 'Lacrados' : 'Aparelhos'}</h2>
+        <h2 className="text-lg font-bold text-slate-900">{soLacrados ? 'Lacrados' : soSeminovos ? 'Seminovos' : 'Aparelhos'}</h2>
         <div className="flex gap-2">
           <Button variant="secondary" size="sm" onClick={() => setShowImportar(true)}>
             Importar CSV
@@ -106,7 +120,7 @@ export function EstoqueAparelhosPage({ soLacrados = false }: { soLacrados?: bool
             className={inputClass}
             aria-label="Tipo do aparelho"
           >
-            {CONDICAO_OPTIONS.map((opt) => (
+            {(soSeminovos ? CONDICAO_SEMINOVOS : CONDICAO_OPTIONS).map((opt) => (
               <option key={opt.value} value={opt.value}>
                 {opt.label}
               </option>
