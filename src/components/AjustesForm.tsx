@@ -1,4 +1,5 @@
 import { formatBRL } from '../lib/format'
+import { CASHBACK_LIGADO } from '../lib/recursos'
 import { metaSemanalEfetiva } from '../lib/metas'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useConfiguracoes } from '../hooks/useConfiguracoes'
@@ -74,23 +75,25 @@ export function AjustesForm() {
               className={numero}
             />
           </Field>
-          <Field label="Cashback por venda (%)">
-            <input
-              type="number"
-              min={0}
-              max={100}
-              step={0.01}
-              inputMode="decimal"
-              value={cashbackPadrao || ''}
-              placeholder="0"
-              onChange={(e) => setCashbackPadrao(Number(e.target.value))}
-              className={numero}
-            />
-          </Field>
+          {CASHBACK_LIGADO && (
+            <Field label="Cashback por venda (%)">
+              <input
+                type="number"
+                min={0}
+                max={100}
+                step={0.01}
+                inputMode="decimal"
+                value={cashbackPadrao || ''}
+                placeholder="0"
+                onChange={(e) => setCashbackPadrao(Number(e.target.value))}
+                className={numero}
+              />
+            </Field>
+          )}
         </div>
         <p className="text-xs leading-relaxed text-slate-500">
           Meta da semana em 0: o app calcula pela do mês{metaMensal > 0 ? ` (hoje daria ${formatBRL(metaSemanalEfetiva(0, metaMensal).valor)})` : ''}. O prazo de
-          parado vale para aparelho sem prazo próprio. Comissão e cashback já vêm preenchidos na venda e dá para mudar em cada uma.
+          parado vale para aparelho sem prazo próprio. {CASHBACK_LIGADO ? 'Comissão e cashback já vêm preenchidos na venda e dá para mudar em cada uma.' : 'A comissão já vem preenchida na venda e dá para mudar em cada uma.'}
         </p>
 
         {error && <ErrorMessage message={error} />}

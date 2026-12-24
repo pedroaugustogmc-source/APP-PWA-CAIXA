@@ -1,7 +1,8 @@
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { Marca } from './Marca'
 import { useAuth } from '../hooks/useAuth'
-import { IconCart, IconHome, IconSettings, IconStore, IconTag, IconWallet } from './icons'
+import { IconBell, IconCart, IconHome, IconSettings, IconStore, IconTag, IconWallet } from './icons'
+import { AvisosProvider, useAvisos } from '../hooks/useAvisos'
 import { SyncStatusBadge } from './SyncStatusBadge'
 
 const TABS = [
@@ -10,6 +11,7 @@ const TABS = [
   { to: '/estoque/vitrine', label: 'Loja', Icon: IconStore },
   { to: '/vendas', label: 'Vendas', Icon: IconCart },
   { to: '/financeiro', label: 'Financeiro', Icon: IconWallet },
+  { to: '/avisos', label: 'Avisos', Icon: IconBell },
   { to: '/config', label: 'Ajustes', Icon: IconSettings },
 ]
 
@@ -19,11 +21,21 @@ function abaAtiva(to: string, caminho: string): boolean {
   if (to === '/') return caminho === '/'
   if (to === '/estoque') return (caminho === '/estoque' || caminho.startsWith('/estoque/')) && !naVitrine
   if (to === '/estoque/vitrine') return naVitrine
+  if (to === '/financeiro') return caminho.startsWith('/financeiro') || caminho.startsWith('/pessoal')
   return caminho === to || caminho.startsWith(`${to}/`)
 }
 
 export function Layout() {
+  return (
+    <AvisosProvider>
+      <LayoutComAvisos />
+    </AvisosProvider>
+  )
+}
+
+function LayoutComAvisos() {
   const { signOut } = useAuth()
+  const { importantes } = useAvisos()
   const { pathname } = useLocation()
 
   return (
@@ -64,12 +76,20 @@ export function Layout() {
               key={to}
               to={to}
               aria-current={isActive ? 'page' : undefined}
+              aria-label={to === '/avisos' && importantes > 0 ? `Avisos, ${importantes} pedindo atenção` : undefined}
               className={`relative flex min-w-0 flex-1 flex-col items-center gap-0.5 px-0.5 py-2.5 text-[10px] transition-colors ${
                 isActive ? 'font-semibold text-brand' : 'text-slate-400 hover:text-slate-600'
               }`}
             >
               {isActive && <span className="absolute top-0 h-0.5 w-8 rounded-full bg-brand" />}
-              <Icon className="h-5 w-5 shrink-0" />
+              <span className="relative">
+                <Icon className="h-5 w-5 shrink-0" />
+                {to === '/avisos' && importantes > 0 && (
+                  <span className="absolute -top-1.5 -right-2 grid h-4 min-w-4 place-items-center rounded-full bg-terracota px-1 text-[10px] font-semibold leading-none text-white tabular-nums">
+                    {importantes > 9 ? '9+' : importantes}
+                  </span>
+                )}
+              </span>
               <span className="w-full truncate text-center">{label}</span>
             </Link>
           )

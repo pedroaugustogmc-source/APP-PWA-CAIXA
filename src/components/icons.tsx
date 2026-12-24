@@ -141,3 +141,12 @@ export function IconDownload({ className }: IconProps) {
     </svg>
   )
 }
+
+export function IconBell({ className }: IconProps) {
+  return (
+    <svg {...base} className={className} aria-hidden="true">
+      <path d="M6 9.5a6 6 0 1 1 12 0c0 3.6 1 5.6 1.8 6.7a.6.6 0 0 1-.5.9H4.7a.6.6 0 0 1-.5-.9C5 15.1 6 13.1 6 9.5Z" />
+      <path d="M10 20a2.2 2.2 0 0 0 4 0" />
+    </svg>
+  )
+}
