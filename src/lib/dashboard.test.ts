@@ -229,11 +229,12 @@ describe('kpiCapitalTotalInvestido', () => {
 })
 
 describe('kpiMargemPorModelo', () => {
-  it('agrupa por modelo e ordena do maior pro menor margem média', () => {
+  it('agrupa por modelo e mostra primeiro o que vendeu mais recentemente', () => {
     const vendas = [
-      venda({ itens: [{ ...itemAparelhoVendido, preco_unitario: 2000, custo_unitario_snapshot: 1000 }] }), // 50%
+      venda({ data_venda: '2026-01-20', itens: [{ ...itemAparelhoVendido, preco_unitario: 2000, custo_unitario_snapshot: 1000 }] }), // 50%
       venda({
         id: 'v2',
+        data_venda: '2026-01-05',
         itens: [{ ...itemAparelhoVendido, aparelho: aparelho({ modelo: 'iPhone 11' }), preco_unitario: 1000, custo_unitario_snapshot: 900 }],
       }), // 10%
     ]
@@ -242,6 +243,19 @@ describe('kpiMargemPorModelo', () => {
     expect(ranking[0]!.margem_media).toBeCloseTo(0.5)
     expect(ranking[1]!.nome).toBe('iPhone 11')
     expect(ranking[1]!.margem_media).toBeCloseTo(0.1)
+    expect(ranking[0]!.ultima_venda).toBe('2026-01-20')
+  })
+
+  it('modelo de margem menor vem antes se foi vendido há menos tempo', () => {
+    const vendas = [
+      venda({ data_venda: '2026-01-02', itens: [{ ...itemAparelhoVendido, preco_unitario: 2000, custo_unitario_snapshot: 1000 }] }),
+      venda({ id: 'v2', data_venda: '2026-01-28', itens: [{ ...itemAparelhoVendido, aparelho: aparelho({ modelo: 'iPhone 11' }), preco_unitario: 1000, custo_unitario_snapshot: 900 }] }),
+      venda({ id: 'v3', data_venda: '2026-01-10', itens: [{ ...itemAparelhoVendido, preco_unitario: 2000, custo_unitario_snapshot: 1500 }] }),
+    ]
+    const ranking = kpiMargemPorModelo(vendas)
+    expect(ranking.map((r) => r.nome)).toEqual(['iPhone 11', 'iPhone 13'])
+    expect(ranking[1]!.ultima_venda).toBe('2026-01-10')
+    expect(ranking[1]!.quantidade).toBe(2)
   })
 })
 

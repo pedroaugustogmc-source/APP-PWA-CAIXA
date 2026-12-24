@@ -4,9 +4,6 @@
 /** Consulta oficial de aparelho impedido (Anatel / ABR Telecom). */
 export const LINK_CONSULTA_IMEI = 'https://www.consultaaparelhoimpedido.com.br/public-web/welcome'
 
-/** Comprovante de situação cadastral do CPF na Receita Federal (pede também a data de nascimento). */
-export const LINK_CONSULTA_CPF = 'https://servicos.receita.fazenda.gov.br/servicos/cpf/consultasituacao/consultapublica.asp'
-
 export function soDigitos(valor: string): string {
   return valor.replace(/\D/g, '')
 }
@@ -131,7 +128,7 @@ export function dadosDoComprovante(
   const linhas = [
     'COMPROVANTE',
     `Cliente – nome completo: ${nome}`,
-    `Cliente – CPF: ${cpf}`,
+    `Cliente – CPF (opcional): ${cpf}`,
     `Cliente – telefone (opcional): ${telefone}`,
     `Data da venda: ${dataBr(venda.data_venda)}`,
     '',
@@ -152,7 +149,6 @@ export function dadosDoComprovante(
 
   const falta: string[] = []
   if (nome.split(/\s+/).filter(Boolean).length < 2) falta.push('nome completo do cliente')
-  if (!cpf) falta.push('CPF do cliente')
   if (!a) falta.push('aparelho (essa venda não tem aparelho)')
   else {
     if (!a.cor) falta.push('cor')

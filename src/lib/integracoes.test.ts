@@ -49,7 +49,7 @@ describe('comprovante de venda', () => {
     const { texto, falta } = dadosDoComprovante(venda, { nome: 'João Victor Silva', cpf: '52998224725', contato: '(99) 99123-4567' })
     expect(texto.split('\n')[0]).toBe('COMPROVANTE')
     expect(texto).toContain('Cliente – nome completo: João Victor Silva')
-    expect(texto).toContain('Cliente – CPF: 529.982.247-25')
+    expect(texto).toContain('Cliente – CPF (opcional): 529.982.247-25')
     expect(texto).toContain('Data da venda: 10/12/2026')
     expect(texto).toContain('Capacidade: 128 GB')
     expect(texto).toContain('Saúde da bateria (só seminovo): 86%')
@@ -60,7 +60,7 @@ describe('comprovante de venda', () => {
     expect(falta).toEqual(['detalhe das marcas', 'o que acompanha'])
     expect(texto.toLowerCase()).not.toContain('nota fiscal')
   })
-  it('sem CPF e com troca, avisa o que falta e anota a troca', () => {
+  it('sem CPF e com troca: CPF não é cobrado e a troca vai nas observações', () => {
     const { texto, falta } = dadosDoComprovante({
       ...venda,
       cliente_nome: 'Santiego',
@@ -69,7 +69,8 @@ describe('comprovante de venda', () => {
       tradeIn: { valor_avaliacao: 1000, aparelho_recebido: { nome: 'iPhone 11' } },
     })
     expect(falta).toContain('nome completo do cliente')
-    expect(falta).toContain('CPF do cliente')
+    expect(falta).not.toContain('CPF do cliente')
+    expect(texto).toContain('Cliente – CPF (opcional): \n')
     expect(texto).toContain('Estado (seminovo ou lacrado + detalhe das marcas): lacrado')
     expect(texto).toContain('Capacidade: 1 TB')
     expect(texto).toContain('Saúde da bateria (só seminovo): \n')

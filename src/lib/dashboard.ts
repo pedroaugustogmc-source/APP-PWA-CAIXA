@@ -95,7 +95,9 @@ export function kpiGiroEstoqueMedio(vendas: VendaCompleta[]): number {
   for (const venda of vendas) {
     if (venda.status !== 'concluida') continue
     for (const item of venda.itens) {
-      if (item.aparelho) dias.push(diasEntre(item.aparelho.data_compra, venda.data_venda))
+      if (!item.aparelho?.data_compra) continue
+      const d = diasEntre(item.aparelho.data_compra, venda.data_venda)
+      if (Number.isFinite(d)) dias.push(d)
     }
   }
   if (dias.length === 0) return 0
@@ -141,6 +143,8 @@ export interface MargemPorModelo {
   nome: string
   margem_media: number
   quantidade: number
+  /** Data da venda mais recente desse modelo/produto (YYYY-MM-DD). */
+  ultima_venda: string
 }
 
 /**
@@ -150,7 +154,7 @@ export interface MargemPorModelo {
  * o cálculo de margem final da venda (esse é `calcularMargemVenda`).
  */
 export function kpiMargemPorModelo(vendas: VendaCompleta[]): MargemPorModelo[] {
-  const grupos = new Map<string, { nome: string; margens: number[] }>()
+  const grupos = new Map<string, { nome: string; margens: number[]; ultima: string; ultimaCriada: string }>()
   for (const venda of vendas) {
     if (venda.status !== 'concluida') continue
     for (const item of venda.itens) {
@@ -158,19 +162,28 @@ export function kpiMargemPorModelo(vendas: VendaCompleta[]): MargemPorModelo[] {
       const nome = item.aparelho?.modelo ?? item.acessorio?.nome ?? 'Item removido'
       const key = item.aparelho ? `aparelho:${nome}` : `acessorio:${nome}`
       const margemPct = toMoney(item.preco_unitario).minus(item.custo_unitario_snapshot).dividedBy(item.preco_unitario).toNumber()
-      const grupo = grupos.get(key) ?? { nome, margens: [] }
+      const grupo = grupos.get(key) ?? { nome, margens: [], ultima: '', ultimaCriada: '' }
       grupo.margens.push(margemPct)
+      const criada = venda.created_at ?? ''
+      if (venda.data_venda > grupo.ultima || (venda.data_venda === grupo.ultima && criada > grupo.ultimaCriada)) {
+        grupo.ultima = venda.data_venda
+        grupo.ultimaCriada = criada
+      }
       grupos.set(key, grupo)
     }
   }
   return [...grupos.entries()]
-    .map(([key, { nome, margens }]) => ({
+    .map(([key, { nome, margens, ultima, ultimaCriada }]) => ({
       key,
       nome,
       margem_media: margens.reduce((a, b) => a + b, 0) / margens.length,
       quantidade: margens.length,
+      ultima_venda: ultima,
+      ordem: `${ultima}|${ultimaCriada}`,
     }))
-    .sort((a, b) => b.margem_media - a.margem_media)
+    // Pedido do Pedro (23/12/2026): o que vendeu mais recentemente aparece primeiro.
+    .sort((a, b) => (a.ordem < b.ordem ? 1 : a.ordem > b.ordem ? -1 : b.margem_media - a.margem_media))
+    .map(({ ordem: _ordem, ...resto }) => resto)
 }
 
 /** KPI — aparelhos em estoque/reservado além do prazo (próprio ou padrão da loja). */
