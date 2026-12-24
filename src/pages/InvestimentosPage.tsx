@@ -62,7 +62,7 @@ export function InvestimentosPage() {
 
         <ul className="mb-3 space-y-2">
           {carteiras.map((carteira) => (
-            <li key={carteira.id} className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2.5 text-sm">
+            <li key={carteira.id} className="flex items-center justify-between rounded-2xl bg-slate-50 px-3 py-2.5 text-sm">
               <div>
                 <p className="font-medium text-slate-900">{carteira.nome}</p>
                 <p className="text-xs text-slate-500">{TIPO_LABELS[carteira.tipo]}</p>
@@ -71,7 +71,7 @@ export function InvestimentosPage() {
                 type="button"
                 onClick={() => handleExcluir(carteira.id, carteira.nome)}
                 aria-label={`Remover ${carteira.nome}`}
-                className="rounded-md p-1.5 text-slate-400 transition-colors hover:bg-loss/10 hover:text-loss"
+                className="rounded-full p-1.5 text-slate-400 transition-colors hover:bg-loss/10 hover:text-loss"
               >
                 <IconTrash className="h-4 w-4" />
               </button>

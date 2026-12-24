@@ -45,7 +45,7 @@ export function VitrineNumerosPage() {
 
   return (
     <div className="space-y-5">
-      <Link to="/estoque/vitrine" className="-ml-1 inline-flex min-h-11 items-center rounded-lg px-1 text-[17px] font-semibold text-slate-700 hover:text-slate-900">
+      <Link to="/estoque/vitrine" className="-ml-1 inline-flex min-h-11 items-center rounded-2xl px-1 text-[17px] font-semibold text-slate-700 hover:text-slate-900">
         ← Loja
       </Link>
       <div>
@@ -152,12 +152,12 @@ export function VitrineNumerosPage() {
             {linhas.length === 0 ? (
               <div className="rounded-3xl border border-linha bg-papel px-5 py-8 text-center">
                 <p className="text-[15px] font-medium text-grafite">Nenhum aparelho publicado ainda.</p>
-                <p className="mt-1 text-[14px] text-suave">Publique os aparelhos na Vitrine para ver quais chamam mais atenção.</p>
+                <p className="mt-1 text-[14px] text-suave">Publique os aparelhos na Loja para ver quais chamam mais atenção.</p>
                 <Link
                   to="/estoque/vitrine"
                   className="mt-4 inline-flex h-11 items-center rounded-full bg-grafite px-5 text-[14.5px] font-medium text-creme hover:bg-black"
                 >
-                  Ir para a Vitrine
+                  Ir para a Loja
                 </Link>
               </div>
             ) : (

@@ -205,7 +205,7 @@ export function VitrineAparelhoPage() {
 
 function Voltar() {
   return (
-    <Link to="/estoque/vitrine" className="-ml-1 inline-flex min-h-11 items-center rounded-lg px-1 text-[17px] font-semibold text-slate-700 hover:text-slate-900">
+    <Link to="/estoque/vitrine" className="-ml-1 inline-flex min-h-11 items-center rounded-2xl px-1 text-[17px] font-semibold text-slate-700 hover:text-slate-900">
       ← Loja
     </Link>
   )
@@ -282,7 +282,7 @@ function Fotos({
       {fotos.length > 0 && (
         <ul className="mb-3 grid grid-cols-3 gap-2">
           {fotos.map((foto, i) => (
-            <li key={foto.id} className="overflow-hidden rounded-lg border border-slate-200">
+            <li key={foto.id} className="overflow-hidden rounded-2xl border border-linha">
               <img src={urlFoto(foto.caminho_miniatura)} alt={`Foto ${i + 1}`} className="aspect-[4/5] w-full object-cover" />
               <div className="flex justify-between bg-white px-1 py-1">
                 <button type="button" aria-label="Mover para a esquerda" disabled={ocupado || i === 0} onClick={() => mover(i, -1)} className="px-2 text-slate-500 disabled:opacity-30">
@@ -398,7 +398,7 @@ function Video({
           </p>
         </div>
       ) : (
-        <p className="mb-3 rounded-lg bg-slate-50 px-3 py-2.5 text-[13px] leading-snug text-slate-700">
+        <p className="mb-3 rounded-2xl bg-slate-50 px-3 py-2.5 text-[13px] leading-snug text-slate-700">
           Até 60 segundos, gravado na vertical. Mostre o aparelho ligando, a saúde da bateria e o Face ID. Não mostre o IMEI nem o número de série
           na tela. Para o vídeo subir sem perder nada de qualidade, deixe o iPhone em Ajustes &gt; Câmera &gt; Formatos &gt; Mais Compatível e
           grave em 1080p.
@@ -406,7 +406,7 @@ function Video({
       )}
 
       {etapa && (
-        <div className="mb-3 space-y-2 rounded-lg bg-slate-50 px-3 py-3" aria-live="polite">
+        <div className="mb-3 space-y-2 rounded-2xl bg-slate-50 px-3 py-3" aria-live="polite">
           <div className="flex items-baseline justify-between gap-3 text-sm">
             <span>{etapa.texto}…</span>
             {etapa.fracao !== null && <span className="tabular-nums text-slate-500">{Math.round(etapa.fracao * 100)}%</span>}
@@ -422,7 +422,7 @@ function Video({
       )}
 
       {msg && (
-        <div role="status" className={`mb-3 rounded-lg px-3 py-2 text-sm ${msg.ok ? 'bg-ok/10 text-ok' : 'bg-loss/5 text-loss'}`}>
+        <div role="status" className={`mb-3 rounded-2xl px-3 py-2 text-sm ${msg.ok ? 'bg-ok/10 text-ok' : 'bg-loss/5 text-loss'}`}>
           {msg.texto}
         </div>
       )}
@@ -473,7 +473,7 @@ function Escolha({ ativo, onClick, children }: { ativo: boolean; onClick: () => 
 
 function Marcar({ marcado, onChange, children }: { marcado: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
   return (
-    <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 has-[:checked]:border-brand has-[:checked]:bg-brand/5">
+    <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-full border border-slate-300 bg-white px-3 py-2 text-sm text-slate-700 has-[:checked]:border-brand has-[:checked]:bg-brand/5">
       <input type="checkbox" checked={marcado} onChange={(e) => onChange(e.target.checked)} className="size-4 accent-grafite" />
       {children}
     </label>
@@ -766,15 +766,15 @@ function Formulario({
       </Card>
 
       {a.status === 'rascunho' && faltando.length > 0 && (
-        <p className="rounded-lg border border-stale/30 bg-stale/10 px-3 py-2 text-xs text-stale">Para publicar ainda falta: {faltando.join(', ')}.</p>
+        <p className="rounded-2xl border border-stale/30 bg-stale/10 px-3 py-2 text-xs text-stale">Para publicar ainda falta: {faltando.join(', ')}.</p>
       )}
 
-      <div className="fixed inset-x-0 bottom-[calc(3.75rem+env(safe-area-inset-bottom))] z-30 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur-sm">
+      <div className="fixed inset-x-0 bottom-[calc(4.35rem+env(safe-area-inset-bottom))] z-30 border-t border-linha bg-papel/95 px-4 py-3 backdrop-blur-sm">
         <div className="mx-auto max-w-md space-y-2">
           {msg && (
             <div
               role="status"
-              className={`rounded-lg px-3 py-2 text-sm ${msg.tipo === 'ok' ? 'bg-ok/10 text-ok' : 'bg-loss/5 text-loss'}`}
+              className={`rounded-2xl px-3 py-2 text-sm ${msg.tipo === 'ok' ? 'bg-ok/10 text-ok' : 'bg-loss/5 text-loss'}`}
             >
               {msg.texto}
               {msg.falta && msg.falta.length > 0 && <span className="block text-xs">Falta: {msg.falta.join(', ')}.</span>}

@@ -51,11 +51,11 @@ export function VitrineSistemaPage() {
 
   return (
     <div className="mx-auto max-w-2xl space-y-6 pb-8">
-      <Link to="/estoque/vitrine" className="-ml-1 inline-flex min-h-11 items-center rounded-lg px-1 text-[17px] font-semibold text-slate-700 hover:text-slate-900">
+      <Link to="/estoque/vitrine" className="-ml-1 inline-flex min-h-11 items-center rounded-2xl px-1 text-[17px] font-semibold text-slate-700 hover:text-slate-900">
         ← Loja
       </Link>
       <div>
-        <h2 className="text-[24px] font-semibold tracking-[-0.01em] text-grafite">Sistema PHONEITZ</h2>
+        <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-grafite">Sistema PHONEITZ</h2>
         <p className="mt-1 text-[14px] leading-relaxed text-suave">
           A Loja e o estoque são o mesmo sistema. Aparelho que entra em estoque aparece aqui como rascunho, com modelo, cor, capacidade e bateria. Você põe as
           fotos e o preço e publica. Reservou ou vendeu no estoque, muda na Loja sozinho, na hora.

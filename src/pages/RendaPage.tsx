@@ -47,7 +47,7 @@ export function RendaPage() {
     <div className="space-y-5">
       <PessoalSubNav />
 
-      <div className="rounded-xl bg-gradient-to-br from-brand to-brand-active p-5 text-white shadow-sm">
+      <div className="rounded-3xl bg-grafite p-5 text-creme">
         <p className="text-xs font-medium text-slate-300">Renda mensal ativa</p>
         <p className="mt-1 text-3xl font-bold tabular-nums">{formatBRL(totalMensal)}</p>
         <p className="mt-2 text-xs text-slate-300">
@@ -99,7 +99,7 @@ export function RendaPage() {
                   type="button"
                   onClick={() => handleExcluir(fonte.id, fonte.nome)}
                   aria-label="Excluir fonte de renda"
-                  className="ml-auto rounded-md p-1.5 text-slate-400 transition-colors hover:bg-loss/10 hover:text-loss"
+                  className="ml-auto rounded-full p-1.5 text-slate-400 transition-colors hover:bg-loss/10 hover:text-loss"
                 >
                   <IconTrash className="h-4 w-4" />
                 </button>

@@ -145,11 +145,11 @@ export function VitrineNovoAparelhoPage() {
 
   return (
     <div className="mx-auto max-w-xl space-y-6 pb-8">
-      <Link to="/estoque/vitrine" className="-ml-1 inline-flex min-h-11 items-center rounded-lg px-1 text-[17px] font-semibold text-slate-700 hover:text-slate-900">
+      <Link to="/estoque/vitrine" className="-ml-1 inline-flex min-h-11 items-center rounded-2xl px-1 text-[17px] font-semibold text-slate-700 hover:text-slate-900">
         ← Loja
       </Link>
       <div>
-        <h2 className="text-[24px] font-semibold tracking-[-0.01em] text-grafite">Cadastrar aparelho</h2>
+        <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-grafite">Cadastrar aparelho</h2>
         <p className="mt-1 text-[14.5px] text-suave">Escolha o aparelho em poucos toques. Na próxima tela entram as fotos, o vídeo, a bateria e o preço.</p>
       </div>
 

@@ -60,7 +60,7 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-5">
-      <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-slate-900">Dashboard</h2>
+      <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-slate-900">Início</h2>
 
       <AvisosClientesCard />
 
@@ -110,7 +110,7 @@ export function DashboardPage() {
         </p>
       </Card>
 
-      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+      <div className="rounded-3xl border border-linha bg-papel p-5">
         <p className="mb-2 text-xs font-medium text-slate-500">Margem média por modelo/produto · últimos vendidos primeiro</p>
         <RankedMargemList itens={ranking} />
       </div>

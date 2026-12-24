@@ -83,6 +83,15 @@ export function VitrinePage() {
     return m
   }, [p])
 
+  function vendaDe(a: VitrineAparelho): { preco: number; lucro: number | null } | null {
+    const itens = p?.estoque.get(a.aparelho_id)?.venda_itens ?? []
+    const v = [...itens].sort((x, y) => y.created_at.localeCompare(x.created_at)).at(0)
+    if (!v) return null
+    const preco = Math.round(Number(v.preco_unitario) * 100)
+    const custo = v.custo_unitario_snapshot !== null ? Math.round(Number(v.custo_unitario_snapshot) * 100) : (custoCentavos.get(a.id) ?? null)
+    return { preco, lucro: custo !== null ? preco - custo : null }
+  }
+
   const fotos = useMemo(() => {
     const qtd = new Map<string, number>()
     const capa = new Map<string, string>()
@@ -384,6 +393,8 @@ export function VitrinePage() {
           {lista.map((a) => {
             const custo = custoCentavos.get(a.id) ?? null
             const lucro = a.preco_centavos !== null && custo !== null ? a.preco_centavos - custo : null
+            // Vendido: lucro de verdade, da venda registrada (preço cobrado menos o custo do momento da venda).
+            const venda = a.status === 'vendido' ? vendaDe(a) : null
             const qtd = fotos.qtd.get(a.id) ?? 0
             const capa = fotos.capa.get(a.id)
             const falta = a.status === 'rascunho' ? faltaParaPublicar(a, qtd) : []
@@ -403,6 +414,12 @@ export function VitrinePage() {
                       {a.preco_centavos !== null ? formatarReaisCurto(a.preco_centavos) : 'sem preço'}
                       {lucro !== null && a.status !== 'vendido' && (
                         <span className={lucro < 0 ? 'text-alerta' : ''}>{lucro < 0 ? ` · prejuízo ${formatarReaisCurto(-lucro)}` : ` · lucro ${formatarReaisCurto(lucro)}`}</span>
+                      )}
+                      {venda && (
+                        <span className={venda.lucro !== null && venda.lucro < 0 ? 'text-alerta' : ''}>
+                          {` · vendido por ${formatarReaisCurto(venda.preco)}`}
+                          {venda.lucro !== null && (venda.lucro < 0 ? ` · prejuízo ${formatarReaisCurto(-venda.lucro)}` : ` · lucro ${formatarReaisCurto(venda.lucro)}`)}
+                        </span>
                       )}
                       {` · ${qtd} foto${qtd === 1 ? '' : 's'}`}
                     </p>
@@ -657,7 +674,7 @@ function Avisos({
     <Card>
       <CardLabel>Clientes esperando um modelo</CardLabel>
       {chegaram > 0 && (
-        <p className="mb-2 rounded-lg bg-profit/10 px-3 py-2 text-sm font-medium text-profit">
+        <p className="mb-2 rounded-2xl bg-profit/10 px-3 py-2 text-sm font-medium text-profit">
           Chegou o que {chegaram === 1 ? '1 cliente pediu' : `${chegaram} clientes pediram`}. Toque em Avisar: a mensagem já vai com o link do aparelho.
         </p>
       )}
@@ -756,7 +773,7 @@ function AvisarDesfecho({ itens }: { itens: AvisoDeDesfecho[] }) {
                 target="_blank"
                 rel="noreferrer"
                 onClick={() => marcar(i.chave)}
-                className="inline-flex min-h-9 items-center rounded-lg bg-brand px-3 text-xs font-semibold text-white hover:bg-brand-hover"
+                className="inline-flex min-h-9 items-center rounded-full bg-brand px-3 text-xs font-medium text-white hover:bg-brand-hover"
               >
                 Avisar no WhatsApp
               </a>
@@ -774,7 +791,7 @@ function AvisarDesfecho({ itens }: { itens: AvisoDeDesfecho[] }) {
 function SemVitrine() {
   return (
     <Card>
-      <CardLabel>Vitrine da loja</CardLabel>
+      <CardLabel>Loja online</CardLabel>
       <p className="text-sm text-slate-600">A loja online ainda não foi ligada. Só o dono liga.</p>
     </Card>
   )

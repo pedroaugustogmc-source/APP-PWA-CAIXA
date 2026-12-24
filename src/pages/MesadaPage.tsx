@@ -58,7 +58,7 @@ export function MesadaPage() {
     <div className="space-y-5">
       <PessoalSubNav />
 
-      <div className="rounded-xl bg-gradient-to-br from-brand to-brand-active p-5 text-white shadow-sm">
+      <div className="rounded-3xl bg-grafite p-5 text-creme">
         <p className="text-xs font-medium text-slate-300">Progresso geral da mesada</p>
         <p className="mt-1 text-3xl font-bold tabular-nums">
           {totalRecebidos}/{totalItens || 0}
@@ -85,7 +85,7 @@ export function MesadaPage() {
       {showForm && (
         <form
           onSubmit={handleCriar}
-          className="space-y-3 rounded-xl border border-slate-200/70 bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.04),0_8px_16px_-12px_rgba(15,23,42,0.12)]"
+          className="space-y-3 rounded-3xl border border-linha bg-papel p-5"
         >
           <Field label="Nome do checklist">
             <input type="text" autoFocus value={nome} onChange={(e) => setNome(e.target.value)} className={inputClass} />
@@ -132,7 +132,7 @@ export function MesadaPage() {
                     type="button"
                     onClick={() => handleExcluir(checklist.id, checklist.nome)}
                     aria-label="Excluir checklist"
-                    className="rounded-md p-1.5 text-slate-400 transition-colors hover:bg-loss/10 hover:text-loss"
+                    className="rounded-full p-1.5 text-slate-400 transition-colors hover:bg-loss/10 hover:text-loss"
                   >
                     <IconTrash className="h-4 w-4" />
                   </button>

@@ -64,7 +64,7 @@ export function ClientesPage() {
           const compras = historicoDoCliente(cliente.id, cliente.contato)
           const totalGasto = somar(compras.flatMap((v) => v.itens.map((i) => toMoney(i.preco_unitario).times(i.quantidade))))
           return (
-            <li key={cliente.id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+            <li key={cliente.id} className="rounded-3xl border border-linha bg-papel p-5">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="truncate font-semibold text-slate-900">{cliente.nome}</p>
@@ -81,7 +81,7 @@ export function ClientesPage() {
                   <button
                     type="button"
                     onClick={() => setEditandoId(cliente.id)}
-                    className="rounded-md px-2 py-1 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-100"
+                    className="rounded-full px-2 py-1 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-100"
                   >
                     Editar
                   </button>
@@ -89,7 +89,7 @@ export function ClientesPage() {
                     type="button"
                     onClick={() => handleExcluir(cliente.id, cliente.nome)}
                     aria-label="Excluir cliente"
-                    className="rounded-md p-1.5 text-slate-400 transition-colors hover:bg-loss/10 hover:text-loss"
+                    className="rounded-full p-1.5 text-slate-400 transition-colors hover:bg-loss/10 hover:text-loss"
                   >
                     <IconTrash className="h-4 w-4" />
                   </button>

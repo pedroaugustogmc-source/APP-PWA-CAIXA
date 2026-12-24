@@ -313,9 +313,9 @@ export function VitrineAjustesPage() {
         </div>
       </Card>
 
-      <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 space-y-2 rounded-xl border border-slate-200 bg-white/95 p-3 shadow-lg backdrop-blur md:bottom-3">
+      <div className="sticky bottom-[calc(4.85rem+env(safe-area-inset-bottom))] z-10 space-y-2 rounded-3xl border border-linha bg-papel/95 p-3 shadow-lg backdrop-blur md:bottom-3">
         {msg && (
-          <div role="status" className={`rounded-lg px-3 py-2 text-sm ${msg.ok ? 'bg-ok/10 text-ok' : 'bg-loss/5 text-loss'}`}>
+          <div role="status" className={`rounded-2xl px-3 py-2 text-sm ${msg.ok ? 'bg-ok/10 text-ok' : 'bg-loss/5 text-loss'}`}>
             {msg.texto}
           </div>
         )}
@@ -329,7 +329,7 @@ export function VitrineAjustesPage() {
 
 function Voltar() {
   return (
-    <Link to="/estoque/vitrine" className="-ml-1 inline-flex min-h-11 items-center rounded-lg px-1 text-[17px] font-semibold text-slate-700 hover:text-slate-900">
+    <Link to="/estoque/vitrine" className="-ml-1 inline-flex min-h-11 items-center rounded-2xl px-1 text-[17px] font-semibold text-slate-700 hover:text-slate-900">
       ← Loja
     </Link>
   )
@@ -347,7 +347,7 @@ function Campo({ rotulo, ajuda, children }: { rotulo: string; ajuda?: string; ch
 
 function Interruptor({ ligado, onChange, children }: { ligado: boolean; onChange: (v: boolean) => void; children: ReactNode }) {
   return (
-    <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-lg border border-slate-200 px-3 py-2">
+    <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-2xl border border-linha px-3 py-2">
       <span className="text-slate-700">{children}</span>
       <input type="checkbox" role="switch" checked={ligado} onChange={(e) => onChange(e.target.checked)} className="size-5 accent-grafite" />
     </label>

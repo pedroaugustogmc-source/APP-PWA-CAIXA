@@ -37,7 +37,7 @@ export function CatalogoPublicoPage() {
 
         <ul className="space-y-3">
           {itens.map((item) => (
-            <li key={item.aparelho_id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+            <li key={item.aparelho_id} className="rounded-3xl border border-linha bg-papel p-5">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="truncate font-semibold text-slate-900">{item.nome}</p>

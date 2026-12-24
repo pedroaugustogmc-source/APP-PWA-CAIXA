@@ -53,12 +53,12 @@ export function LoginPage() {
           <p className="mt-1 text-center text-sm text-slate-500">Gestão de loja de celulares: estoque, vendas e margem real</p>
         </div>
 
-        <div className="mb-4 flex rounded-lg border border-slate-200 bg-white p-1 text-sm font-semibold">
+        <div className="mb-4 flex rounded-full border border-linha bg-papel p-1 text-[14px] font-medium">
           <button
             type="button"
             onClick={() => trocarModo('entrar')}
-            className={`flex-1 rounded-md py-1.5 transition-colors ${
-              modo === 'entrar' ? 'bg-brand text-white' : 'text-slate-500 hover:text-slate-900'
+            className={`flex-1 rounded-full py-2 transition-colors ${
+              modo === 'entrar' ? 'bg-grafite text-creme' : 'text-suave hover:text-grafite'
             }`}
           >
             Entrar
@@ -66,15 +66,15 @@ export function LoginPage() {
           <button
             type="button"
             onClick={() => trocarModo('criar')}
-            className={`flex-1 rounded-md py-1.5 transition-colors ${
-              modo === 'criar' ? 'bg-brand text-white' : 'text-slate-500 hover:text-slate-900'
+            className={`flex-1 rounded-full py-2 transition-colors ${
+              modo === 'criar' ? 'bg-grafite text-creme' : 'text-suave hover:text-grafite'
             }`}
           >
             Criar conta
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+        <form onSubmit={handleSubmit} className="space-y-4 rounded-3xl border border-linha bg-papel p-6">
           <Field label="E-mail">
             <input
               id="email"
@@ -114,7 +114,7 @@ export function LoginPage() {
 
           {error && <ErrorMessage message={error} />}
           {contaCriada && (
-            <p className="rounded-lg border border-profit/25 bg-profit/5 px-3 py-2 text-sm font-medium text-profit">
+            <p className="rounded-2xl border border-profit/25 bg-profit/5 px-3 py-2 text-sm font-medium text-profit">
               Conta criada. Confira seu e-mail para confirmar antes de entrar.
             </p>
           )}

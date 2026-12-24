@@ -176,7 +176,7 @@ export function AvisosPage() {
                               )}
                               <Link
                                 to={`/estoque/vitrine/${a.baixa.vitrineId}`}
-                                className="inline-flex min-h-9 items-center rounded-lg border border-slate-300 px-3 text-[13px] font-semibold text-slate-700 hover:border-slate-400 hover:bg-slate-50"
+                                className="inline-flex min-h-9 items-center rounded-full border border-slate-300 px-3 text-[13px] font-medium text-slate-700 hover:border-slate-400 hover:bg-slate-50"
                               >
                                 {a.baixa.sugerido !== null ? 'Outro preço' : 'Editar'}
                               </Link>
@@ -202,7 +202,7 @@ export function AvisosPage() {
                                   href={a.externo.href}
                                   target="_blank"
                                   rel="noreferrer"
-                                  className="inline-flex min-h-9 items-center rounded-lg bg-grafite px-3 text-[13px] font-semibold text-creme hover:bg-grafite/90"
+                                  className="inline-flex min-h-9 items-center rounded-full bg-grafite px-3 text-[13px] font-medium text-creme hover:bg-grafite/90"
                                 >
                                   {a.externo.rotulo}
                                 </a>
@@ -215,7 +215,7 @@ export function AvisosPage() {
                               {a.link && (
                                 <Link
                                   to={a.link}
-                                  className="inline-flex min-h-9 items-center rounded-lg border border-slate-300 px-3 text-[13px] font-semibold text-slate-700 hover:border-slate-400 hover:bg-slate-50"
+                                  className="inline-flex min-h-9 items-center rounded-full border border-slate-300 px-3 text-[13px] font-medium text-slate-700 hover:border-slate-400 hover:bg-slate-50"
                                 >
                                   {a.rotuloLink ?? 'Abrir'}
                                 </Link>
@@ -272,26 +272,6 @@ export function AvisosPage() {
             )}
           </section>
 
-          <section aria-labelledby="enviadas" className="rounded-3xl border border-linha bg-papel p-5">
-            <h3 id="enviadas" className="text-[16px] font-semibold text-grafite">
-              Enviadas para o celular
-            </h3>
-            {s.enviadas.length === 0 ? (
-              <p className="mt-2 text-[14px] text-suave">Nenhuma notificação enviada ainda.</p>
-            ) : (
-              <ul className="mt-2 divide-y divide-linha">
-                {s.enviadas.map((n) => (
-                  <li key={n.id} className="py-2.5">
-                    <div className="flex items-baseline justify-between gap-3">
-                      <p className="text-[14.5px] font-medium text-grafite">{n.titulo}</p>
-                      <span className="shrink-0 text-[12.5px] text-suave">{tempoRelativo(n.enviado_em, agora)}</span>
-                    </div>
-                    <p className="text-[13.5px] text-suave">{n.corpo}</p>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
         </>
       )}
 

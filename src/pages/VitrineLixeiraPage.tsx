@@ -41,7 +41,7 @@ export function VitrineLixeiraPage() {
 
   return (
     <div className="space-y-5">
-      <Link to="/estoque/vitrine" className="-ml-1 inline-flex min-h-11 items-center rounded-lg px-1 text-[17px] font-semibold text-slate-700 hover:text-slate-900">
+      <Link to="/estoque/vitrine" className="-ml-1 inline-flex min-h-11 items-center rounded-2xl px-1 text-[17px] font-semibold text-slate-700 hover:text-slate-900">
         ← Loja
       </Link>
       <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-slate-900">Lixeira</h2>

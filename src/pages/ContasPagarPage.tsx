@@ -76,7 +76,7 @@ export function ContasPagarPage() {
 
       <ul className="space-y-3">
         {visiveis.map((conta) => (
-          <li key={conta.id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+          <li key={conta.id} className="rounded-3xl border border-linha bg-papel p-5">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className="truncate font-semibold text-slate-900">{conta.descricao}</p>
@@ -116,7 +116,7 @@ export function ContasPagarPage() {
                 type="button"
                 onClick={() => handleExcluir(conta.id, conta.descricao)}
                 aria-label="Excluir"
-                className="ml-auto rounded-md p-1.5 text-slate-400 transition-colors hover:bg-loss/10 hover:text-loss"
+                className="ml-auto rounded-full p-1.5 text-slate-400 transition-colors hover:bg-loss/10 hover:text-loss"
               >
                 <IconTrash className="h-4 w-4" />
               </button>
