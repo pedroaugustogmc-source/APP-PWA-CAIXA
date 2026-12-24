@@ -1083,6 +1083,48 @@ export type Database = {
           },
         ]
       }
+      avisos_programados: {
+        Row: {
+          area: "financeiro" | "loja" | "clientes" | "tarefas"
+          concluido_em: string | null
+          criado_em: string
+          detalhe: string | null
+          id: string
+          loja_id: string
+          notificado_para: string | null
+          quando: string
+          repetir: "nunca" | "diario" | "semanal" | "mensal"
+          titulo: string
+          user_id: string
+        }
+        Insert: {
+          area?: "financeiro" | "loja" | "clientes" | "tarefas"
+          concluido_em?: string | null
+          criado_em?: string
+          detalhe?: string | null
+          id?: string
+          loja_id?: string
+          notificado_para?: string | null
+          quando: string
+          repetir?: "nunca" | "diario" | "semanal" | "mensal"
+          titulo: string
+          user_id?: string
+        }
+        Update: {
+          area?: "financeiro" | "loja" | "clientes" | "tarefas"
+          concluido_em?: string | null
+          criado_em?: string
+          detalhe?: string | null
+          id?: string
+          loja_id?: string
+          notificado_para?: string | null
+          quando?: string
+          repetir?: "nunca" | "diario" | "semanal" | "mensal"
+          titulo?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       notificacoes_log: {
         Row: {
           chave_dedupe: string
