@@ -1,4 +1,5 @@
 import { DepreciacaoModelosManager } from './DepreciacaoModelosManager'
+import { BotaoLerImei } from './BotaoLerImei'
 import { MembrosLojaManager } from './MembrosLojaManager'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
@@ -225,6 +226,14 @@ export function ConsultaImei() {
 
   return (
     <>
+      <div className="flex justify-end">
+        <BotaoLerImei
+          aoLer={(lido) => {
+            setImei(lido)
+            setAviso(null)
+          }}
+        />
+      </div>
       <Rotulo texto="IMEI (15 números)">
         <input
           className={inputClass}

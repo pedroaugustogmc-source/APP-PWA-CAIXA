@@ -11,6 +11,8 @@ import { imeiValido } from '../lib/luhn'
 import type { Aparelho, Categoria, CondicaoAparelho, CustoExtra, Fornecedor } from '../types/domain'
 import type { AparelhoInput } from '../hooks/useAparelhos'
 import type { FornecedorInput } from '../hooks/useFornecedores'
+import { BotaoLerImei } from './BotaoLerImei'
+import { imeiRepetido, sugerirModeloPeloImei, type AparelhoConhecido } from '../lib/imeiCamera'
 
 interface Props {
   categorias: Categoria[]
@@ -24,6 +26,8 @@ interface Props {
   ) => Promise<{ error: string | null }>
   onCriarCategoria: (nome: string) => Promise<{ error: string | null; categoria?: Categoria }>
   onCriarFornecedor: (input: FornecedorInput) => Promise<{ error: string | null; fornecedor?: Fornecedor }>
+  /** Aparelhos já cadastrados: avisam IMEI repetido e sugerem o modelo pelo começo do IMEI. */
+  conhecidos?: AparelhoConhecido[]
 }
 
 const CONDICAO_LABELS: Record<CondicaoAparelho, string> = {
@@ -41,6 +45,7 @@ export function AparelhoFormModal({
   onSubmit,
   onCriarCategoria,
   onCriarFornecedor,
+  conhecidos = [],
 }: Props) {
   const [nome, setNome] = useState(aparelhoInicial?.nome ?? '')
   const [modelo, setModelo] = useState(aparelhoInicial?.modelo ?? '')
@@ -51,6 +56,7 @@ export function AparelhoFormModal({
   )
   const [imei, setImei] = useState(aparelhoInicial?.imei ?? '')
   const [imei2, setImei2] = useState(aparelhoInicial?.imei2 ?? '')
+  const [sugestao, setSugestao] = useState<ReturnType<typeof sugerirModeloPeloImei>>(null)
   const [categoriaId, setCategoriaId] = useState(aparelhoInicial?.categoria_id ?? '')
   const [fornecedorId, setFornecedorId] = useState(aparelhoInicial?.fornecedor_id ?? '')
   const [condicao, setCondicao] = useState<CondicaoAparelho>(aparelhoInicial?.condicao ?? 'novo')
@@ -232,8 +238,22 @@ export function AparelhoFormModal({
           </Field>
         </div>
 
-        <Field label="IMEI">
+        <div>
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <label htmlFor="aparelho-imei" className="text-[14px] font-medium text-grafite">
+              IMEI
+            </label>
+            <BotaoLerImei
+              titulo="Ler o IMEI"
+              aoLer={(lido) => {
+                setImei(lido)
+                const s = modelo.trim() ? null : sugerirModeloPeloImei(lido, conhecidos)
+                setSugestao(s)
+              }}
+            />
+          </div>
           <input
+            id="aparelho-imei"
             type="text"
             inputMode="numeric"
             placeholder="15 dígitos"
@@ -241,11 +261,44 @@ export function AparelhoFormModal({
             onChange={(e) => setImei(e.target.value)}
             className={`${inputClass} ${!imeiOk ? 'border-loss focus:border-loss focus:ring-loss/20' : ''}`}
           />
-        </Field>
+        </div>
         {!imeiOk && <p className="-mt-2 text-xs text-loss">IMEI inválido: confira os 15 dígitos.</p>}
+        {(() => {
+          const repetido = imei.replace(/\D/g, '').length === 15 ? imeiRepetido(imei, conhecidos, aparelhoInicial?.id) : null
+          return repetido ? (
+            <p className="-mt-2 rounded-2xl border border-alerta/30 bg-alerta/5 px-3 py-2 text-[13px] text-alerta" data-imei-repetido>
+              Esse IMEI já está cadastrado: {repetido.nome ?? 'outro aparelho'}. Confira antes de salvar.
+            </p>
+          ) : null
+        })()}
+        {sugestao && !modelo.trim() && (
+          <div className="-mt-1 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-vitrine px-3 py-2.5" data-sugestao-modelo>
+            <p className="text-[13.5px] leading-snug text-grafite">
+              Pelo começo do IMEI, parece um <span className="font-medium">{sugestao.modelo.nome}</span> (igual ao {sugestao.igualA}).
+            </p>
+            <Button
+              size="sm"
+              variant="primary"
+              onClick={() => {
+                setModelo(sugestao.modelo.nome)
+                if (!nome.trim()) setNome(sugestao.modelo.nome.toUpperCase())
+                setSugestao(null)
+              }}
+            >
+              Usar
+            </Button>
+          </div>
+        )}
 
-        <Field label="IMEI 2 (dual chip)">
+        <div>
+          <div className="mb-1.5 flex items-center justify-between gap-2">
+            <label htmlFor="aparelho-imei2" className="text-[14px] font-medium text-grafite">
+              IMEI 2 (dual chip)
+            </label>
+            <BotaoLerImei titulo="Ler o IMEI 2" aoLer={(lido) => setImei2(lido)} />
+          </div>
           <input
+            id="aparelho-imei2"
             type="text"
             inputMode="numeric"
             placeholder="Opcional"
@@ -253,7 +306,7 @@ export function AparelhoFormModal({
             onChange={(e) => setImei2(e.target.value)}
             className={`${inputClass} ${!imei2Ok ? 'border-loss focus:border-loss focus:ring-loss/20' : ''}`}
           />
-        </Field>
+        </div>
         {!imei2Ok && <p className="-mt-2 text-xs text-loss">IMEI 2 inválido: confira os 15 dígitos.</p>}
 
         <div>
