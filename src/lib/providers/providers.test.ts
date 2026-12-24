@@ -22,22 +22,16 @@ describe('stubs de providers externos', () => {
     expect(status.ok).toBe(false)
   })
 
-  it('consultarCpf retorna não configurado', async () => {
-    const resultado = await providers.bureauCpf.consultarCpf('12345678900')
-    expect(resultado.ok).toBe(false)
-    expect(resultado.erro).toMatch(/não está configurad/i)
-  })
-
   it('verificarImei retorna não configurado', async () => {
     const resultado = await providers.imeiRestricao.verificarImei('352562041506190')
     expect(resultado.ok).toBe(false)
     expect(resultado.erro).toMatch(/não está configurad/i)
   })
 
-  it('PROVIDERS_INFO documenta os 3 providers esperados', () => {
-    expect(PROVIDERS_INFO).toHaveLength(3)
+  it('PROVIDERS_INFO documenta os 2 providers esperados', () => {
+    expect(PROVIDERS_INFO).toHaveLength(2)
     expect(PROVIDERS_INFO.map((p) => p.chave).sort()).toEqual(
-      ['bureauCpf', 'fiscal', 'imeiRestricao'].sort(),
+      ['fiscal', 'imeiRestricao'].sort(),
     )
   })
 })
