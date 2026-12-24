@@ -8,7 +8,10 @@ import { Field, inputClass } from '../components/Field'
 import { useVitrine } from '../hooks/useVitrine'
 import {
   apagarFoto,
+  apagarVideo,
   enviarFoto,
+  enviarVideo,
+  type EtapaVideo,
   reordenarFotos,
   salvarAparelhoVitrine,
   mandarParaLixeira,
@@ -174,6 +177,8 @@ export function VitrineAparelhoPage() {
 
       <Fotos aparelho={a} fotos={fotos} marca={marca} publicado={a.status !== 'rascunho'} aoMudar={v.recarregar} />
 
+      <Video aparelho={a} marca={marca} aoMudar={v.recarregar} />
+
       <Formulario
         a={a}
         f={f}
@@ -297,6 +302,147 @@ function Fotos({
       <Button fullWidth disabled={ocupado} onClick={() => entrada.current?.click()} className="mt-2">
         {progresso ?? 'Adicionar fotos'}
       </Button>
+    </Card>
+  )
+}
+
+function segundos(s: number) {
+  const t = Math.round(s)
+  return t < 60 ? `${t} s` : `${Math.floor(t / 60)} min ${String(t % 60).padStart(2, '0')} s`
+}
+
+/** Mantém a tela do celular acesa enquanto prepara e envia (se o celular bloquear, o preparo para). */
+async function manterTelaAcesa(): Promise<() => void> {
+  try {
+    const trava = await navigator.wakeLock?.request('screen')
+    return () => void trava?.release().catch(() => undefined)
+  } catch {
+    return () => undefined
+  }
+}
+
+/** Vídeo do aparelho (opcional), igual ao painel antigo do site: entra depois das fotos na página do aparelho. */
+function Video({
+  aparelho: a,
+  marca,
+  aoMudar,
+}: {
+  aparelho: VitrineAparelho
+  marca: { texto: string; simbolo: boolean } | null
+  aoMudar: () => Promise<void> | void
+}) {
+  const entrada = useRef<HTMLInputElement>(null)
+  const cancelamento = useRef<AbortController | null>(null)
+  const [etapa, setEtapa] = useState<EtapaVideo | null>(null)
+  const [apagando, setApagando] = useState(false)
+  const [msg, setMsg] = useState<{ ok: boolean; texto: string } | null>(null)
+  const ocupado = etapa !== null || apagando
+  const temVideo = !!(a.video_caminho && a.video_capa)
+
+  async function escolher(arquivo: File | undefined) {
+    if (entrada.current) entrada.current.value = ''
+    if (!arquivo) return
+    setMsg(null)
+    const controle = new AbortController()
+    cancelamento.current = controle
+    const soltarTela = await manterTelaAcesa()
+    try {
+      const r = await enviarVideo(a, arquivo, marca, setEtapa, controle.signal)
+      setMsg(r.erro ? { ok: false, texto: r.erro } : { ok: true, texto: `Vídeo salvo. ${r.notas ?? ''}`.trim() })
+      if (!r.erro) await aoMudar()
+    } finally {
+      soltarTela()
+      cancelamento.current = null
+      setEtapa(null)
+    }
+  }
+
+  async function apagar() {
+    if (!window.confirm('Apagar o vídeo deste aparelho? As fotos continuam.')) return
+    setApagando(true)
+    setMsg(null)
+    const r = await apagarVideo(a)
+    setApagando(false)
+    setMsg(r.erro ? { ok: false, texto: r.erro } : { ok: true, texto: 'Vídeo apagado.' })
+    await aoMudar()
+  }
+
+  return (
+    <Card>
+      <CardLabel>Vídeo (opcional)</CardLabel>
+      <p className="mb-3 text-xs text-slate-500">
+        Um vídeo curto do aparelho funcionando. Sem vídeo, o site mostra só as fotos, sem espaço vazio. Com vídeo, ele entra depois das fotos.
+      </p>
+      {temVideo ? (
+        <div className="mb-3 overflow-hidden rounded-xl border border-slate-200 bg-slate-50">
+          <video
+            src={urlFoto(a.video_caminho!)}
+            poster={urlFoto(a.video_capa!)}
+            controls
+            playsInline
+            preload="none"
+            className="aspect-[4/5] w-full bg-black object-contain"
+          />
+          <p className="border-t border-slate-200 px-3 py-2 text-xs text-slate-500">
+            {a.video_duracao ? segundos(Number(a.video_duracao)) : ''}
+            {a.video_largura && a.video_altura ? ` · ${Math.min(a.video_largura, a.video_altura)}p` : ''}
+          </p>
+        </div>
+      ) : (
+        <p className="mb-3 rounded-lg bg-slate-50 px-3 py-2.5 text-[13px] leading-snug text-slate-700">
+          Até 60 segundos, gravado na vertical. Mostre o aparelho ligando, a saúde da bateria e o Face ID. Não mostre o IMEI nem o número de série
+          na tela. Para o vídeo subir sem perder nada de qualidade, deixe o iPhone em Ajustes &gt; Câmera &gt; Formatos &gt; Mais Compatível e
+          grave em 1080p.
+        </p>
+      )}
+
+      {etapa && (
+        <div className="mb-3 space-y-2 rounded-lg bg-slate-50 px-3 py-3" aria-live="polite">
+          <div className="flex items-baseline justify-between gap-3 text-sm">
+            <span>{etapa.texto}…</span>
+            {etapa.fracao !== null && <span className="tabular-nums text-slate-500">{Math.round(etapa.fracao * 100)}%</span>}
+          </div>
+          <div className="h-1.5 overflow-hidden rounded-full bg-slate-200">
+            <div
+              className={`h-full rounded-full bg-grafite transition-[width] duration-300 ${etapa.fracao === null ? 'w-1/3 animate-pulse' : ''}`}
+              style={etapa.fracao !== null ? { width: `${Math.max(3, etapa.fracao * 100)}%` } : undefined}
+            />
+          </div>
+          <p className="text-xs text-slate-500">Deixe esta tela aberta até terminar.</p>
+        </div>
+      )}
+
+      {msg && (
+        <div role="status" className={`mb-3 rounded-lg px-3 py-2 text-sm ${msg.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-loss/5 text-loss'}`}>
+          {msg.texto}
+        </div>
+      )}
+
+      <input
+        ref={entrada}
+        type="file"
+        accept="video/*"
+        className="hidden"
+        aria-label="Escolher vídeo"
+        onChange={(e) => void escolher(e.target.files?.[0])}
+        disabled={ocupado}
+      />
+      {etapa ? (
+        <Button fullWidth onClick={() => cancelamento.current?.abort()}>
+          Cancelar
+        </Button>
+      ) : (
+        <div className={`grid gap-2 ${temVideo ? 'sm:grid-cols-2' : ''}`}>
+          <Button fullWidth disabled={ocupado} onClick={() => entrada.current?.click()}>
+            {temVideo ? 'Trocar vídeo' : 'Escolher vídeo da galeria'}
+          </Button>
+          {temVideo && (
+            <Button fullWidth disabled={ocupado} onClick={apagar} className="!text-loss">
+              Apagar vídeo
+            </Button>
+          )}
+        </div>
+      )}
     </Card>
   )
 }
