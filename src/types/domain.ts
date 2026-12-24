@@ -199,6 +199,14 @@ export interface Configuracoes {
   dias_estoque_parado_alerta: number
   comissao_vendedor_pct_padrao: number
   cashback_pct_padrao: number
+  /** Financeiro (0049): começam vazios, o Pedro preenche no Resumo do Financeiro. */
+  caixa_inicial?: number | null
+  caixa_inicial_data?: string | null
+  divisao_reinvestir_pct?: number | null
+  divisao_bezerros_pct?: number | null
+  divisao_pessoal_pct?: number | null
+  reserva_garantia_por_aparelho?: number | null
+  reserva_garantia_desde?: string | null
   created_at: string
   updated_at: string
 }
@@ -217,7 +225,10 @@ export interface ContaPagar {
   data_vencimento: string
   data_pagamento: string | null
   status: StatusConta
+  /** true = Mensal (fixa): a do mês seguinte é criada sozinha. false = Avulsa (só uma vez). */
   recorrente: boolean
+  /** Contas da mesma conta fixa compartilham a série. */
+  serie_id?: string | null
   observacoes: string | null
   created_at: string
   updated_at: string
@@ -236,9 +247,23 @@ export interface ContaReceber {
   data_vencimento: string
   data_recebimento: string | null
   status: StatusConta
+  /** true = Mensal (fixa): o recebimento do mês seguinte é criado sozinho. false = Avulso (só uma vez). */
+  recorrente?: boolean
+  serie_id?: string | null
   observacoes: string | null
   created_at: string
   updated_at: string
+}
+
+/** O que o Pedro tira da loja para ele (não é despesa da loja: sai do caixa, não do lucro). */
+export interface Retirada {
+  id: string
+  user_id: string
+  loja_id: string
+  valor: number
+  data: string
+  descricao: string | null
+  created_at: string
 }
 
 export type TipoLancamentoCashback = 'credito' | 'resgate'

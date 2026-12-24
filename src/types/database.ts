@@ -117,6 +117,13 @@ export type Database = {
           meta_semanal_lucro: number
           updated_at: string
           user_id: string
+          caixa_inicial: number | null
+          caixa_inicial_data: string | null
+          divisao_reinvestir_pct: number | null
+          divisao_bezerros_pct: number | null
+          divisao_pessoal_pct: number | null
+          reserva_garantia_por_aparelho: number | null
+          reserva_garantia_desde: string | null
         }
         Insert: {
           cashback_pct_padrao?: number
@@ -130,6 +137,13 @@ export type Database = {
           meta_semanal_lucro?: number
           updated_at?: string
           user_id?: string
+          caixa_inicial?: number | null
+          caixa_inicial_data?: string | null
+          divisao_reinvestir_pct?: number | null
+          divisao_bezerros_pct?: number | null
+          divisao_pessoal_pct?: number | null
+          reserva_garantia_por_aparelho?: number | null
+          reserva_garantia_desde?: string | null
         }
         Update: {
           cashback_pct_padrao?: number
@@ -143,6 +157,13 @@ export type Database = {
           meta_semanal_lucro?: number
           updated_at?: string
           user_id?: string
+          caixa_inicial?: number | null
+          caixa_inicial_data?: string | null
+          divisao_reinvestir_pct?: number | null
+          divisao_bezerros_pct?: number | null
+          divisao_pessoal_pct?: number | null
+          reserva_garantia_por_aparelho?: number | null
+          reserva_garantia_desde?: string | null
         }
         Relationships: [
           {
@@ -499,6 +520,36 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      retiradas: {
+        Row: {
+          created_at: string
+          data: string
+          descricao: string | null
+          id: string
+          loja_id: string
+          user_id: string
+          valor: number
+        }
+        Insert: {
+          created_at?: string
+          data?: string
+          descricao?: string | null
+          id?: string
+          loja_id?: string
+          user_id?: string
+          valor: number
+        }
+        Update: {
+          created_at?: string
+          data?: string
+          descricao?: string | null
+          id?: string
+          loja_id?: string
+          user_id?: string
+          valor?: number
+        }
+        Relationships: []
       }
       clientes: {
         Row: {
@@ -875,6 +926,7 @@ export type Database = {
           updated_at: string
           user_id: string
           valor: number
+          serie_id: string | null
         }
         Insert: {
           categoria?: string | null
@@ -891,6 +943,7 @@ export type Database = {
           updated_at?: string
           user_id?: string
           valor: number
+          serie_id?: string | null
         }
         Update: {
           categoria?: string | null
@@ -907,6 +960,7 @@ export type Database = {
           updated_at?: string
           user_id?: string
           valor?: number
+          serie_id?: string | null
         }
         Relationships: [
           {
@@ -941,6 +995,8 @@ export type Database = {
           user_id: string
           valor: number
           venda_id: string | null
+          recorrente: boolean
+          serie_id: string | null
         }
         Insert: {
           cliente_contato?: string | null
@@ -957,6 +1013,8 @@ export type Database = {
           user_id?: string
           valor: number
           venda_id?: string | null
+          recorrente?: boolean
+          serie_id?: string | null
         }
         Update: {
           cliente_contato?: string | null
@@ -973,6 +1031,8 @@ export type Database = {
           user_id?: string
           valor?: number
           venda_id?: string | null
+          recorrente?: boolean
+          serie_id?: string | null
         }
         Relationships: [
           {
