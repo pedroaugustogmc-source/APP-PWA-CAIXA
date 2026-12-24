@@ -30,121 +30,121 @@ export function AparelhoCard({ aparelho, diasAlerta, naLoja, onAlterarStatus, on
   const prazo = aparelho.dias_planejados
   const parado = emEstoqueOuReservado && dias !== null && dias > (prazo ?? diasAlerta)
 
+  const custo = custoTotalAparelho(aparelho)
+
   return (
-    <li
-      className={`rounded-3xl border bg-papel p-5 transition-colors hover:border-linha-forte ${
-        parado ? 'border-stale/40 border-l-4' : 'border-linha'
-      }`}
-    >
-      <div className="flex items-start justify-between gap-2">
+    <li className="rounded-3xl border border-linha bg-papel p-5 transition-colors hover:border-linha-forte">
+      <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="truncate font-semibold text-slate-900">{aparelho.nome}</p>
+          <p className="truncate text-[16px] font-semibold text-grafite">{aparelho.nome}</p>
           {(() => {
             // Só o que está preenchido, sem "·" sobrando quando falta modelo, cor ou capacidade.
             const partes = [aparelho.modelo, aparelho.cor, aparelho.capacidade_gb ? `${aparelho.capacidade_gb}GB` : null, CONDICAO_LABELS[aparelho.condicao]].filter(Boolean)
-            return partes.length > 0 ? <p className="text-xs text-slate-500">{partes.join(' · ')}</p> : null
+            return partes.length > 0 ? <p className="mt-0.5 text-[13px] text-suave">{partes.join(' · ')}</p> : null
           })()}
-          <p className="text-xs text-slate-400">
-            IMEI {aparelho.imei ?? 'não informado'} · custo {formatBRL(custoTotalAparelho(aparelho))}
-          </p>
         </div>
-        <div className="flex shrink-0 flex-col items-end gap-1.5">
-          {!aparelho.pendenteSync && (
-            <div className="-mt-1 -mr-1 flex items-center gap-0.5">
-              <button
-                type="button"
-                onClick={onEditar}
-                aria-label="Editar aparelho"
-                className="rounded-full p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
-              >
-                <IconEdit className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={onExcluir}
-                aria-label="Excluir aparelho"
-                className="rounded-full p-1.5 text-slate-400 transition-colors hover:bg-loss/10 hover:text-loss"
-              >
-                <IconTrash className="h-4 w-4" />
-              </button>
-            </div>
-          )}
-          <StatusBadge status={aparelho.status} />
-          {naLoja && (
-            <span className="rounded-full border border-slate-200 px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-slate-600">
-              Na Loja · {naLoja}
-            </span>
-          )}
-          {aparelho.pendenteSync && (
-            <span className="flex items-center gap-1 text-[11px] font-medium text-stale">
-              <IconCloudOff className="h-3 w-3" /> aguardando envio
-            </span>
-          )}
-        </div>
+        {!aparelho.pendenteSync && (
+          <div className="-mt-1 -mr-1.5 flex shrink-0 items-center gap-0.5">
+            <button
+              type="button"
+              onClick={onEditar}
+              aria-label="Editar aparelho"
+              className="grid size-9 place-items-center rounded-full text-suave transition-colors hover:bg-grafite/5 hover:text-grafite"
+            >
+              <IconEdit className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={onExcluir}
+              aria-label="Excluir aparelho"
+              className="grid size-9 place-items-center rounded-full text-suave transition-colors hover:bg-loss/10 hover:text-loss"
+            >
+              <IconTrash className="h-4 w-4" />
+            </button>
+          </div>
+        )}
       </div>
 
-      {dias !== null && (
-        <div className="mt-3 border-t border-slate-100 pt-3 text-sm">
-          <p className="text-xs text-slate-400">Dias em estoque</p>
-          <p className={`font-medium tabular-nums ${parado ? 'text-stale' : ''}`}>
-            {formatDias(dias)}
-            {prazo ? ` de ${prazo}` : ''}
-          </p>
-        </div>
-      )}
+      <div className="mt-3 flex flex-wrap items-center gap-1.5">
+        <StatusBadge status={aparelho.status} />
+        {naLoja && (
+          <span className="rounded-full border border-linha px-2.5 py-0.5 text-[11.5px] font-medium whitespace-nowrap text-suave">Na Loja · {naLoja}</span>
+        )}
+        {parado && (
+          <span className="rounded-full bg-stale/10 px-2.5 py-0.5 text-[11.5px] font-medium whitespace-nowrap text-stale">
+            Parado{prazo ? `, passou do prazo de ${prazo} dias` : ` há mais de ${diasAlerta} dias`}
+          </span>
+        )}
+        {aparelho.pendenteSync && (
+          <span className="flex items-center gap-1 text-[11.5px] font-medium text-stale">
+            <IconCloudOff className="h-3 w-3" /> aguardando envio
+          </span>
+        )}
+      </div>
 
-      {(aparelho.status === 'vendido' || aparelho.status === 'devolvido') && aparelho.precoVenda != null && (
-        <div className="mt-3 border-t border-slate-100 pt-3 text-sm">
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <p className="text-xs text-slate-400">Vendido por</p>
-              <p className="font-medium tabular-nums text-profit">{formatBRL(aparelho.precoVenda)}</p>
-            </div>
-            {aparelho.status === 'vendido' &&
-              (() => {
-                const custo = aparelho.custoNaVenda ?? custoTotalAparelho(aparelho).toNumber()
-                const lucro = Math.round((aparelho.precoVenda - custo) * 100) / 100
-                const margem = aparelho.precoVenda > 0 ? (lucro / aparelho.precoVenda) * 100 : null
-                return (
-                  <div>
-                    <p className="text-xs text-slate-400">Lucro</p>
-                    <p className={`font-semibold tabular-nums ${lucro < 0 ? 'text-loss' : 'text-profit'}`}>
-                      {formatBRL(lucro)}
-                      {margem !== null && (
-                        <span className="ml-1 text-xs font-medium text-slate-500">
-                          ({margem.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%)
-                        </span>
-                      )}
-                    </p>
-                  </div>
-                )
-              })()}
+      <dl className="mt-4 grid grid-cols-2 gap-3 border-t border-linha pt-4 text-sm">
+        <div>
+          <dt className="text-[12px] text-suave">Custo</dt>
+          <dd className="font-medium tabular-nums text-grafite">{formatBRL(custo)}</dd>
+        </div>
+        {dias !== null ? (
+          <div>
+            <dt className="text-[12px] text-suave">Dias em estoque</dt>
+            <dd className={`font-medium tabular-nums ${parado ? 'text-stale' : 'text-grafite'}`}>
+              {formatDias(dias)}
+              {prazo ? ` de ${prazo}` : ''}
+            </dd>
           </div>
+        ) : (aparelho.status === 'vendido' || aparelho.status === 'devolvido') && aparelho.precoVenda != null ? (
+          <div>
+            <dt className="text-[12px] text-suave">Vendido por</dt>
+            <dd className="font-medium tabular-nums text-profit">{formatBRL(aparelho.precoVenda)}</dd>
+          </div>
+        ) : (
+          <div />
+        )}
+        {aparelho.status === 'vendido' &&
+          aparelho.precoVenda != null &&
+          (() => {
+            const custoVenda = aparelho.custoNaVenda ?? custo.toNumber()
+            const lucro = Math.round((aparelho.precoVenda - custoVenda) * 100) / 100
+            const margem = aparelho.precoVenda > 0 ? (lucro / aparelho.precoVenda) * 100 : null
+            return (
+              <div>
+                <dt className="text-[12px] text-suave">Lucro</dt>
+                <dd className={`font-semibold tabular-nums ${lucro < 0 ? 'text-loss' : 'text-profit'}`}>
+                  {formatBRL(lucro)}
+                  {margem !== null && (
+                    <span className="ml-1 text-xs font-medium text-suave">({margem.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%)</span>
+                  )}
+                </dd>
+              </div>
+            )
+          })()}
+        <div className={aparelho.status === 'vendido' && aparelho.precoVenda != null ? '' : 'col-span-2'}>
+          <dt className="text-[12px] text-suave">IMEI</dt>
+          <dd className="tabular-nums text-grafite">{aparelho.imei ?? 'não informado'}</dd>
         </div>
-      )}
+      </dl>
 
-      {parado && (
-        <p className="mt-2 text-xs font-medium text-stale">
-          Parado {prazo ? `, passou do prazo de ${prazo} dias` : `há mais de ${diasAlerta} dias`}
-        </p>
-      )}
-
-      <div className="mt-3 flex flex-wrap gap-2">
-        {emEstoqueOuReservado && (
-          <>
+      {emEstoqueOuReservado && (
+        <div className="mt-4 space-y-2">
+          <div className="grid grid-cols-2 gap-2">
             {aparelho.status === 'em_estoque' ? (
-              <Button variant="secondary" size="sm" onClick={() => onAlterarStatus('reservado')}>
+              <Button variant="secondary" size="sm" className="w-full" onClick={() => onAlterarStatus('reservado')}>
                 Reservar
               </Button>
             ) : (
-              <Button variant="secondary" size="sm" onClick={() => onAlterarStatus('em_estoque')}>
+              <Button variant="secondary" size="sm" className="w-full" onClick={() => onAlterarStatus('em_estoque')}>
                 Voltar ao estoque
               </Button>
             )}
-            <Button variant="primary" size="sm" onClick={onVender}>
+            <Button variant="primary" size="sm" className="w-full" onClick={onVender}>
               Vendido
             </Button>
-            <Button variant="danger" size="sm" onClick={() => onAlterarStatus('perdido_danificado')}>
+          </div>
+          <div className="flex flex-wrap gap-x-1">
+            <Button variant="ghost" size="sm" className="text-alerta" onClick={() => onAlterarStatus('perdido_danificado')}>
               Perdido/danificado
             </Button>
             <Button
@@ -157,19 +157,23 @@ export function AparelhoCard({ aparelho, diasAlerta, naLoja, onAlterarStatus, on
             >
               Baixa manual
             </Button>
-          </>
-        )}
-        {aparelho.status === 'vendido' && (
-          <Button variant="secondary" size="sm" onClick={() => onAlterarStatus('devolvido')}>
-            Registrar devolução
-          </Button>
-        )}
-        {(aparelho.status === 'baixado' || aparelho.status === 'devolvido' || aparelho.status === 'perdido_danificado') && (
-          <Button variant="secondary" size="sm" onClick={() => onAlterarStatus('em_estoque')}>
-            Desfazer (voltar ao estoque)
-          </Button>
-        )}
-      </div>
+          </div>
+        </div>
+      )}
+      {!emEstoqueOuReservado && (
+        <div className="mt-4 flex flex-wrap gap-2">
+          {aparelho.status === 'vendido' && (
+            <Button variant="secondary" size="sm" onClick={() => onAlterarStatus('devolvido')}>
+              Registrar devolução
+            </Button>
+          )}
+          {(aparelho.status === 'baixado' || aparelho.status === 'devolvido' || aparelho.status === 'perdido_danificado') && (
+            <Button variant="secondary" size="sm" onClick={() => onAlterarStatus('em_estoque')}>
+              Desfazer (voltar ao estoque)
+            </Button>
+          )}
+        </div>
+      )}
     </li>
   )
 }

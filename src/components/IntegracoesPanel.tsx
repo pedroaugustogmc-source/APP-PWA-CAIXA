@@ -95,7 +95,7 @@ function Rotulo({ texto, children }: { texto: string; children: ReactNode }) {
 }
 
 const botaoPrincipal =
-  'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-hover active:bg-brand-active disabled:cursor-not-allowed disabled:opacity-50'
+  'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-grafite px-5 py-2.5 text-[15px] font-medium text-creme transition-colors hover:bg-brand-hover active:bg-brand-active disabled:cursor-not-allowed disabled:opacity-50'
 
 /* ---------- Simulador de parcelas ---------- */
 
@@ -283,7 +283,7 @@ function LinhaComprovante({ campo, valor, onChange }: { campo: CampoComprovante;
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         {campo.original && (
           <span
-            className="inline-flex min-h-10 max-w-full items-center rounded-xl bg-suave px-3 text-sm text-slate-900 break-all"
+            className="inline-flex min-h-10 max-w-full items-center rounded-xl bg-vitrine px-3 text-sm text-grafite break-all"
             title="Veio do registro da venda. Não dá para apagar aqui."
             data-campo-fixo={campo.chave}
           >
