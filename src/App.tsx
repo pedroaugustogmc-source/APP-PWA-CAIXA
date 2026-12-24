@@ -20,13 +20,15 @@ const EstoqueAcessoriosPage = lazy(() =>
 const VitrinePage = lazy(() => import('./pages/VitrinePage').then((m) => ({ default: m.VitrinePage })))
 const VitrineNumerosPage = lazy(() => import('./pages/VitrineNumerosPage').then((m) => ({ default: m.VitrineNumerosPage })))
 const VitrineLixeiraPage = lazy(() => import('./pages/VitrineLixeiraPage').then((m) => ({ default: m.VitrineLixeiraPage })))
-const VitrineIntegracoesPage = lazy(() => import('./pages/VitrineIntegracoesPage').then((m) => ({ default: m.VitrineIntegracoesPage })))
 const VitrineAparelhoPage = lazy(() =>
   import('./pages/VitrineAparelhoPage').then((m) => ({ default: m.VitrineAparelhoPage })),
 )
 const VitrineAjustesPage = lazy(() =>
   import('./pages/VitrineAjustesPage').then((m) => ({ default: m.VitrineAjustesPage })),
 )
+const VitrineSistemaPage = lazy(() => import('./pages/VitrineSistemaPage').then((m) => ({ default: m.VitrineSistemaPage })))
+const VitrineNovoAparelhoPage = lazy(() => import('./pages/VitrineNovoAparelhoPage').then((m) => ({ default: m.VitrineNovoAparelhoPage })))
+const VitrineFerramentaPage = lazy(() => import('./pages/VitrineFerramentaPage').then((m) => ({ default: m.VitrineFerramentaPage })))
 const AvisosPage = lazy(() => import('./pages/AvisosPage').then((m) => ({ default: m.AvisosPage })))
 const VendasPage = lazy(() => import('./pages/VendasPage').then((m) => ({ default: m.VendasPage })))
 const NovaVendaPage = lazy(() => import('./pages/NovaVendaPage').then((m) => ({ default: m.NovaVendaPage })))
@@ -84,7 +86,15 @@ function App() {
                 <Route path="/estoque/vitrine/numeros" element={<VitrineNumerosPage />} />
                 <Route path="/estoque/vitrine/lixeira" element={<VitrineLixeiraPage />} />
 
-                <Route path="/estoque/vitrine/integracoes" element={<VitrineIntegracoesPage />} />
+                <Route path="/estoque/vitrine/integracoes" element={<Navigate to="/estoque/vitrine#atalhos" replace />} />
+
+                <Route path="/estoque/vitrine/sistema" element={<VitrineSistemaPage />} />
+                <Route path="/estoque/vitrine/novo" element={<VitrineNovoAparelhoPage />} />
+                <Route path="/estoque/vitrine/nota-fiscal" element={<VitrineFerramentaPage ferramenta="nota-fiscal" />} />
+                <Route path="/estoque/vitrine/parcelas" element={<VitrineFerramentaPage ferramenta="parcelas" />} />
+                <Route path="/estoque/vitrine/imei" element={<VitrineFerramentaPage ferramenta="imei" />} />
+                <Route path="/estoque/vitrine/depreciacao" element={<VitrineFerramentaPage ferramenta="depreciacao" />} />
+                <Route path="/estoque/vitrine/membros" element={<VitrineFerramentaPage ferramenta="membros" />} />
                 <Route path="/estoque/vitrine/:id" element={<VitrineAparelhoPage />} />
                 <Route path="/avisos" element={<AvisosPage />} />
                 <Route path="/vendas" element={<VendasPage />} />
