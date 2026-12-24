@@ -29,6 +29,7 @@ import {
   lerReais,
   rotuloCapacidade,
   ROTULO_ACOMPANHA,
+  ESTADOS_ESCOLHA,
   ROTULO_ESTADO,
   ROTULO_PECA,
   ROTULO_PECA_STATUS,
@@ -43,6 +44,7 @@ import {
   type Versao,
 } from '../lib/vitrine'
 import { custoTotalAparelho } from '../lib/calculations'
+import { modeloApple } from '../loja/lib/catalogo-apple'
 
 const CAPACIDADES = [64, 128, 256, 512, 1024]
 
@@ -151,7 +153,7 @@ export function VitrineAparelhoPage() {
     return (
       <div className="space-y-3">
         <Voltar />
-        {v.erro ? <ErrorMessage message={v.erro} /> : <p className="text-sm text-slate-500">Aparelho não encontrado na vitrine.</p>}
+        {v.erro ? <ErrorMessage message={v.erro} /> : <p className="text-sm text-slate-500">Aparelho não encontrado na loja.</p>}
       </div>
     )
   }
@@ -196,8 +198,8 @@ export function VitrineAparelhoPage() {
 
 function Voltar() {
   return (
-    <Link to="/estoque/vitrine" className="inline-block text-sm font-semibold text-slate-500 hover:text-slate-900">
-      ← Vitrine
+    <Link to="/estoque/vitrine" className="-ml-1 inline-flex min-h-11 items-center rounded-lg px-1 text-[17px] font-semibold text-slate-700 hover:text-slate-900">
+      ← Loja
     </Link>
   )
 }
@@ -267,7 +269,7 @@ function Fotos({
     <Card>
       <CardLabel>Fotos ({fotos.length})</CardLabel>
       <p className="mb-3 text-xs text-slate-500">
-        A primeira é a capa. Só foto real do aparelho, fundo neutro e boa luz. As fotos saem no formato vertical da vitrine
+        A primeira é a capa. Só foto real do aparelho, fundo neutro e boa luz. As fotos saem no formato vertical da loja
         {marca ? `, com a marca ${marca.texto}` : ', sem marca'}, e a localização do celular é apagada.
       </p>
       {fotos.length > 0 && (
@@ -525,13 +527,31 @@ function Formulario({
 
   const mudarPeca = (i: number, p: Partial<Peca>) => mudar({ pecas: f.pecas.map((x, j) => (j === i ? { ...x, ...p } : x)) })
 
+  // Capacidades e cores oficiais do modelo escolhido. O valor que já estava salvo continua na lista, para não sumir.
+  const refModelo = modeloApple(f.modelo_slug)
+  const capacidadesDoModelo = refModelo
+    ? [...new Set([...refModelo.capacidades, f.capacidade_gb])].sort((x, y) => x - y)
+    : CAPACIDADES
+  const coresDoModelo = refModelo ? [...refModelo.cores, ...(f.cor && !refModelo.cores.includes(f.cor) ? [f.cor] : [])] : []
+
   return (
     <>
       <Card>
         <CardLabel>Aparelho</CardLabel>
         <div className="space-y-3">
           <Field label="Modelo">
-            <select className={inputClass} value={f.modelo_slug} onChange={(e) => mudar({ modelo_slug: e.target.value })}>
+            <select
+              className={inputClass}
+              value={f.modelo_slug}
+              onChange={(e) => {
+                // Pedido do Pedro (24/12): ao trocar o modelo, capacidade e cor seguem o que existe para ele.
+                const ref = modeloApple(e.target.value)
+                const mudanca: Partial<Formulario> = { modelo_slug: e.target.value }
+                if (ref && !ref.capacidades.includes(f.capacidade_gb)) mudanca.capacidade_gb = ref.capacidades[0]
+                if (ref && f.cor && !ref.cores.includes(f.cor)) mudanca.cor = ''
+                mudar(mudanca)
+              }}
+            >
               {modelos.map((m) => (
                 <option key={m.slug} value={m.slug}>
                   {m.nome}
@@ -542,7 +562,7 @@ function Formulario({
           <div className="grid grid-cols-2 gap-3">
             <Field label="Capacidade">
               <select className={inputClass} value={f.capacidade_gb} onChange={(e) => mudar({ capacidade_gb: Number(e.target.value) })}>
-                {CAPACIDADES.map((c) => (
+                {capacidadesDoModelo.map((c) => (
                   <option key={c} value={c}>
                     {rotuloCapacidade(c)}
                   </option>
@@ -550,7 +570,18 @@ function Formulario({
               </select>
             </Field>
             <Field label="Cor">
-              <input className={inputClass} value={f.cor} maxLength={40} placeholder="Ex.: Meia-noite" onChange={(e) => mudar({ cor: e.target.value })} />
+              {coresDoModelo.length > 0 ? (
+                <select className={inputClass} value={f.cor} onChange={(e) => mudar({ cor: e.target.value })}>
+                  <option value="">Escolha a cor</option>
+                  {coresDoModelo.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input className={inputClass} value={f.cor} maxLength={40} placeholder="Ex.: Meia-noite" onChange={(e) => mudar({ cor: e.target.value })} />
+              )}
             </Field>
           </div>
           <div className="grid grid-cols-2 gap-2">
@@ -588,7 +619,7 @@ function Formulario({
           <CardLabel>Estado e bateria</CardLabel>
           <div className="space-y-3">
             <div className="grid gap-2">
-              {(Object.keys(ROTULO_ESTADO) as Estado[]).map((e) => (
+              {ESTADOS_ESCOLHA.map((e) => (
                 <Escolha key={e} ativo={f.estado === e} onClick={() => mudar({ estado: e })}>
                   {ROTULO_ESTADO[e]}
                 </Escolha>
@@ -639,9 +670,9 @@ function Formulario({
                   ))}
                 </select>
                 <select aria-label="Como aparece" className={inputClass} value={p.status} onChange={(e) => mudarPeca(i, { status: e.target.value as PecaStatus })}>
-                  {(Object.keys(ROTULO_PECA_STATUS) as PecaStatus[]).map((k) => (
+                  {(['original', 'nao_original', ...(p.status === 'usada' || p.status === 'desconhecida' ? [p.status] : [])] as PecaStatus[]).map((k) => (
                     <option key={k} value={k}>
-                      {ROTULO_PECA_STATUS[k].replace(/^peça /, '')}
+                      {ROTULO_PECA_STATUS[k].replace(/^peça /, '').replace(/^./, (l) => l.toUpperCase())}
                     </option>
                   ))}
                 </select>

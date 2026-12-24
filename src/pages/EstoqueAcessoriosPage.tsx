@@ -70,7 +70,7 @@ export function EstoqueAcessoriosPage() {
           onClose={fecharFormulario}
           onSubmit={(input) => (acessorioEditando ? editar(acessorioEditando.id, input) : criar(input))}
           onCriarCategoria={criarCategoria}
-          onCriarFornecedor={criarFornecedor}
+          onCriarFornecedor={(i) => criarFornecedor({ ...i, tipo: 'acessorios' })}
         />
       )}
     </div>

@@ -132,7 +132,8 @@ export function VitrinePage() {
 
   const termo = busca.trim().toLowerCase()
   const lista = aparelhos
-    .filter((a) => (filtro === 'todos' || a.status === filtro) && (!termo || `${a.codigo} ${nome(a)}`.toLowerCase().includes(termo)))
+    // Pedido do Pedro (24/12): vendido sai da lista na hora; fica só no filtro "Vendido".
+    .filter((a) => (filtro === 'todos' ? a.status !== 'vendido' : a.status === filtro) && (!termo || `${a.codigo} ${nome(a)}`.toLowerCase().includes(termo)))
     .sort(porCodigo)
   const contagem = (s: StatusVitrine) => aparelhos.filter((a) => a.status === s).length
 
@@ -201,25 +202,14 @@ export function VitrinePage() {
     <div className="space-y-6">
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-slate-900">Vitrine</h2>
-        <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
-          <Link
-            to="/estoque/aparelhos"
-            state={{ novo: true }}
-            className="inline-flex h-12 items-center justify-center whitespace-nowrap rounded-full bg-grafite px-3 text-[14px] font-medium text-creme hover:bg-black sm:order-2 sm:px-5 sm:text-[15px]"
-          >
-            Cadastrar aparelho
-          </Link>
-          <button
-            type="button"
-            onClick={() => void baixarPdf('interno')}
-            disabled={!!gerando}
-            className="inline-flex h-12 items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-linha-forte bg-papel px-3 text-[14px] font-medium text-grafite hover:border-grafite disabled:opacity-60 sm:order-1 sm:px-4 sm:text-[15px]"
-          >
-            <IconeDocumento />
-            {gerando === 'interno' ? 'Montando PDF…' : 'Estoque em PDF'}
-          </button>
-        </div>
+        <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-slate-900">Loja</h2>
+        <Link
+          to="/estoque/aparelhos"
+          state={{ novo: true }}
+          className="inline-flex h-12 items-center justify-center whitespace-nowrap rounded-full bg-grafite px-5 text-[15px] font-medium text-creme hover:bg-black"
+        >
+          Cadastrar aparelho
+        </Link>
       </div>
 
       {mensagem && (
@@ -243,16 +233,6 @@ export function VitrinePage() {
         </p>
       )}
 
-      {pendenciasConfig.length > 0 && (
-        <Link to="/estoque/vitrine/ajustes" className="block rounded-3xl border border-alerta/30 bg-alerta/5 p-5 hover:border-alerta/60">
-          <p className="text-[15px] font-medium text-alerta">Falta preencher nas configurações:</p>
-          <ul className="mt-1.5 list-disc pl-5 text-[14.5px] text-alerta">
-            {pendenciasConfig.map((x) => (
-              <li key={x}>{x}</li>
-            ))}
-          </ul>
-        </Link>
-      )}
 
       {avisosQueChegaram.length > 0 && (
         <a href="#avisos" className="block rounded-3xl border border-ok/30 bg-ok/5 p-5 hover:border-ok/60">
@@ -280,7 +260,7 @@ export function VitrinePage() {
 
       {p && p.pendencias.length > 0 && (
         <section className="rounded-3xl border border-alerta/30 bg-papel p-5">
-          <h3 className="text-[16px] font-medium text-alerta">Não entraram na vitrine sozinhos</h3>
+          <h3 className="text-[16px] font-medium text-alerta">Não entraram na loja sozinhos</h3>
           <ul className="mt-2 space-y-1.5 text-[14.5px] text-grafite">
             {p.pendencias.map((x) => (
               <li key={x.aparelho_id}>
@@ -403,7 +383,7 @@ export function VitrinePage() {
               aria-pressed={filtro === s}
               className={`h-9 shrink-0 rounded-full px-3.5 text-[14px] ${filtro === s ? 'bg-grafite text-creme' : 'border border-linha bg-papel text-grafite'}`}
             >
-              {s === 'todos' ? `Todos (${aparelhos.length})` : `${ROTULO[s]} (${contagem(s)})`}
+              {s === 'todos' ? `Todos (${aparelhos.length - contagem('vendido')})` : `${ROTULO[s]} (${contagem(s)})`}
             </button>
           ))}
         </div>
@@ -412,7 +392,7 @@ export function VitrinePage() {
       {lista.length === 0 ? (
         <p className="rounded-3xl border border-linha bg-papel px-5 py-8 text-center text-[14.5px] text-suave">
           {aparelhos.length === 0
-            ? 'Nenhum aparelho na vitrine ainda. Todo aparelho cadastrado no estoque entra aqui sozinho, como rascunho.'
+            ? 'Nenhum aparelho na loja ainda. Todo aparelho cadastrado no estoque entra aqui sozinho, como rascunho.'
             : 'Nenhum aparelho com esse filtro.'}
         </p>
       ) : (
@@ -503,6 +483,12 @@ export function VitrinePage() {
           <Atalho to="/estoque/vitrine/numeros" icone={<IconeGrafico />} titulo="Números da loja" descricao="Visitas e toques em contato, por aparelho" />
           <Atalho to="/estoque/vitrine/ajustes" icone={<IconeAjustes />} titulo="Configurações" descricao="Contato, taxas do cartão e textos da loja" />
           <Atalho
+            to="/estoque/vitrine/integracoes"
+            icone={<IconeAjustes />}
+            titulo="Integrações extras"
+            descricao="Parcelas, IMEI, comprovante, depreciação e membros"
+          />
+          <Atalho
             onClick={() => void baixarPdf('interno')}
             icone={<IconeDocumento />}
             titulo={gerando === 'interno' ? 'Montando o PDF…' : 'Estoque em PDF'}
@@ -523,6 +509,15 @@ export function VitrinePage() {
           <Atalho to="/estoque/vitrine/lixeira" icone={<IconeLixeira />} titulo="Lixeira" descricao="Dá para restaurar por 30 dias" />
         </div>
       </section>
+
+      {pendenciasConfig.length > 0 && (
+        <Link
+          to="/estoque/vitrine/ajustes"
+          className="block rounded-2xl border border-linha bg-papel px-4 py-3 text-[13px] leading-snug text-suave hover:border-linha-forte"
+        >
+          <span className="font-medium text-grafite">Falta nas configurações:</span> {pendenciasConfig.join('; ')}.
+        </Link>
+      )}
 
       {baixando && (
         <Modal title="Baixar o preço" onClose={() => setBaixando(null)}>
@@ -810,7 +805,7 @@ function SemVitrine() {
   return (
     <Card>
       <CardLabel>Vitrine da loja</CardLabel>
-      <p className="text-sm text-slate-600">A vitrine desta loja ainda não foi ligada. Só o dono da loja liga.</p>
+      <p className="text-sm text-slate-600">A loja online ainda não foi ligada. Só o dono liga.</p>
     </Card>
   )
 }
@@ -841,7 +836,7 @@ function LigarVitrine({ nomeLoja, aoLigar }: { nomeLoja: string | null; aoLigar:
 
   return (
     <Card>
-      <CardLabel>Ligar a vitrine da loja</CardLabel>
+      <CardLabel>Ligar a loja online</CardLabel>
       <p className="mb-3 text-sm text-slate-600">
         Os aparelhos em estoque viram rascunhos aqui. Nada aparece para o cliente até você publicar cada aparelho e ligar a
         loja em Ajustes.
@@ -858,7 +853,7 @@ function LigarVitrine({ nomeLoja, aoLigar }: { nomeLoja: string | null; aoLigar:
         </Field>
         {erro && <ErrorMessage message={erro} />}
         <Button variant="primary" fullWidth disabled={ocupado} onClick={ligar}>
-          {ocupado ? 'Ligando…' : 'Ligar a vitrine'}
+          {ocupado ? 'Ligando…' : 'Ligar a loja online'}
         </Button>
       </div>
     </Card>

@@ -75,7 +75,7 @@ export function VitrineAjustesPage() {
     return (
       <div className="space-y-3">
         <Voltar />
-        {v.erro ? <ErrorMessage message={v.erro} /> : <p className="text-sm text-slate-500">Ligue a vitrine primeiro.</p>}
+        {v.erro ? <ErrorMessage message={v.erro} /> : <p className="text-sm text-slate-500">Ligue a loja online primeiro.</p>}
       </div>
     )
   }
@@ -83,7 +83,7 @@ export function VitrineAjustesPage() {
     return (
       <div className="space-y-3">
         <Voltar />
-        <p className="text-sm text-slate-500">Só o dono da loja mexe nas configurações da vitrine.</p>
+        <p className="text-sm text-slate-500">Só o dono mexe nas configurações da loja.</p>
       </div>
     )
   }
@@ -329,8 +329,8 @@ export function VitrineAjustesPage() {
 
 function Voltar() {
   return (
-    <Link to="/estoque/vitrine" className="inline-block text-sm font-semibold text-slate-500 hover:text-slate-900">
-      ← Vitrine
+    <Link to="/estoque/vitrine" className="-ml-1 inline-flex min-h-11 items-center rounded-lg px-1 text-[17px] font-semibold text-slate-700 hover:text-slate-900">
+      ← Loja
     </Link>
   )
 }

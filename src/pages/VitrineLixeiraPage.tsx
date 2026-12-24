@@ -33,7 +33,7 @@ export function VitrineLixeiraPage() {
     const r = await restaurarDaLixeira(i.aparelho.id)
     setOcupado(null)
     if (r.erro) return setErro(r.erro)
-    setOk(`${i.aparelho.codigo} voltou para a vitrine como rascunho.`)
+    setOk(`${i.aparelho.codigo} voltou para a loja como rascunho.`)
     await Promise.all([carregar(), v.recarregar()])
   }
 
@@ -41,11 +41,11 @@ export function VitrineLixeiraPage() {
 
   return (
     <div className="space-y-5">
-      <Link to="/estoque/vitrine" className="inline-block text-sm font-semibold text-slate-500 hover:text-slate-900">
-        ← Vitrine
+      <Link to="/estoque/vitrine" className="-ml-1 inline-flex min-h-11 items-center rounded-lg px-1 text-[17px] font-semibold text-slate-700 hover:text-slate-900">
+        ← Loja
       </Link>
       <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-slate-900">Lixeira</h2>
-      <p className="text-[14px] text-suave">{`O que foi tirado da loja fica aqui por ${DIAS_NA_LIXEIRA} dias. O aparelho continua no estoque; só sai da vitrine.`}</p>
+      <p className="text-[14px] text-suave">{`O que foi tirado da loja fica aqui por ${DIAS_NA_LIXEIRA} dias. O aparelho continua no estoque; só sai da loja.`}</p>
       {erro && <ErrorMessage message={erro} />}
       {ok && (
         <p role="status" className="rounded-2xl border border-ok/30 bg-ok/5 px-4 py-3 text-[14.5px] text-ok">

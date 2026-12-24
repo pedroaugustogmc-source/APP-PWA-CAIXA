@@ -168,7 +168,7 @@ export function EstoqueAparelhosPage({ aba = 'todos' }: { aba?: 'todos' | 'lacra
             aparelhoEditando ? editar(aparelhoEditando.id, input) : criar(input, categoria, fornecedor)
           }
           onCriarCategoria={criarCategoria}
-          onCriarFornecedor={criarFornecedor}
+          onCriarFornecedor={(i) => criarFornecedor({ ...i, tipo: 'aparelhos' })}
         />
       )}
 

@@ -4,10 +4,8 @@ import { AjustesForm } from '../components/AjustesForm'
 import { InstalarAppCard } from '../components/InstalarAppCard'
 import { CategoriasManager } from '../components/CategoriasManager'
 import { FornecedoresManager } from '../components/FornecedoresManager'
-import { DepreciacaoModelosManager } from '../components/DepreciacaoModelosManager'
 import { MembrosLojaManager } from '../components/MembrosLojaManager'
 import { CatalogoPublicoLink } from '../components/CatalogoPublicoLink'
-import { IntegracoesPanel } from '../components/IntegracoesPanel'
 import { NotificacoesPanel } from '../components/NotificacoesPanel'
 import { PessoalLinkCard } from '../components/PessoalLinkCard'
 import { LoadingSpinner } from '../components/LoadingSpinner'
@@ -32,11 +30,9 @@ export function ConfiguracoesPage() {
       {souDono && <PessoalLinkCard />}
       {souDono && <NotificacoesPanel />}
       {souDono && <CatalogoPublicoLink />}
-      <MembrosLojaManager />
+      {!souDono && <MembrosLojaManager />}
       {souDono && <CategoriasManager />}
       {souDono && <FornecedoresManager />}
-      {souDono && <DepreciacaoModelosManager />}
-      {souDono && <IntegracoesPanel />}
     </div>
   )
 }
