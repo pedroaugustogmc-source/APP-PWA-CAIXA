@@ -1,3 +1,5 @@
+import { DepreciacaoModelosManager } from './DepreciacaoModelosManager'
+import { MembrosLojaManager } from './MembrosLojaManager'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Card, CardLabel } from './Card'
@@ -341,6 +343,16 @@ export function IntegracoesPanel() {
           situacao="funcionando"
         >
           <ComprovanteVenda />
+        </Item>
+        <Item
+          titulo="Depreciação de modelos"
+          descricao="Quanto cada modelo usado perde de valor por mês. Usada para sugerir o valor do aparelho na troca."
+          situacao="funcionando"
+        >
+          <DepreciacaoModelosManager embutido />
+        </Item>
+        <Item titulo="Membros da loja" descricao="Convide vendedores: eles cadastram aparelhos e registram vendas, sem ver o financeiro." situacao="funcionando">
+          <MembrosLojaManager embutido />
         </Item>
       </div>
     </Card>

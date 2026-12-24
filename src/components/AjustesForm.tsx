@@ -45,78 +45,52 @@ export function AjustesForm() {
 
   if (loading) return null
 
+  // Pedido do Pedro (24/12): cartão mais compacto, dois campos por linha e as explicações curtas.
+  const numero = `${inputClass} tabular-nums`
   return (
     <Card as="section">
       <CardLabel>Preferências</CardLabel>
       <form onSubmit={handleSubmit} className="space-y-3">
-        <Field label="Meta mensal de lucro (R$)">
-          <input
-            type="number"
-            min={0}
-            step={0.01}
-            inputMode="decimal"
-            value={metaMensal}
-            onChange={(e) => setMetaMensal(Number(e.target.value))}
-            className={inputClass}
-          />
-        </Field>
-
-        <Field label="Meta semanal de lucro (R$)">
-          <input
-            type="number"
-            min={0}
-            step={0.01}
-            inputMode="decimal"
-            value={metaSemanal}
-            onChange={(e) => setMetaSemanal(Number(e.target.value))}
-            className={inputClass}
-          />
-          <span className="mt-1 block text-xs text-slate-400">
-            Deixe 0 que o app calcula pela meta do mês
-            {metaMensal > 0 ? ` (hoje daria ${formatBRL(metaSemanalEfetiva(0, metaMensal).valor)})` : ''}.
-          </span>
-        </Field>
-
-        <Field label="Prazo padrão pra considerar um item parado (dias)">
-          <input
-            type="number"
-            min={1}
-            step={1}
-            value={diasAlerta}
-            onChange={(e) => setDiasAlerta(Number(e.target.value))}
-            className={inputClass}
-          />
-        </Field>
-        <p className="-mt-2 text-xs text-slate-400">Vale só pra itens sem prazo próprio definido no cadastro.</p>
-
-        <Field label="Comissão padrão do vendedor (%)">
-          <input
-            type="number"
-            min={0}
-            max={100}
-            step={0.01}
-            inputMode="decimal"
-            value={comissaoPadrao || ''}
-            onChange={(e) => setComissaoPadrao(Number(e.target.value))}
-            className={inputClass}
-          />
-        </Field>
-        <p className="-mt-2 text-xs text-slate-400">Sugerida ao abrir uma nova venda, pode ser ajustada venda a venda.</p>
-
-        <Field label="Cashback padrão por venda (%)">
-          <input
-            type="number"
-            min={0}
-            max={100}
-            step={0.01}
-            inputMode="decimal"
-            value={cashbackPadrao || ''}
-            onChange={(e) => setCashbackPadrao(Number(e.target.value))}
-            className={inputClass}
-          />
-        </Field>
-        <p className="-mt-2 text-xs text-slate-400">
-          Creditado automaticamente quando a venda tem contato do cliente. Veja saldos em Financeiro › Cashback.
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Meta do mês (R$)">
+            <input type="number" min={0} step={0.01} inputMode="decimal" value={metaMensal} onChange={(e) => setMetaMensal(Number(e.target.value))} className={numero} />
+          </Field>
+          <Field label="Meta da semana (R$)">
+            <input type="number" min={0} step={0.01} inputMode="decimal" value={metaSemanal} onChange={(e) => setMetaSemanal(Number(e.target.value))} className={numero} />
+          </Field>
+          <Field label="Parado depois de (dias)">
+            <input type="number" min={1} step={1} value={diasAlerta} onChange={(e) => setDiasAlerta(Number(e.target.value))} className={numero} />
+          </Field>
+          <Field label="Comissão vendedor (%)">
+            <input
+              type="number"
+              min={0}
+              max={100}
+              step={0.01}
+              inputMode="decimal"
+              value={comissaoPadrao || ''}
+              placeholder="0"
+              onChange={(e) => setComissaoPadrao(Number(e.target.value))}
+              className={numero}
+            />
+          </Field>
+          <Field label="Cashback por venda (%)">
+            <input
+              type="number"
+              min={0}
+              max={100}
+              step={0.01}
+              inputMode="decimal"
+              value={cashbackPadrao || ''}
+              placeholder="0"
+              onChange={(e) => setCashbackPadrao(Number(e.target.value))}
+              className={numero}
+            />
+          </Field>
+        </div>
+        <p className="text-xs leading-relaxed text-slate-500">
+          Meta da semana em 0: o app calcula pela do mês{metaMensal > 0 ? ` (hoje daria ${formatBRL(metaSemanalEfetiva(0, metaMensal).valor)})` : ''}. O prazo de
+          parado vale para aparelho sem prazo próprio. Comissão e cashback já vêm preenchidos na venda e dá para mudar em cada uma.
         </p>
 
         {error && <ErrorMessage message={error} />}

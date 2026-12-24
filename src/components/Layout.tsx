@@ -7,7 +7,7 @@ import { SyncStatusBadge } from './SyncStatusBadge'
 const TABS = [
   { to: '/', label: 'Início', Icon: IconHome },
   { to: '/estoque', label: 'Estoque', Icon: IconTag },
-  { to: '/estoque/vitrine', label: 'Vitrine', Icon: IconStore },
+  { to: '/estoque/vitrine', label: 'Loja', Icon: IconStore },
   { to: '/vendas', label: 'Vendas', Icon: IconCart },
   { to: '/financeiro', label: 'Financeiro', Icon: IconWallet },
   { to: '/config', label: 'Ajustes', Icon: IconSettings },

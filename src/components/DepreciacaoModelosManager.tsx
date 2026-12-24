@@ -15,7 +15,8 @@ const CONDICAO_LABELS: Record<CondicaoAparelho, string> = {
   defeito: 'Com defeito',
 }
 
-export function DepreciacaoModelosManager() {
+/** `embutido`: dentro de Integrações extras (pedido do Pedro, 24/12), sem o cartão e o título próprios. */
+export function DepreciacaoModelosManager({ embutido = false }: { embutido?: boolean } = {}) {
   const { depreciacoes, criar, remover, error } = useDepreciacaoModelos()
   const [modelo, setModelo] = useState('')
   const [condicao, setCondicao] = useState<CondicaoAparelho>('seminovo')
@@ -48,10 +49,11 @@ export function DepreciacaoModelosManager() {
     }
   }
 
+  const Caixa = embutido ? 'div' : Card
   return (
-    <Card as="section">
-      <CardLabel>Depreciação de modelos</CardLabel>
-      <p className="mb-3 text-xs text-slate-400">
+    <Caixa>
+      {!embutido && <CardLabel>Depreciação de modelos</CardLabel>}
+      <p className="mb-3 text-xs text-slate-500">
         Usada na sugestão de valor de trade-in ao registrar uma venda: quanto um modelo usado perde de valor por mês.
       </p>
 
@@ -122,6 +124,6 @@ export function DepreciacaoModelosManager() {
           Adicionar regra
         </Button>
       </form>
-    </Card>
+    </Caixa>
   )
 }

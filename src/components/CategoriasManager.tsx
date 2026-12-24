@@ -7,7 +7,7 @@ import { Card, CardLabel } from './Card'
 import { IconEdit } from './icons'
 
 export function CategoriasManager() {
-  const { categorias, criar, editar, remover, error } = useCategorias()
+  const { categorias, criar, editar, remover, contarUso, error } = useCategorias()
   const [nome, setNome] = useState('')
   const [editandoId, setEditandoId] = useState<string | null>(null)
   const [editandoNome, setEditandoNome] = useState('')
@@ -36,6 +36,13 @@ export function CategoriasManager() {
 
   async function handleRemover(id: string) {
     setErroAcao(null)
+    const nome = categorias.find((c) => c.id === id)?.nome ?? 'esta categoria'
+    const emUso = await contarUso(id)
+    const aviso =
+      emUso > 0
+        ? `Excluir a categoria "${nome}"? ${emUso === 1 ? '1 item usa' : `${emUso} itens usam`} essa categoria e ${emUso === 1 ? 'vai ficar' : 'vão ficar'} sem categoria. Nada mais muda neles.`
+        : `Excluir a categoria "${nome}"?`
+    if (!confirm(aviso)) return
     const { error } = await remover(id)
     if (error) setErroAcao(error)
   }

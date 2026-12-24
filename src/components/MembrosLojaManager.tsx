@@ -16,7 +16,8 @@ import { formatDate } from '../lib/format'
  * UI de "inserir código" neste componente, isso agora só acontece no
  * primeiro acesso (ver useAuth.tsx / ProtectedRoute.tsx).
  */
-export function MembrosLojaManager() {
+/** `embutido`: dentro de Integrações extras (pedido do Pedro, 24/12), sem o cartão e o título próprios. */
+export function MembrosLojaManager({ embutido = false }: { embutido?: boolean } = {}) {
   const { session } = useAuth()
   const { membros, loading, criarConvite, revogarMembro } = useLojaMembros()
   const [codigoGerado, setCodigoGerado] = useState<string | null>(null)
@@ -47,10 +48,11 @@ export function MembrosLojaManager() {
     const pendentes = membros.filter((m) => m.papel === 'vendedor' && !m.aceito_em)
     const ativos = membros.filter((m) => m.papel === 'vendedor' && m.aceito_em)
 
+    const Caixa = embutido ? 'div' : Card
     return (
-      <Card as="section" className="space-y-3">
-        <CardLabel>Membros da loja</CardLabel>
-        <p className="text-xs text-slate-400">
+      <Caixa className="space-y-3">
+        {!embutido && <CardLabel>Membros da loja</CardLabel>}
+        <p className="text-xs text-slate-500">
           Vendedores convidados cadastram aparelhos/acessórios e registram vendas, mas não veem configurações, fornecedores nem financeiro.
         </p>
 
@@ -100,7 +102,7 @@ export function MembrosLojaManager() {
         <Button variant="secondary" fullWidth disabled={submitting} onClick={handleCriarConvite}>
           Gerar código de convite
         </Button>
-      </Card>
+      </Caixa>
     )
   }
 
