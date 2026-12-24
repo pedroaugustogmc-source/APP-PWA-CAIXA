@@ -9,7 +9,7 @@ import { formatBRL, formatPercent } from '../lib/format'
 import type { CondicaoAparelho } from '../types/domain'
 
 const CONDICAO_LABELS: Record<CondicaoAparelho, string> = {
-  novo: 'Novo',
+  novo: 'Lacrado',
   seminovo: 'Seminovo',
   vitrine: 'Vitrine',
   defeito: 'Com defeito',

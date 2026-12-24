@@ -1,3 +1,5 @@
+import { formatBRL } from '../lib/format'
+import { metaSemanalEfetiva } from '../lib/metas'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useConfiguracoes } from '../hooks/useConfiguracoes'
 import { Field, inputClass } from './Field'
@@ -69,6 +71,10 @@ export function AjustesForm() {
             onChange={(e) => setMetaSemanal(Number(e.target.value))}
             className={inputClass}
           />
+          <span className="mt-1 block text-xs text-slate-400">
+            Deixe 0 que o app calcula pela meta do mês
+            {metaMensal > 0 ? ` (hoje daria ${formatBRL(metaSemanalEfetiva(0, metaMensal).valor)})` : ''}.
+          </span>
         </Field>
 
         <Field label="Prazo padrão pra considerar um item parado (dias)">

@@ -2,6 +2,7 @@ import { NavLink } from 'react-router-dom'
 
 const ABAS = [
   { to: '/estoque/aparelhos', label: 'Aparelhos' },
+  { to: '/estoque/lacrados', label: 'Lacrados' },
   { to: '/estoque/acessorios', label: 'Acessórios' },
   { to: '/estoque/vitrine', label: 'Vitrine' },
 ]

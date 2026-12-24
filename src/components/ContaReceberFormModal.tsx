@@ -10,15 +10,17 @@ import type { ContaReceberInput } from '../hooks/useContasReceber'
 
 interface Props {
   contaInicial?: ContaReceber | null
+  /** Valores sugeridos para uma conta nova (ex.: vindo de uma venda). */
+  padrao?: Partial<ContaReceberInput>
   onClose: () => void
   onSubmit: (input: ContaReceberInput) => Promise<{ error: string | null }>
 }
 
-export function ContaReceberFormModal({ contaInicial, onClose, onSubmit }: Props) {
-  const [clienteNome, setClienteNome] = useState(contaInicial?.cliente_nome ?? '')
-  const [clienteContato, setClienteContato] = useState(contaInicial?.cliente_contato ?? '')
-  const [descricao, setDescricao] = useState(contaInicial?.descricao ?? '')
-  const [valor, setValor] = useState(contaInicial?.valor ?? 0)
+export function ContaReceberFormModal({ contaInicial, padrao, onClose, onSubmit }: Props) {
+  const [clienteNome, setClienteNome] = useState(contaInicial?.cliente_nome ?? padrao?.cliente_nome ?? '')
+  const [clienteContato, setClienteContato] = useState(contaInicial?.cliente_contato ?? padrao?.cliente_contato ?? '')
+  const [descricao, setDescricao] = useState(contaInicial?.descricao ?? padrao?.descricao ?? '')
+  const [valor, setValor] = useState(contaInicial?.valor ?? padrao?.valor ?? 0)
   const [dataVencimento, setDataVencimento] = useState(contaInicial?.data_vencimento ?? todayISO())
   const [observacoes, setObservacoes] = useState(contaInicial?.observacoes ?? '')
   const [error, setError] = useState<string | null>(null)
@@ -38,7 +40,7 @@ export function ContaReceberFormModal({ contaInicial, onClose, onSubmit }: Props
     setError(null)
 
     const input: ContaReceberInput = {
-      venda_id: contaInicial?.venda_id ?? null,
+      venda_id: contaInicial?.venda_id ?? padrao?.venda_id ?? null,
       cliente_nome: clienteNome.trim() || null,
       cliente_contato: clienteContato.trim() || null,
       descricao: descricao.trim(),

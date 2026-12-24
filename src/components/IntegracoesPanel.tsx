@@ -5,16 +5,7 @@ import { inputClass } from './Field'
 import { useVitrine } from '../hooks/useVitrine'
 import { useVendas } from '../hooks/useVendas'
 import { useClientes } from '../hooks/useClientes'
-import {
-  cpfValido,
-  dadosDoComprovante,
-  LINK_CONVERSA_COMPROVANTE,
-  formatarCpf,
-  imeiValido,
-  LINK_CONSULTA_CPF,
-  LINK_CONSULTA_IMEI,
-  soDigitos,
-} from '../lib/integracoes'
+import { dadosDoComprovante, imeiValido, LINK_CONSULTA_IMEI, LINK_CONVERSA_COMPROVANTE, soDigitos } from '../lib/integracoes'
 import { formatarReais, formatarReaisCurto, lerReais, tabelaParcelas } from '../loja/lib/dinheiro'
 
 async function copiar(texto: string): Promise<boolean> {
@@ -40,16 +31,13 @@ async function copiar(texto: string): Promise<boolean> {
   }
 }
 
-type Situacao = 'funcionando' | 'precisa'
+type Situacao = 'funcionando'
 
 function Selo({ situacao }: { situacao: Situacao }) {
-  return situacao === 'funcionando' ? (
+  void situacao
+  return (
     <span className="shrink-0 whitespace-nowrap rounded-full bg-profit/10 px-2 py-0.5 text-[10px] font-semibold uppercase text-profit">
       Funcionando
-    </span>
-  ) : (
-    <span className="shrink-0 whitespace-nowrap rounded-full bg-slate-200 px-2 py-0.5 text-[10px] font-semibold uppercase text-slate-600">
-      Precisa de CNPJ
     </span>
   )
 }
@@ -248,51 +236,8 @@ function ConsultaImei() {
       </button>
       {aviso && <p className="text-xs text-slate-600">{aviso}</p>}
       <p className="text-xs text-slate-500">
-        iPhone com dois chips tem dois IMEIs. Consulte os dois. Se aparecer &quot;impedido&quot; ou &quot;restrição de uso&quot;, não compre nem aceite na troca.
-      </p>
-    </>
-  )
-}
-
-/* ---------- Consulta de CPF ---------- */
-
-function ConsultaCpf() {
-  const [cpf, setCpf] = useState('')
-  const [aviso, setAviso] = useState<string | null>(null)
-  const digitos = soDigitos(cpf)
-  const valido = cpfValido(digitos)
-  const mostrarErro = digitos.length === 11 && !valido
-
-  async function consultar() {
-    const ok = await copiar(digitos)
-    setAviso(ok ? 'CPF copiado. Na Receita, cole o CPF, coloque a data de nascimento da pessoa e toque em Consultar.' : 'Abri a consulta. Digite o CPF lá.')
-    window.open(LINK_CONSULTA_CPF, '_blank', 'noopener,noreferrer')
-  }
-
-  return (
-    <>
-      <Rotulo texto="CPF">
-        <input
-          className={inputClass}
-          inputMode="numeric"
-          autoComplete="off"
-          placeholder="000.000.000-00"
-          value={cpf}
-          onChange={(e) => {
-            setCpf(formatarCpf(e.target.value))
-            setAviso(null)
-          }}
-          aria-invalid={mostrarErro || undefined}
-        />
-      </Rotulo>
-      {mostrarErro && <p className="text-xs text-loss">Esse CPF não existe. Confira os números.</p>}
-      {valido && <p className="text-xs font-medium text-profit">CPF com os números certos.</p>}
-      <button type="button" className={botaoPrincipal} disabled={!valido} onClick={() => void consultar()}>
-        Copiar e abrir a consulta da Receita
-      </button>
-      {aviso && <p className="text-xs text-slate-600">{aviso}</p>}
-      <p className="text-xs text-slate-500">
-        A Receita mostra se o CPF está regular e o nome do dono. Ela pede a data de nascimento. Não mostra dívidas nem score.
+        A consulta oficial pede o &quot;não sou robô&quot;, por isso o último toque é seu: cole e confirme. iPhone com dois chips tem dois IMEIs, consulte os dois. Se
+        aparecer &quot;impedido&quot; ou &quot;restrição de uso&quot;, não compre nem aceite na troca.
       </p>
     </>
   )
@@ -364,8 +309,8 @@ function ComprovanteVenda() {
         </>
       )}
       <p className="text-xs text-slate-500">
-        O comprovante sai em PDF assinado, com a marca da loja, pela conversa &quot;NOTA FISCAL&quot; do projeto. É um comprovante de venda, sem valor fiscal. Consulte o IMEI na
-        Anatel no dia da venda. Nota fiscal de verdade só depois de abrir o MEI.
+        O documento sai em PDF assinado, com a marca da loja, pela conversa &quot;NOTA FISCAL&quot; do projeto. O CPF do cliente é opcional. Enquanto a loja não tem
+        CNPJ, ele é um comprovante de venda, sem valor fiscal: nota fiscal oficial só depois de abrir o MEI. Consulte o IMEI na Anatel no dia da venda.
       </p>
     </>
   )
@@ -390,17 +335,12 @@ export function IntegracoesPanel() {
         <Item titulo="Restrição de IMEI" descricao="Consulta oficial da Anatel antes de comprar ou aceitar um aparelho na troca." situacao="funcionando">
           <ConsultaImei />
         </Item>
-        <Item titulo="Consulta de CPF" descricao="Confere na Receita se o CPF está regular antes de vender fiado." situacao="funcionando">
-          <ConsultaCpf />
-        </Item>
-        <Item titulo="Comprovante de venda" descricao="Puxa os dados da venda e manda para a conversa que gera o comprovante em PDF assinado." situacao="funcionando">
+        <Item
+          titulo="Nota fiscal · comprovante de venda"
+          descricao="Puxa os dados da venda (CPF opcional) e manda para a conversa que gera o comprovante em PDF assinado."
+          situacao="funcionando"
+        >
           <ComprovanteVenda />
-        </Item>
-        <Item titulo="Emissão de nota fiscal" descricao="Nota fiscal automática ao concluir uma venda." situacao="precisa">
-          <p className="text-sm text-slate-700">
-            Para emitir nota fiscal a loja precisa de CNPJ (MEI), de um certificado digital e de um emissor de nota. Até lá, use o comprovante de venda aqui em cima.
-            Quando você tiver o CNPJ, eu ligo essa parte.
-          </p>
         </Item>
       </div>
     </Card>

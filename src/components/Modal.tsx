@@ -21,7 +21,12 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
           parte do tempo. Isso faz o max-height "mentir" e o modal cortar
           conteúdo fora da tela, mesmo funcionando certo ao redimensionar a
           janela no computador (lá não existe barra de endereço dinâmica). */}
-      <div className="safe-bottom max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        className="safe-bottom max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl"
+      >
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-bold text-slate-900">{title}</h2>
           <button

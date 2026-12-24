@@ -27,7 +27,7 @@ interface Props {
 }
 
 const CONDICAO_LABELS: Record<CondicaoAparelho, string> = {
-  novo: 'Novo',
+  novo: 'Lacrado',
   seminovo: 'Seminovo',
   vitrine: 'Vitrine',
   defeito: 'Com defeito',

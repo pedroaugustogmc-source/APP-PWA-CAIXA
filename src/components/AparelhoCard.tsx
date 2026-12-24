@@ -6,7 +6,7 @@ import { custoTotalAparelho, diasEmEstoque, todayISO } from '../lib/calculations
 import type { Aparelho } from '../types/domain'
 
 const CONDICAO_LABELS: Record<Aparelho['condicao'], string> = {
-  novo: 'Novo',
+  novo: 'Lacrado',
   seminovo: 'Seminovo',
   vitrine: 'Vitrine',
   defeito: 'Com defeito',
