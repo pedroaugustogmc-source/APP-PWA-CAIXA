@@ -41,6 +41,13 @@ export function Rodape({ config }: { config: Configuracoes }) {
                     Como comprar
                   </Link>
                 </li>
+                {config.texto_garantia_trocas?.trim() && (
+                  <li>
+                    <Link href="/garantia-e-trocas" className={link}>
+                      Garantia e trocas
+                    </Link>
+                  </li>
+                )}
                 <li>
                   <Link href="/privacidade" className={link}>
                     Privacidade
