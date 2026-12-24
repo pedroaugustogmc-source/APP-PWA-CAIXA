@@ -4,6 +4,8 @@ import { INTERVALO_PAINEL, useAtualizacaoAutomatica } from '../lib/sincronia'
 import { mensagemErroAmigavel } from '../lib/erros'
 import { avisosDeDesfecho, avisosNaTela } from '../lib/avisosChegaram'
 import { rotuloCapacidade } from '../lib/vitrine'
+import { sugestaoParaParado } from '../loja/lib/parados'
+import { custoTotalAparelho } from '../lib/calculations'
 import {
   contarImportantes,
   hojeNaLoja,
@@ -78,16 +80,18 @@ async function lerDados(): Promise<{ dados: Dados | null; erro: string | null }>
 
   let loja: EntradaAvisos['loja'] = null
   if (lojaId) {
-    const [vl, va, vpend, vav, vmod] = await Promise.all([
+    const [vl, va, vpend, vav, vmod, vpriv, custos] = await Promise.all([
       supabase.from('vitrine_lojas').select('loja_id, whatsapp, taxas_bp').eq('loja_id', lojaId).maybeSingle(),
       supabase
         .from('vitrine_aparelhos')
-        .select('id, codigo, slug, status, modelo_slug, capacidade_gb, cor, excluido_em, publicado_em, reservado_em, vendido_em')
+        .select('id, aparelho_id, codigo, slug, status, modelo_slug, capacidade_gb, cor, excluido_em, publicado_em, reservado_em, vendido_em, preco_centavos, preco_mudou_em')
         .eq('loja_id', lojaId)
         .is('excluido_em', null),
       supabase.from('vitrine_pendencias').select('aparelho_id, nome, motivo').eq('loja_id', lojaId),
       supabase.from('vitrine_avisos').select('*').eq('loja_id', lojaId).order('criado_em', { ascending: false }).limit(200),
       supabase.from('vitrine_modelos').select('slug, nome, linha'),
+      supabase.from('vitrine_lojas_privado').select('lucro_minimo_centavos').eq('loja_id', lojaId).maybeSingle(),
+      supabase.from('aparelhos').select('id, custo_compra, custos_extras').in('status', ['em_estoque', 'reservado']),
     ])
     if (vl.data) {
       const modelos = new Map((vmod.data ?? []).map((m) => [m.slug, m]))
@@ -104,10 +108,21 @@ async function lerDados(): Promise<{ dados: Dados | null; erro: string | null }>
         pendencias: vpend.data ?? [],
         reservasEsquecidas: aparelhos
           .filter((a) => a.status === 'reservado' && a.reservado_em && agora - Date.parse(a.reservado_em) > 24 * 3_600_000)
-          .map((a) => ({ id: a.id, codigo: a.codigo, reservado_em: a.reservado_em, nome: `${nomeModelo(a.modelo_slug)} ${rotuloCapacidade(a.capacidade_gb)} ${a.cor}` })),
+          .map((a) => ({ id: a.id, aparelho_id: a.aparelho_id, codigo: a.codigo, reservado_em: a.reservado_em, nome: `${nomeModelo(a.modelo_slug)} ${rotuloCapacidade(a.capacidade_gb)} ${a.cor}` })),
         clientes: avisosNaTela(pendentes, aparelhos, linha, window.location.origin).map((aviso) => ({ aviso, oque: oque(aviso.pedido) })),
         desfechos: avisosDeDesfecho(pedidos, aparelhos, linha, nomeModelo, rotuloCapacidade).filter((d) => !mandados.has(d.chave)),
         whatsappFaltando: !vl.data.whatsapp,
+        lucroMinimo: vpriv.data?.lucro_minimo_centavos ?? 25_000,
+        paradosNoSite: (() => {
+          const custoPor = new Map((custos.data ?? []).map((c) => [c.id, Math.round(custoTotalAparelho(c).toNumber() * 100)]))
+          const lm = vpriv.data?.lucro_minimo_centavos ?? 25_000
+          return aparelhos.flatMap((a) => {
+            const sug = sugestaoParaParado({ ...a, custo_centavos: custoPor.get(a.aparelho_id) ?? null }, lm, new Date(agora))
+            return sug
+              ? [{ id: a.id, codigo: a.codigo, publicado_em: a.publicado_em, nome: `${nomeModelo(a.modelo_slug)} ${rotuloCapacidade(a.capacidade_gb)} ${a.cor}`, dias: sug.dias, atual: sug.atual, sugerido: sug.sugerido, lucro: sug.lucro }]
+              : []
+          })
+        })(),
         taxasFaltando: (vl.data.taxas_bp ?? []).every((t) => t === null),
       }
     }
