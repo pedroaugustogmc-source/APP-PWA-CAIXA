@@ -30,6 +30,8 @@ const COR_NIVEL: Record<AvisoPlataforma['nivel'], string> = {
   info: 'bg-linha-forte',
 }
 
+const PESO_NIVEL: Record<AvisoPlataforma['nivel'], number> = { urgente: 0, atencao: 1, info: 2 }
+
 /**
  * Aba Avisos (pedido do Pedro, 24/12/2026): o que pede atenção na plataforma,
  * separado por área, mais os avisos que ele mesmo programa e que chegam no celular.
@@ -73,8 +75,10 @@ export function AvisosPage() {
     const m = new Map<AreaAviso, AvisoPlataforma[]>()
     for (const a of AREAS) m.set(a, [])
     for (const a of s.avisos) m.get(a.area)!.push(a)
+    for (const lista of m.values()) lista.sort((x, y) => PESO_NIVEL[x.nivel] - PESO_NIVEL[y.nivel])
     return m
   }, [s.avisos])
+  const urgentes = s.avisos.filter((a) => a.nivel === 'urgente').length
   const futuros = s.programados.filter((p) => Date.parse(p.quando) > agora)
   const visiveis = filtro === 'todos' ? AREAS : [filtro]
 
@@ -100,14 +104,18 @@ export function AvisosPage() {
       <div className="flex items-start justify-between gap-3">
         <div>
           <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-slate-900">Avisos</h2>
-          <p className="mt-1 text-[14px] text-suave">O que pede sua atenção agora, separado por área.</p>
+          <p className="mt-1 text-[14px] text-suave">
+            {s.carregando
+              ? 'O que pede sua atenção agora, separado por área.'
+              : s.avisos.length === 0
+                ? 'Tudo em dia. Nenhum aviso agora.'
+                : `${s.avisos.length} ${s.avisos.length === 1 ? 'aviso' : 'avisos'}${urgentes > 0 ? ` · ${urgentes} ${urgentes === 1 ? 'pede' : 'pedem'} ação primeiro` : ''}`}
+          </p>
         </div>
         <Button variant="primary" className="shrink-0 whitespace-nowrap" onClick={() => setEditando('novo')}>
           + Programar aviso
         </Button>
       </div>
-
-      <NotificacoesNoCelular />
 
       {(s.erro || erroAcao) && <ErrorMessage message={(erroAcao || s.erro)!} />}
       {mensagem && (
@@ -131,7 +139,7 @@ export function AvisosPage() {
                 }`}
               >
                 {f === 'todos' ? 'Todos' : ROTULO_AREA[f]}
-                <span className={`tabular-nums ${filtro === f ? 'text-creme/80' : 'text-suave'}`}>{n}</span>
+                <span className={`tabular-nums ${filtro === f ? 'text-creme/80' : 'text-suave'}`}>({n})</span>
               </button>
             )
           })}
@@ -154,17 +162,20 @@ export function AvisosPage() {
             return (
               <section key={area} aria-labelledby={`area-${area}`} className="space-y-2.5">
                 <h3 id={`area-${area}`} className="px-1 text-[13px] font-semibold uppercase tracking-[0.06em] text-suave">
-                  {ROTULO_AREA[area]} · {itens.length}
+                  {ROTULO_AREA[area]} ({itens.length})
                 </h3>
-                <ul className="space-y-2.5">
+                <ul className="divide-y divide-linha overflow-hidden rounded-3xl border border-linha bg-papel">
                   {itens.map((a) => (
-                    <li key={a.chave} className="rounded-3xl border border-linha bg-papel p-4">
+                    <li key={a.chave} className="px-4 py-4">
                       <div className="flex gap-3">
                         <span className={`mt-[7px] size-2.5 shrink-0 rounded-full ${COR_NIVEL[a.nivel]}`} aria-hidden="true" />
                         <div className="min-w-0 flex-1">
                           <div className="flex items-baseline justify-between gap-3">
                             <p className="text-[15.5px] font-medium leading-snug text-grafite">{a.titulo}</p>
-                            <span className="shrink-0 text-[12.5px] text-suave">{tempoRelativo(a.quando, agora)}</span>
+                            {(() => {
+                              const quando = tempoRelativo(a.quando, agora)
+                              return quando !== 'agora' && !a.texto.includes(quando) ? <span className="shrink-0 text-[12.5px] text-suave">{quando}</span> : null
+                            })()}
                           </div>
                           <p className="mt-1 text-[14px] leading-snug text-suave">{a.texto}</p>
                           {a.baixa && (
@@ -234,21 +245,12 @@ export function AvisosPage() {
             )
           })}
 
-          <section aria-labelledby="programados" className="rounded-3xl border border-linha bg-papel p-5">
-            <div className="flex items-baseline justify-between gap-3">
-              <h3 id="programados" className="text-[16px] font-semibold text-grafite">
-                Programados
+          {futuros.length > 0 && (
+            <section aria-labelledby="programados" className="space-y-2.5">
+              <h3 id="programados" className="px-1 text-[13px] font-semibold uppercase tracking-[0.06em] text-suave">
+                Agendados por você ({futuros.length})
               </h3>
-              <button type="button" onClick={() => setEditando('novo')} className="text-[14px] font-medium text-terracota hover:underline">
-                + Novo
-              </button>
-            </div>
-            {futuros.length === 0 ? (
-              <p className="mt-2 text-[14px] text-suave">
-                Nenhum aviso programado. Programe um lembrete (pagar alguém, buscar um aparelho, retornar um cliente) e ele chega no celular na hora certa.
-              </p>
-            ) : (
-              <ul className="mt-2 divide-y divide-linha">
+              <ul className="divide-y divide-linha rounded-3xl border border-linha bg-papel px-4">
                 {futuros.map((p) => (
                   <li key={p.id} className="flex items-center justify-between gap-3 py-3">
                     <div className="min-w-0">
@@ -269,8 +271,10 @@ export function AvisosPage() {
                   </li>
                 ))}
               </ul>
-            )}
-          </section>
+            </section>
+          )}
+
+          <NotificacoesNoCelular />
 
         </>
       )}
@@ -365,13 +369,21 @@ function NotificacoesNoCelular() {
       )}
       {!carregando && suporte === 'nao_suportado' && <p className="mt-3 text-[13.5px] text-suave">Este navegador não recebe notificações. No celular, use o app instalado.</p>}
 
-      <ul className="mt-3 space-y-1 text-[13px] leading-snug text-suave">
-        <li>Contas a pagar: 3 dias antes, no dia e se atrasar (às 9h).</li>
-        <li>Dia de receber e recebimento atrasado (às 9h).</li>
-        <li>Aparelho parado no estoque (1 vez por semana).</li>
-        <li>Cliente pediu aviso de um modelo na loja (na hora).</li>
-        <li>Os avisos que você programar (na hora marcada).</li>
-      </ul>
+      <details className="group mt-3">
+        <summary className="inline-flex min-h-9 cursor-pointer list-none items-center gap-1.5 text-[13.5px] font-medium text-grafite [&::-webkit-details-marker]:hidden">
+          O que chega no celular
+          <span aria-hidden="true" className="text-suave transition-transform group-open:rotate-180">
+            ▾
+          </span>
+        </summary>
+        <ul className="mt-1 space-y-1 text-[13px] leading-snug text-suave">
+          <li>Contas a pagar: 3 dias antes, no dia e se atrasar (às 9h).</li>
+          <li>Dia de receber e recebimento atrasado (às 9h).</li>
+          <li>Aparelho parado no estoque (1 vez por semana).</li>
+          <li>Cliente pediu aviso de um modelo na loja (na hora).</li>
+          <li>Os avisos que você programar (na hora marcada).</li>
+        </ul>
+      </details>
 
       {!carregando && suporte === 'suportado' && ativo && (
         <div className="mt-3 flex flex-wrap items-center gap-3">
