@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { LoadingSpinner } from '../components/LoadingSpinner'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { Button } from '../components/Button'
@@ -58,7 +58,11 @@ interface ParaBaixar {
 export function VitrinePage() {
   const v = useVitrine(true, true)
   const navigate = useNavigate()
-  const [filtro, setFiltro] = useState<Filtro>('todos')
+  const [parametros] = useSearchParams()
+  const [filtro, setFiltro] = useState<Filtro>(() => {
+    const f = parametros.get('filtro')
+    return f === 'rascunho' || f === 'disponivel' || f === 'reservado' || f === 'vendido' ? f : 'todos'
+  })
   const [busca, setBusca] = useState('')
   const [ocupado, setOcupado] = useState(false)
   const [mensagem, setMensagem] = useState<Mensagem | null>(null)
@@ -115,11 +119,6 @@ export function VitrinePage() {
     ? avisosDeDesfecho(p.avisos, p.aparelhos, (slug) => p.modelos.get(slug)?.linha, nomeModelo, rotuloCapacidade)
     : []
 
-  const pendenciasConfig: string[] = []
-  if (!config.whatsapp) pendenciasConfig.push('Número do WhatsApp da loja (enquanto isso, o contato da loja vai para o Instagram)')
-  if ((config.taxas_bp ?? []).every((t) => t === null)) pendenciasConfig.push('Taxas do cartão (1x a 12x)')
-
-  const rascunhos = aparelhos.filter((a) => a.status === 'rascunho').length
   const porCodigo = (x: VitrineAparelho, y: VitrineAparelho) => compararCodigo(x.codigo, y.codigo)
   const reservasEsquecidas = aparelhos.filter((a) => a.status === 'reservado' && horasDesde(a.reservado_em) > 24).sort(porCodigo)
   const paraConferir = aparelhos.filter((a) => precisaConferir(a)).sort(porCodigo)
@@ -245,18 +244,6 @@ export function VitrinePage() {
         </a>
       )}
 
-      {rascunhos > 0 && (
-        <button
-          type="button"
-          onClick={() => setFiltro('rascunho')}
-          className="block w-full rounded-3xl border border-linha-forte bg-papel p-5 text-left hover:border-grafite"
-        >
-          <p className="text-[15px] font-medium text-grafite">
-            {rascunhos === 1 ? '1 aparelho chegou do estoque e está esperando fotos e preço.' : `${rascunhos} aparelhos chegaram do estoque e estão esperando fotos e preço.`}
-          </p>
-          <p className="mt-1 text-[14px] text-suave">Toque para ver quais são.</p>
-        </button>
-      )}
 
       {p && p.pendencias.length > 0 && (
         <section className="rounded-3xl border border-alerta/30 bg-papel p-5">
@@ -510,14 +497,6 @@ export function VitrinePage() {
         </div>
       </section>
 
-      {pendenciasConfig.length > 0 && (
-        <Link
-          to="/estoque/vitrine/ajustes"
-          className="block rounded-2xl border border-linha bg-papel px-4 py-3 text-[13px] leading-snug text-suave hover:border-linha-forte"
-        >
-          <span className="font-medium text-grafite">Falta nas configurações:</span> {pendenciasConfig.join('; ')}.
-        </Link>
-      )}
 
       {baixando && (
         <Modal title="Baixar o preço" onClose={() => setBaixando(null)}>

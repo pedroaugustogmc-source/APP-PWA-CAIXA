@@ -6,8 +6,6 @@ import { CategoriasManager } from '../components/CategoriasManager'
 import { FornecedoresManager } from '../components/FornecedoresManager'
 import { MembrosLojaManager } from '../components/MembrosLojaManager'
 import { CatalogoPublicoLink } from '../components/CatalogoPublicoLink'
-import { NotificacoesPanel } from '../components/NotificacoesPanel'
-import { PessoalLinkCard } from '../components/PessoalLinkCard'
 import { LoadingSpinner } from '../components/LoadingSpinner'
 
 export function ConfiguracoesPage() {
@@ -27,8 +25,6 @@ export function ConfiguracoesPage() {
       <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-slate-900">Ajustes</h2>
       <InstalarAppCard />
       {souDono && <AjustesForm />}
-      {souDono && <PessoalLinkCard />}
-      {souDono && <NotificacoesPanel />}
       {souDono && <CatalogoPublicoLink />}
       {!souDono && <MembrosLojaManager />}
       {souDono && <CategoriasManager />}

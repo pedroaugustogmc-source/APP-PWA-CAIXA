@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { PessoalLinkCard } from '../components/PessoalLinkCard'
 import { useContasPagar } from '../hooks/useContasPagar'
 import { useFornecedores } from '../hooks/useFornecedores'
 import { resumoContas } from '../lib/financeiro'
@@ -123,6 +124,10 @@ export function ContasPagarPage() {
           </li>
         ))}
       </ul>
+
+      <div className="pt-2">
+        <PessoalLinkCard />
+      </div>
 
       {(showForm || editando) && (
         <ContaPagarFormModal

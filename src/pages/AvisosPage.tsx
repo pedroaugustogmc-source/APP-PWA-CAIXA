@@ -1,0 +1,425 @@
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
+import { LoadingSpinner } from '../components/LoadingSpinner'
+import { ErrorMessage } from '../components/ErrorMessage'
+import { Modal } from '../components/Modal'
+import { Field, inputClass } from '../components/Field'
+import { DateInput } from '../components/DateInput'
+import { Button } from '../components/Button'
+import { usePushNotifications } from '../hooks/usePushNotifications'
+import { useAvisos, type NovoAviso } from '../hooks/useAvisos'
+import {
+  AREAS,
+  ROTULO_AREA,
+  ROTULO_REPETICAO,
+  dataHora,
+  tempoRelativo,
+  type AreaAviso,
+  type AvisoPlataforma,
+  type AvisoProgramado,
+  type RepeticaoAviso,
+} from '../lib/avisosPlataforma'
+
+type Filtro = 'todos' | AreaAviso
+
+const COR_NIVEL: Record<AvisoPlataforma['nivel'], string> = {
+  urgente: 'bg-terracota',
+  atencao: 'bg-alerta',
+  info: 'bg-linha-forte',
+}
+
+/**
+ * Aba Avisos (pedido do Pedro, 24/12/2026): o que pede atenção na plataforma,
+ * separado por área, mais os avisos que ele mesmo programa e que chegam no celular.
+ */
+export function AvisosPage() {
+  const s = useAvisos()
+  const [filtro, setFiltro] = useState<Filtro>('todos')
+  const [editando, setEditando] = useState<AvisoProgramado | 'novo' | null>(null)
+  const [mensagem, setMensagem] = useState<string | null>(null)
+  const [erroAcao, setErroAcao] = useState<string | null>(null)
+  const agora = Date.now()
+
+  const porArea = useMemo(() => {
+    const m = new Map<AreaAviso, AvisoPlataforma[]>()
+    for (const a of AREAS) m.set(a, [])
+    for (const a of s.avisos) m.get(a.area)!.push(a)
+    return m
+  }, [s.avisos])
+  const futuros = s.programados.filter((p) => Date.parse(p.quando) > agora)
+  const visiveis = filtro === 'todos' ? AREAS : [filtro]
+
+  async function marcarFeito(a: AvisoPlataforma) {
+    setErroAcao(null)
+    const p = s.programados.find((x) => x.id === a.programadoId)
+    if (!p) return
+    const r = await s.feito(p)
+    if (r.error) setErroAcao(r.error)
+    else setMensagem(p.repetir === 'nunca' ? 'Aviso concluído.' : `Feito. Ele volta ${ROTULO_REPETICAO[p.repetir].toLowerCase()}.`)
+  }
+
+  async function apagar(p: AvisoProgramado) {
+    if (!window.confirm(`Excluir o aviso "${p.titulo}"?`)) return
+    setErroAcao(null)
+    const r = await s.apagar(p.id)
+    if (r.error) setErroAcao(r.error)
+    else setMensagem('Aviso excluído.')
+  }
+
+  return (
+    <div className="space-y-5">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-slate-900">Avisos</h2>
+          <p className="mt-1 text-[14px] text-suave">O que pede sua atenção agora, separado por área.</p>
+        </div>
+        <Button variant="primary" className="shrink-0 whitespace-nowrap" onClick={() => setEditando('novo')}>
+          + Programar aviso
+        </Button>
+      </div>
+
+      <NotificacoesNoCelular />
+
+      {(s.erro || erroAcao) && <ErrorMessage message={(erroAcao || s.erro)!} />}
+      {mensagem && (
+        <p role="status" className="rounded-2xl border border-ok/30 bg-ok/5 px-4 py-3 text-[14px] text-ok">
+          {mensagem}
+        </p>
+      )}
+
+      <div className="-mx-4 overflow-x-auto px-4">
+        <div className="flex w-max gap-2" role="group" aria-label="Área dos avisos">
+          {(['todos', ...AREAS] as Filtro[]).map((f) => {
+            const n = f === 'todos' ? s.avisos.length : porArea.get(f)!.length
+            return (
+              <button
+                key={f}
+                type="button"
+                aria-pressed={filtro === f}
+                onClick={() => setFiltro(f)}
+                className={`inline-flex h-10 items-center gap-2 rounded-full border px-4 text-[14px] font-medium transition-colors ${
+                  filtro === f ? 'border-grafite bg-grafite text-creme' : 'border-linha bg-papel text-suave hover:text-grafite'
+                }`}
+              >
+                {f === 'todos' ? 'Todos' : ROTULO_AREA[f]}
+                <span className={`tabular-nums ${filtro === f ? 'text-creme/80' : 'text-suave'}`}>{n}</span>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      {s.carregando ? (
+        <LoadingSpinner />
+      ) : (
+        <>
+          {visiveis.every((a) => porArea.get(a)!.length === 0) && (
+            <p className="rounded-3xl border border-linha bg-papel p-5 text-[15px] text-suave">
+              {filtro === 'todos' ? 'Tudo em dia por aqui. Nenhum aviso agora.' : `Nenhum aviso de ${ROTULO_AREA[filtro].toLowerCase()} agora.`}
+            </p>
+          )}
+
+          {visiveis.map((area) => {
+            const itens = porArea.get(area)!
+            if (itens.length === 0) return null
+            return (
+              <section key={area} aria-labelledby={`area-${area}`} className="space-y-2.5">
+                <h3 id={`area-${area}`} className="px-1 text-[13px] font-semibold uppercase tracking-[0.06em] text-suave">
+                  {ROTULO_AREA[area]} · {itens.length}
+                </h3>
+                <ul className="space-y-2.5">
+                  {itens.map((a) => (
+                    <li key={a.chave} className="rounded-3xl border border-linha bg-papel p-4">
+                      <div className="flex gap-3">
+                        <span className={`mt-[7px] size-2.5 shrink-0 rounded-full ${COR_NIVEL[a.nivel]}`} aria-hidden="true" />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-baseline justify-between gap-3">
+                            <p className="text-[15.5px] font-medium leading-snug text-grafite">{a.titulo}</p>
+                            <span className="shrink-0 text-[12.5px] text-suave">{tempoRelativo(a.quando, agora)}</span>
+                          </div>
+                          <p className="mt-1 text-[14px] leading-snug text-suave">{a.texto}</p>
+                          {(a.externo || a.link || a.programadoId) && (
+                            <div className="mt-3 flex flex-wrap gap-2">
+                              {a.externo && (
+                                <a
+                                  href={a.externo.href}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex min-h-9 items-center rounded-lg bg-grafite px-3 text-[13px] font-semibold text-creme hover:bg-grafite/90"
+                                >
+                                  {a.externo.rotulo}
+                                </a>
+                              )}
+                              {a.programadoId && (
+                                <Button size="sm" variant="primary" onClick={() => void marcarFeito(a)}>
+                                  Feito
+                                </Button>
+                              )}
+                              {a.link && (
+                                <Link
+                                  to={a.link}
+                                  className="inline-flex min-h-9 items-center rounded-lg border border-slate-300 px-3 text-[13px] font-semibold text-slate-700 hover:border-slate-400 hover:bg-slate-50"
+                                >
+                                  {a.rotuloLink ?? 'Abrir'}
+                                </Link>
+                              )}
+                              {a.programadoId && a.repetir && a.repetir !== 'nunca' && (
+                                <span className="inline-flex min-h-9 items-center text-[12.5px] text-suave">Repete: {ROTULO_REPETICAO[a.repetir].toLowerCase()}</span>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )
+          })}
+
+          <section aria-labelledby="programados" className="rounded-3xl border border-linha bg-papel p-5">
+            <div className="flex items-baseline justify-between gap-3">
+              <h3 id="programados" className="text-[16px] font-semibold text-grafite">
+                Programados
+              </h3>
+              <button type="button" onClick={() => setEditando('novo')} className="text-[14px] font-medium text-terracota hover:underline">
+                + Novo
+              </button>
+            </div>
+            {futuros.length === 0 ? (
+              <p className="mt-2 text-[14px] text-suave">
+                Nenhum aviso programado. Programe um lembrete (pagar alguém, buscar um aparelho, retornar um cliente) e ele chega no celular na hora certa.
+              </p>
+            ) : (
+              <ul className="mt-2 divide-y divide-linha">
+                {futuros.map((p) => (
+                  <li key={p.id} className="flex items-center justify-between gap-3 py-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-[15px] font-medium text-grafite">{p.titulo}</p>
+                      <p className="text-[13px] text-suave">
+                        {dataHora(p.quando)} · {ROTULO_AREA[p.area]}
+                        {p.repetir !== 'nunca' && ` · ${ROTULO_REPETICAO[p.repetir].toLowerCase()}`}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 gap-1.5">
+                      <Button size="sm" onClick={() => setEditando(p)}>
+                        Editar
+                      </Button>
+                      <Button size="sm" variant="danger" onClick={() => void apagar(p)} aria-label={`Excluir ${p.titulo}`}>
+                        Excluir
+                      </Button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section aria-labelledby="enviadas" className="rounded-3xl border border-linha bg-papel p-5">
+            <h3 id="enviadas" className="text-[16px] font-semibold text-grafite">
+              Enviadas para o celular
+            </h3>
+            {s.enviadas.length === 0 ? (
+              <p className="mt-2 text-[14px] text-suave">Nenhuma notificação enviada ainda.</p>
+            ) : (
+              <ul className="mt-2 divide-y divide-linha">
+                {s.enviadas.map((n) => (
+                  <li key={n.id} className="py-2.5">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <p className="text-[14.5px] font-medium text-grafite">{n.titulo}</p>
+                      <span className="shrink-0 text-[12.5px] text-suave">{tempoRelativo(n.enviado_em, agora)}</span>
+                    </div>
+                    <p className="text-[13.5px] text-suave">{n.corpo}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </>
+      )}
+
+      {editando && (
+        <FormAviso
+          inicial={editando === 'novo' ? null : editando}
+          aoFechar={() => setEditando(null)}
+          aoSalvar={async (dados) => {
+            const r = editando === 'novo' ? await s.criar(dados) : await s.editar(editando.id, dados)
+            if (!r.error) {
+              setEditando(null)
+              setMensagem(`Aviso programado para ${dataHora(dados.quando)}.`)
+            }
+            return r
+          }}
+        />
+      )}
+    </div>
+  )
+}
+
+/* ---------- Ligar as notificações neste celular ---------- */
+
+function NotificacoesNoCelular() {
+  const { suporte, ativo, carregando, processando, erro, ativar, desativar, enviarTeste } = usePushNotifications()
+  const [teste, setTeste] = useState<string | null>(null)
+
+  return (
+    <section aria-labelledby="no-celular" className="rounded-3xl border border-linha bg-papel p-5">
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <h3 id="no-celular" className="text-[16px] font-semibold text-grafite">
+            Notificações no celular
+          </h3>
+          <p className="mt-0.5 text-[13.5px] leading-snug text-suave">
+            {carregando
+              ? 'Verificando este aparelho…'
+              : suporte === 'suportado' && ativo
+                ? 'Ligadas neste aparelho. Chegam mesmo com o app fechado.'
+                : 'Ligue para receber os avisos mesmo com o app fechado.'}
+          </p>
+        </div>
+        {!carregando && suporte === 'suportado' && (
+          <Button size="sm" variant={ativo ? 'secondary' : 'primary'} disabled={processando} onClick={ativo ? desativar : ativar}>
+            {ativo ? 'Desligar' : 'Ligar'}
+          </Button>
+        )}
+      </div>
+
+      {!carregando && suporte === 'ios_precisa_instalar' && (
+        <p className="mt-3 rounded-2xl bg-vitrine px-4 py-3 text-[13.5px] leading-snug text-grafite">
+          No iPhone, as notificações só funcionam com o app instalado: abra este site no <strong className="font-semibold">Safari</strong>, toque em{' '}
+          <strong className="font-semibold">Compartilhar</strong> (o quadrado com a seta) e depois em{' '}
+          <strong className="font-semibold">Adicionar à Tela de Início</strong>. Abra pelo ícone novo e volte aqui para ligar.
+        </p>
+      )}
+      {!carregando && suporte === 'nao_suportado' && <p className="mt-3 text-[13.5px] text-suave">Este navegador não recebe notificações. No celular, use o app instalado.</p>}
+
+      <ul className="mt-3 space-y-1 text-[13px] leading-snug text-suave">
+        <li>Contas a pagar: 3 dias antes, no dia e se atrasar (às 9h).</li>
+        <li>Dia de receber e recebimento atrasado (às 9h).</li>
+        <li>Aparelho parado no estoque (1 vez por semana).</li>
+        <li>Cliente pediu aviso de um modelo na loja (na hora).</li>
+        <li>Os avisos que você programar (na hora marcada).</li>
+      </ul>
+
+      {!carregando && suporte === 'suportado' && ativo && (
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          <Button
+            size="sm"
+            disabled={processando}
+            onClick={async () => {
+              setTeste(null)
+              const r = await enviarTeste()
+              if (!r.error) setTeste('Teste enviado. Deve chegar em instantes.')
+            }}
+          >
+            Mandar um teste
+          </Button>
+          {teste && <span className="text-[13px] text-ok">{teste}</span>}
+        </div>
+      )}
+      {erro && (
+        <div className="mt-3">
+          <ErrorMessage message={erro} />
+        </div>
+      )}
+    </section>
+  )
+}
+
+/* ---------- Criar ou editar um aviso programado ---------- */
+
+function paraCampos(iso: string | null): { dia: string; hora: string } {
+  const d = iso ? new Date(iso) : new Date(Date.now() + 60 * 60_000)
+  if (!iso) d.setMinutes(0, 0, 0)
+  const p = (n: number) => String(n).padStart(2, '0')
+  return { dia: `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`, hora: `${p(d.getHours())}:${p(d.getMinutes())}` }
+}
+
+function FormAviso({
+  inicial,
+  aoFechar,
+  aoSalvar,
+}: {
+  inicial: AvisoProgramado | null
+  aoFechar: () => void
+  aoSalvar: (a: NovoAviso) => Promise<{ error: string | null }>
+}) {
+  const campos = paraCampos(inicial?.quando ?? null)
+  const [titulo, setTitulo] = useState(inicial?.titulo ?? '')
+  const [detalhe, setDetalhe] = useState(inicial?.detalhe ?? '')
+  const [area, setArea] = useState<AreaAviso>(inicial?.area ?? 'tarefas')
+  const [dia, setDia] = useState(campos.dia)
+  const [hora, setHora] = useState(campos.hora)
+  const [repetir, setRepetir] = useState<RepeticaoAviso>(inicial?.repetir ?? 'nunca')
+  const [erro, setErro] = useState<string | null>(null)
+  const [salvando, setSalvando] = useState(false)
+
+  useEffect(() => setErro(null), [titulo, dia, hora])
+
+  async function enviar(e: FormEvent) {
+    e.preventDefault()
+    const t = titulo.trim()
+    if (t.length < 2) return setErro('Escreva o que você quer lembrar.')
+    if (!dia || !hora) return setErro('Escolha o dia e a hora.')
+    const quando = new Date(`${dia}T${hora}`)
+    if (Number.isNaN(quando.getTime())) return setErro('Dia ou hora inválidos.')
+    if (repetir === 'nunca' && quando.getTime() < Date.now() - 60_000) return setErro('Esse horário já passou. Escolha um daqui pra frente.')
+    setSalvando(true)
+    const r = await aoSalvar({ titulo: t, detalhe: detalhe.trim() || null, area, quando: quando.toISOString(), repetir })
+    setSalvando(false)
+    if (r.error) setErro(r.error)
+  }
+
+  return (
+    <Modal title={inicial ? 'Editar aviso' : 'Programar aviso'} onClose={aoFechar}>
+      <form onSubmit={enviar} className="space-y-4">
+        <Field label="O que lembrar">
+          <input className={inputClass} maxLength={80} value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="Ex.: Pagar o João do iPhone 13" autoFocus />
+        </Field>
+        <Field label="Detalhe (opcional)">
+          <textarea className={inputClass} rows={2} maxLength={300} value={detalhe} onChange={(e) => setDetalhe(e.target.value)} placeholder="Aparece na notificação" />
+        </Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Dia">
+            <DateInput value={dia} onChange={(e) => setDia(e.target.value)} aria-label="Dia" />
+          </Field>
+          <Field label="Hora">
+            <input type="time" className={inputClass} value={hora} onChange={(e) => setHora(e.target.value)} aria-label="Hora" />
+          </Field>
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Repetir">
+            <select className={inputClass} value={repetir} onChange={(e) => setRepetir(e.target.value as RepeticaoAviso)} aria-label="Repetir">
+              {(Object.keys(ROTULO_REPETICAO) as RepeticaoAviso[]).map((r) => (
+                <option key={r} value={r}>
+                  {ROTULO_REPETICAO[r]}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Área">
+            <select className={inputClass} value={area} onChange={(e) => setArea(e.target.value as AreaAviso)} aria-label="Área">
+              {AREAS.map((a) => (
+                <option key={a} value={a}>
+                  {ROTULO_AREA[a]}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
+        <p className="text-[13px] leading-snug text-suave">
+          Na hora marcada ele aparece aqui em Avisos e chega como notificação no celular (pode levar até 5 minutos). Para chegar, ligue as notificações neste celular.
+        </p>
+        {erro && <ErrorMessage message={erro} />}
+        <div className="flex gap-2">
+          <Button type="button" fullWidth onClick={aoFechar}>
+            Cancelar
+          </Button>
+          <Button type="submit" variant="primary" fullWidth disabled={salvando}>
+            {salvando ? 'Salvando…' : inicial ? 'Salvar' : 'Programar'}
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  )
+}
