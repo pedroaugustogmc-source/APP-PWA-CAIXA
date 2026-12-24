@@ -6,6 +6,7 @@ import { supabase } from './supabase'
 import { mensagemErroAmigavel } from './erros'
 import { prepararFoto, type Marca } from './fotosVitrine'
 import { lerFaltaDoBanco } from './vitrine'
+import type { EventoLoja } from './numerosLoja'
 import type { Database } from '../types/database'
 
 type Tabelas = Database['public']['Tables']
@@ -414,3 +415,24 @@ export async function apagarVideo(aparelho: Pick<VitrineAparelho, 'id' | 'video_
   if (arquivos.length) await supabase.storage.from(BUCKET).remove(arquivos)
   return { erro: null }
 }
+
+/** Todos os eventos da loja no período (visitas e toques no WhatsApp), para a tela Números da loja. */
+export async function lerEventosLoja(lojaId: string, dias: number): Promise<{ eventos: EventoLoja[]; erro: string | null }> {
+  const desde = new Date(Date.now() - dias * 86_400_000).toISOString()
+  const eventos: EventoLoja[] = []
+  const PAGINA = 1000
+  for (let inicio = 0; inicio < 50_000; inicio += PAGINA) {
+    const { data, error } = await supabase
+      .from('vitrine_eventos')
+      .select('vitrine_aparelho_id, tipo, origem, criado_em')
+      .eq('loja_id', lojaId)
+      .gte('criado_em', desde)
+      .order('id')
+      .range(inicio, inicio + PAGINA - 1)
+    if (error) return { eventos, erro: mensagemErroAmigavel(error) }
+    eventos.push(...((data ?? []) as EventoLoja[]))
+    if (!data || data.length < PAGINA) break
+  }
+  return { eventos, erro: null }
+}
+

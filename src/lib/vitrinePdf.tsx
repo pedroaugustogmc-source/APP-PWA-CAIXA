@@ -250,7 +250,7 @@ export async function gerarPdfVitrine(todos: ItemPdf[], loja: DadosLojaPdf, tipo
               const lucroA = a.preco_centavos && custoA !== null ? a.preco_centavos - custoA : null
               const parcela = maiorParcelamento(a.preco_centavos, loja.taxasBp)
               const detalhe = [
-                a.condicao === 'lacrado' ? 'Lacrado' : a.estado ? `Seminovo, ${ROTULO_ESTADO[a.estado].toLowerCase()}` : 'Seminovo',
+                a.condicao === 'lacrado' ? 'Lacrado' : a.estado ? ROTULO_ESTADO[a.estado] : 'Seminovo',
                 a.condicao === 'seminovo' && a.bateria_saude !== null ? `bateria ${a.bateria_saude}%` : null,
                 a.versao ? ROTULO_VERSAO[a.versao] : null,
               ]

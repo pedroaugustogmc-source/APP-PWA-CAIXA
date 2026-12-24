@@ -21,15 +21,20 @@ export const ROTULO_STATUS: Record<StatusVitrine, string> = {
   vendido: 'Vendido',
 }
 
+// Estado do seminovo (pedido do Pedro, 24/12/2026): só "Seminovo" e "Semizero".
+// "marcas_visiveis" continua aceito no banco só para dado antigo e aparece como "Seminovo".
 export const ROTULO_ESTADO: Record<Estado, string> = {
-  impecavel: 'Impecável',
-  marcas_leves: 'Marcas leves de uso',
-  marcas_visiveis: 'Marcas visíveis',
+  impecavel: 'Semizero',
+  marcas_leves: 'Seminovo',
+  marcas_visiveis: 'Seminovo',
 }
+
+/** As opções que aparecem para escolher, nesta ordem. */
+export const ESTADOS_ESCOLHA: Estado[] = ['marcas_leves', 'impecavel']
 
 export const ROTULO_ACOMPANHA: Record<Acompanha, string> = {
   caixa: 'Caixa',
-  cabo: 'Cabo',
+  cabo: 'Carregador',
   pelicula: 'Película',
   recibo: 'Recibo de compra',
 }
@@ -45,8 +50,9 @@ export const ROTULO_PECA: Record<PecaNome, string> = {
 }
 
 export const ROTULO_PECA_STATUS: Record<PecaStatus, string> = {
-  original: 'peça original Apple',
-  nao_original: 'peça não original',
+  // Pedido do Pedro (24/12/2026): só "Original" e "Paralela". "usada" e "desconhecida" ficam só para dado antigo.
+  original: 'peça original',
+  nao_original: 'peça paralela',
   usada: 'peça original usada',
   desconhecida: 'peça desconhecida',
 }

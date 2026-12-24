@@ -139,7 +139,7 @@ export function dadosDoComprovante(
     `Saúde da bateria (só seminovo): ${bateria}`,
     `IMEI 1: ${a?.imei ?? ''}`,
     `IMEI 2 (se tiver): ${a?.imei2 ?? ''}`,
-    'Acompanha (cabo, película, capa...): ',
+    'Acompanha (carregador, película, capa...): ',
     '',
     `Valor: ${valor}`,
     `Forma de pagamento (Pix, cartão, dinheiro): ${formas.join(' + ')}`,

@@ -31,7 +31,7 @@ describe('cópia de segurança da vitrine', () => {
     )
     const linhas = texto.replace('\uFEFF', '').trim().split('\r\n')
     expect(linhas[0]!.startsWith('Código;Aparelho;Situação')).toBe(true)
-    expect(linhas[1]!.startsWith('A01;iPhone 13 128 GB Azul;Disponível;Seminovo;Impecável')).toBe(true)
+    expect(linhas[1]!.startsWith('A01;iPhone 13 128 GB Azul;Disponível;Seminovo;Semizero')).toBe(true)
     expect(linhas[1]).toContain(';2390,00;2030,00;;360,00;356789012345678;10/12/2026;risco leve;')
     expect(linhas[1]).toContain('https://phoneitz.app/loja/aparelho/iphone-13-azul')
     expect(linhas[2]).toContain('Na lixeira (era rascunho)')
