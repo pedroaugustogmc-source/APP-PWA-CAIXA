@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import type Decimal from 'decimal.js'
 import { useVendas } from '../hooks/useVendas'
 import { useAparelhos } from '../hooks/useAparelhos'
@@ -25,7 +26,6 @@ import { MetaSemanalCard } from '../components/dashboard/MetaSemanalCard'
 import { AvisosClientesCard } from '../components/dashboard/AvisosClientesCard'
 import { Card, CardLabel } from '../components/Card'
 import { LoadingSpinner } from '../components/LoadingSpinner'
-import { IconAlert } from '../components/icons'
 import { formatBRL, formatDias } from '../lib/format'
 import { metaSemanalEfetiva } from '../lib/metas'
 
@@ -61,6 +61,28 @@ export function DashboardPage() {
   return (
     <div className="space-y-5">
       <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-slate-900">Início</h2>
+
+      {(parados.length > 0 || resumoPagar.quantidadeAtrasada > 0) && (
+        <Link
+          to="/avisos"
+          className="flex items-center justify-between gap-3 rounded-3xl border border-linha bg-papel px-5 py-4 transition-colors hover:border-linha-forte"
+        >
+          <span className="flex min-w-0 items-start gap-3">
+            <span className="mt-[7px] size-2.5 shrink-0 rounded-full bg-terracota" aria-hidden="true" />
+            <span className="min-w-0 text-[14.5px] leading-snug text-grafite">
+              {[
+                resumoPagar.quantidadeAtrasada > 0
+                  ? `${resumoPagar.quantidadeAtrasada} ${resumoPagar.quantidadeAtrasada === 1 ? 'conta atrasada' : 'contas atrasadas'} (${formatBRL(resumoPagar.totalAtrasado)})`
+                  : null,
+                parados.length > 0 ? `${parados.length} ${parados.length === 1 ? 'aparelho passou' : 'aparelhos passaram'} do prazo` : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
+          </span>
+          <span className="shrink-0 text-[14px] font-medium text-terracota">Ver avisos →</span>
+        </Link>
+      )}
 
       <AvisosClientesCard />
 
@@ -111,28 +133,11 @@ export function DashboardPage() {
       </Card>
 
       <div className="rounded-3xl border border-linha bg-papel p-5">
-        <p className="mb-2 text-xs font-medium text-slate-500">Margem média por modelo/produto · últimos vendidos primeiro</p>
+        <CardLabel>Margem por modelo</CardLabel>
+        <p className="-mt-1 mb-3 text-[13px] text-suave">Média de cada modelo, dos vendidos mais recentes para os mais antigos.</p>
         <RankedMargemList itens={ranking} />
       </div>
 
-      {parados.length > 0 && (
-        <div className="flex items-center gap-2 rounded-xl border border-stale/30 bg-stale/10 p-4">
-          <IconAlert className="h-4 w-4 shrink-0 text-stale" />
-          <p className="text-sm font-semibold text-stale">
-            {parados.length} {parados.length === 1 ? 'aparelho passou' : 'aparelhos passaram'} do prazo. Veja em Estoque
-          </p>
-        </div>
-      )}
-
-      {resumoPagar.quantidadeAtrasada > 0 && (
-        <div className="flex items-center gap-2 rounded-xl border border-loss/25 bg-loss/5 p-4">
-          <IconAlert className="h-4 w-4 shrink-0 text-loss" />
-          <p className="text-sm font-semibold text-loss">
-            {resumoPagar.quantidadeAtrasada} {resumoPagar.quantidadeAtrasada === 1 ? 'conta atrasada' : 'contas atrasadas'} pra pagar
-            ({formatBRL(resumoPagar.totalAtrasado)}). Veja em Financeiro
-          </p>
-        </div>
-      )}
     </div>
   )
 }

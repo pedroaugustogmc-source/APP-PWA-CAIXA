@@ -42,7 +42,7 @@ const STATUS_OPTIONS: { value: FiltroStatus; label: string }[] = [
 
 // Tipo do aparelho (pedido do Pedro, 23/12/2026: poder ver só os lacrados).
 const CONDICAO_OPTIONS: { value: CondicaoAparelho | 'todas'; label: string }[] = [
-  { value: 'todas', label: 'Lacrados e seminovos' },
+  { value: 'todas', label: 'Todos os tipos' },
   { value: 'novo', label: 'Lacrados' },
   { value: 'seminovo', label: 'Seminovos' },
   { value: 'vitrine', label: 'Vitrine' },
@@ -133,7 +133,7 @@ export function EstoqueAparelhosPage({ aba = 'todos' }: { aba?: 'todos' | 'lacra
         </div>
       </div>
 
-      <div className={`mb-4 grid grid-cols-1 gap-2 ${soLacrados ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
+      <div className={`mb-3 grid grid-cols-2 gap-2 ${soLacrados ? '' : 'sm:grid-cols-3'}`}>
         <select value={statusFiltro} onChange={(e) => setStatusFiltro(e.target.value as FiltroStatus)} className={inputClass} aria-label="Status do aparelho">
           {STATUS_OPTIONS.map((opt) => (
             <option key={opt.value} value={opt.value}>
@@ -155,7 +155,12 @@ export function EstoqueAparelhosPage({ aba = 'todos' }: { aba?: 'todos' | 'lacra
             ))}
           </select>
         )}
-        <select value={categoriaFiltro} onChange={(e) => setCategoriaFiltro(e.target.value)} className={inputClass}>
+        <select
+          value={categoriaFiltro}
+          onChange={(e) => setCategoriaFiltro(e.target.value)}
+          className={`${inputClass} ${soLacrados ? '' : 'col-span-2 sm:col-span-1'}`}
+          aria-label="Categoria"
+        >
           <option value="">Todas as categorias</option>
           {categorias.map((c) => (
             <option key={c.id} value={c.id}>
@@ -168,8 +173,13 @@ export function EstoqueAparelhosPage({ aba = 'todos' }: { aba?: 'todos' | 'lacra
       {loading && <LoadingSpinner />}
       {error && <ErrorMessage message={error} />}
       {erroExclusao && <ErrorMessage message={erroExclusao} />}
+      {!loading && aparelhosFiltrados.length > 0 && (
+        <p className="mb-3 px-1 text-[13px] text-suave">
+          {aparelhosFiltrados.length} {aparelhosFiltrados.length === 1 ? 'aparelho' : 'aparelhos'}
+        </p>
+      )}
       {!loading && aparelhosFiltrados.length === 0 && (
-        <p className="py-8 text-center text-sm text-slate-400">Nenhum aparelho encontrado com esse filtro.</p>
+        <p className="rounded-3xl border border-linha bg-papel p-6 text-center text-[15px] text-suave">Nenhum aparelho encontrado com esse filtro.</p>
       )}
 
       <ul className="space-y-3">

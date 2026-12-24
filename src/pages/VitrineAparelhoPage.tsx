@@ -462,7 +462,7 @@ function Escolha({ ativo, onClick, children }: { ativo: boolean; onClick: () => 
       type="button"
       aria-pressed={ativo}
       onClick={onClick}
-      className={`min-h-11 rounded-lg border px-3 py-2 text-left text-sm transition-colors ${
+      className={`min-h-11 rounded-2xl border px-3.5 py-2 text-left text-sm transition-colors ${
         ativo ? 'border-brand bg-brand/5 font-semibold text-slate-900' : 'border-slate-300 bg-white text-slate-700 hover:border-slate-400'
       }`}
     >
@@ -748,7 +748,7 @@ function Formulario({
           )}
           {lucro !== null && (
             <p
-              className={`rounded-lg px-3 py-2 text-sm ${
+              className={`rounded-2xl px-3.5 py-2.5 text-sm ${
                 lucro < 0 || (lucroMinimo !== null && lucro < lucroMinimo) ? 'bg-loss/5 text-loss' : 'bg-ok/10 text-ok'
               }`}
             >

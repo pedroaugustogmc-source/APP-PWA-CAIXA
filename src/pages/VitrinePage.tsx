@@ -488,7 +488,6 @@ export function VitrinePage() {
           <Atalho to="/estoque/vitrine/sistema" icone={<IconeTroca />} titulo="Sistema PHONEITZ" descricao="Estoque ligado direto: muda aqui na hora" />
           <Atalho to="/estoque/vitrine/numeros" icone={<IconeGrafico />} titulo="Números da loja" descricao="Visitas e toques em contato, por aparelho" />
           <Atalho to="/estoque/vitrine/ajustes" icone={<IconeAjustes />} titulo="Configurações" descricao="Contato, taxas do cartão e textos da loja" />
-          <Atalho to="/estoque/vitrine/nota-fiscal" icone={<IconeDocumento />} titulo={FERRAMENTAS_LOJA['nota-fiscal'].titulo} descricao={FERRAMENTAS_LOJA['nota-fiscal'].descricao} />
           <Atalho to="/estoque/vitrine/parcelas" icone={<IconeCartao />} titulo={FERRAMENTAS_LOJA.parcelas.titulo} descricao={FERRAMENTAS_LOJA.parcelas.descricao} />
           <Atalho to="/estoque/vitrine/imei" icone={<IconeEscudo />} titulo={FERRAMENTAS_LOJA.imei.titulo} descricao={FERRAMENTAS_LOJA.imei.descricao} />
           <Atalho to="/estoque/vitrine/depreciacao" icone={<IconeTroca />} titulo={FERRAMENTAS_LOJA.depreciacao.titulo} descricao={FERRAMENTAS_LOJA.depreciacao.descricao} />
@@ -712,7 +711,7 @@ function Avisos({
                     href={link}
                     target="_blank"
                     rel="noreferrer"
-                    className={`inline-flex min-h-9 items-center rounded-lg px-3 text-xs font-semibold ${
+                    className={`inline-flex min-h-9 items-center rounded-full px-3.5 text-[13px] font-medium ${
                       chegou ? 'bg-brand text-white hover:bg-brand-hover' : 'border border-slate-300 text-slate-700 hover:bg-slate-50'
                     }`}
                   >

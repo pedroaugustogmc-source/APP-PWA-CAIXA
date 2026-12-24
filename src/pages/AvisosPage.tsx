@@ -8,6 +8,7 @@ import { Field, inputClass } from '../components/Field'
 import { DateInput } from '../components/DateInput'
 import { Button } from '../components/Button'
 import { usePushNotifications } from '../hooks/usePushNotifications'
+import { GuiaLiberarNotificacoes } from '../components/GuiaLiberarNotificacoes'
 import { useAvisos, type NovoAviso } from '../hooks/useAvisos'
 import {
   AREAS,
@@ -335,7 +336,7 @@ export function AvisosPage() {
 /* ---------- Ligar as notificações neste celular ---------- */
 
 function NotificacoesNoCelular() {
-  const { suporte, ativo, carregando, processando, erro, ativar, desativar, enviarTeste } = usePushNotifications()
+  const { suporte, ativo, carregando, processando, erro, negada, ativar, desativar, enviarTeste, tentarDeNovo } = usePushNotifications()
   const [teste, setTeste] = useState<string | null>(null)
 
   return (
@@ -350,15 +351,21 @@ function NotificacoesNoCelular() {
               ? 'Verificando este aparelho…'
               : suporte === 'suportado' && ativo
                 ? 'Ligadas neste aparelho. Chegam mesmo com o app fechado.'
-                : 'Ligue para receber os avisos mesmo com o app fechado.'}
+                : negada
+                  ? 'Bloqueadas neste aparelho. Veja como liberar.'
+                  : 'Ligue para receber os avisos mesmo com o app fechado.'}
           </p>
         </div>
-        {!carregando && suporte === 'suportado' && (
+        {!carregando && suporte === 'suportado' && !(negada && !ativo) && (
           <Button size="sm" variant={ativo ? 'secondary' : 'primary'} disabled={processando} onClick={ativo ? desativar : ativar}>
             {ativo ? 'Desligar' : 'Ligar'}
           </Button>
         )}
       </div>
+
+      {!carregando && suporte === 'suportado' && negada && !ativo && (
+        <GuiaLiberarNotificacoes processando={processando} onTentarDeNovo={() => void tentarDeNovo()} />
+      )}
 
       {!carregando && suporte === 'ios_precisa_instalar' && (
         <p className="mt-3 rounded-2xl bg-vitrine px-4 py-3 text-[13.5px] leading-snug text-grafite">

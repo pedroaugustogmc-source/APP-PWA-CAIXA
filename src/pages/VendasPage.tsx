@@ -1,20 +1,62 @@
+import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useVendas } from '../hooks/useVendas'
 import { VendaResumoCard } from '../components/vendas/VendaResumoCard'
+import { lucroDaVenda, totalDaVenda } from '../lib/vendaNumeros'
 import { LoadingSpinner } from '../components/LoadingSpinner'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { Button } from '../components/Button'
 import { IconPlus } from '../components/icons'
+import { formatBRL } from '../lib/format'
+import { nomeDoMes } from '../lib/resumoFinanceiro'
+import type { VendaCompleta } from '../types/domain'
+
+interface GrupoMes {
+  chave: string
+  titulo: string
+  vendas: VendaCompleta[]
+  total: number
+  lucro: number
+}
+
+/** Vendas separadas por mês (o mais recente primeiro), com o total e o lucro de cada mês. */
+function agruparPorMes(vendas: VendaCompleta[]): GrupoMes[] {
+  const grupos = new Map<string, GrupoMes>()
+  for (const v of vendas) {
+    const chave = v.data_venda.slice(0, 7)
+    let g = grupos.get(chave)
+    if (!g) {
+      const titulo = nomeDoMes({ inicio: `${chave}-01`, fim: `${chave}-28` })
+      g = { chave, titulo: titulo.charAt(0).toUpperCase() + titulo.slice(1), vendas: [], total: 0, lucro: 0 }
+      grupos.set(chave, g)
+    }
+    g.vendas.push(v)
+    g.total += totalDaVenda(v)
+    g.lucro += lucroDaVenda(v)
+  }
+  return [...grupos.values()].sort((a, b) => b.chave.localeCompare(a.chave)).map((g) => ({
+    ...g,
+    vendas: g.vendas.sort((a, b) => b.data_venda.localeCompare(a.data_venda)),
+  }))
+}
 
 export function VendasPage() {
   const { vendas, loading, error, cancelarVenda } = useVendas()
   const navigate = useNavigate()
+  const grupos = useMemo(() => agruparPorMes(vendas), [vendas])
 
   return (
-    <div>
-      <div className="mb-4 flex items-center justify-between">
-        <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-slate-900">Vendas</h2>
-        <Button variant="primary" size="sm" onClick={() => navigate('/vendas/nova')}>
+    <div className="space-y-5">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-slate-900">Vendas</h2>
+          {!loading && vendas.length > 0 && (
+            <p className="mt-1 text-[14px] text-suave">
+              {vendas.length} {vendas.length === 1 ? 'venda registrada' : 'vendas registradas'}
+            </p>
+          )}
+        </div>
+        <Button variant="primary" size="sm" className="shrink-0" onClick={() => navigate('/vendas/nova')}>
           <IconPlus className="h-3.5 w-3.5" /> Nova venda
         </Button>
       </div>
@@ -22,14 +64,29 @@ export function VendasPage() {
       {loading && <LoadingSpinner />}
       {error && <ErrorMessage message={error} />}
       {!loading && vendas.length === 0 && (
-        <p className="py-8 text-center text-sm text-slate-400">Nenhuma venda registrada ainda.</p>
+        <div className="rounded-3xl border border-linha bg-papel p-6 text-center">
+          <p className="text-[15px] font-medium text-grafite">Nenhuma venda registrada ainda.</p>
+          <p className="mt-1 text-[14px] text-suave">Quando vender, toque em &quot;Nova venda&quot;: o lucro entra sozinho no Início e no Financeiro.</p>
+        </div>
       )}
 
-      <ul className="space-y-3">
-        {vendas.map((venda) => (
-          <VendaResumoCard key={venda.id} venda={venda} onCancelar={cancelarVenda} />
-        ))}
-      </ul>
+      {grupos.map((g) => (
+        <section key={g.chave} aria-labelledby={`mes-${g.chave}`} className="space-y-2.5">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 px-1">
+            <h3 id={`mes-${g.chave}`} className="text-[13px] font-semibold uppercase tracking-[0.06em] text-suave">
+              {g.titulo} ({g.vendas.length})
+            </h3>
+            <p className="text-[13px] tabular-nums text-suave">
+              {formatBRL(g.total)} · lucro <span className={g.lucro < 0 ? 'font-medium text-loss' : 'font-medium text-profit'}>{formatBRL(g.lucro)}</span>
+            </p>
+          </div>
+          <ul className="space-y-2.5">
+            {g.vendas.map((venda) => (
+              <VendaResumoCard key={venda.id} venda={venda} onCancelar={cancelarVenda} />
+            ))}
+          </ul>
+        </section>
+      ))}
     </div>
   )
 }
