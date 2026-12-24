@@ -19,7 +19,7 @@ export function MetaMensalCard({ lucroMes, metaMensal, variacaoMesAnterior }: Pr
         {variacaoMesAnterior !== null && (
           <span
             className={`mt-1 shrink-0 rounded-full px-2 py-1 text-xs font-semibold ${
-              variacaoMesAnterior < 0 ? 'bg-loss/20 text-red-300' : 'bg-profit/20 text-emerald-300'
+              variacaoMesAnterior < 0 ? 'bg-loss/40 text-creme' : 'bg-profit/40 text-creme'
             }`}
           >
             {variacaoMesAnterior >= 0 ? '▲' : '▼'} {formatPercent(Math.abs(variacaoMesAnterior))}
