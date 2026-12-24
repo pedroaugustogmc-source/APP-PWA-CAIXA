@@ -34,39 +34,10 @@ describe('stubs de providers externos', () => {
     expect(resultado.erro).toMatch(/não está configurad/i)
   })
 
-  it('importarExtrato retorna não configurado', async () => {
-    const resultado = await providers.conciliacaoBancaria.importarExtrato({
-      contaBancaria: 'conta-1',
-      periodoInicio: '2026-01-01',
-      periodoFim: '2026-01-31',
-    })
-    expect(resultado.ok).toBe(false)
-    expect(resultado.erro).toMatch(/não está configurad/i)
-  })
-
-  it('simularFinanciamento e enviarProposta retornam não configurado', async () => {
-    const input = { valorTotal: 1000, entrada: 200, cpfCliente: '12345678900', parcelasDesejadas: 12 }
-    const simulacao = await providers.financiadora.simularFinanciamento(input)
-    const envio = await providers.financiadora.enviarProposta({ ...input, financiadoraEscolhida: 'X' })
-    expect(simulacao.ok).toBe(false)
-    expect(envio.ok).toBe(false)
-  })
-
-  it('enviarMensagem e enviarNotificacaoVenda retornam não configurado', async () => {
-    const mensagem = await providers.whatsApp.enviarMensagem({ telefone: '11999998888', mensagem: 'Oi' })
-    const notificacao = await providers.whatsApp.enviarNotificacaoVenda({
-      telefone: '11999998888',
-      clienteNome: 'Cliente',
-      valorTotal: 100,
-    })
-    expect(mensagem.ok).toBe(false)
-    expect(notificacao.ok).toBe(false)
-  })
-
-  it('PROVIDERS_INFO documenta os 6 providers esperados', () => {
-    expect(PROVIDERS_INFO).toHaveLength(6)
+  it('PROVIDERS_INFO documenta os 3 providers esperados', () => {
+    expect(PROVIDERS_INFO).toHaveLength(3)
     expect(PROVIDERS_INFO.map((p) => p.chave).sort()).toEqual(
-      ['bureauCpf', 'conciliacaoBancaria', 'financiadora', 'fiscal', 'imeiRestricao', 'whatsApp'].sort(),
+      ['bureauCpf', 'fiscal', 'imeiRestricao'].sort(),
     )
   })
 })

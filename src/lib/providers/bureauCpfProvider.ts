@@ -8,7 +8,7 @@ export interface ConsultaCpfResultado {
   scoreCredito: number | null
 }
 
-/** Consulta de CPF/situação cadastral — útil antes de aprovar financiamento ou venda fiado. */
+/** Consulta de CPF/situação cadastral — útil antes de vender fiado. */
 export interface BureauCpfProvider {
   consultarCpf(cpf: string): Promise<ResultadoProvider<ConsultaCpfResultado>>
 }
