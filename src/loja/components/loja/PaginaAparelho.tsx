@@ -144,7 +144,7 @@ export function PaginaAparelho({
               <Linha rotulo="Capacidade">{rotuloCapacidade(a.capacidade_gb)}</Linha>
               <Linha rotulo="Cor">{a.cor}</Linha>
               <Linha rotulo="Estado">
-                {a.condicao === "lacrado" ? "Lacrado, na caixa" : a.estado ? `Seminovo, ${ROTULO_ESTADO[a.estado].toLowerCase()}` : "Seminovo"}
+                {a.condicao === "lacrado" ? "Lacrado, na caixa" : a.estado ? ROTULO_ESTADO[a.estado] : "Seminovo"}
                 {a.condicao === "seminovo" && a.detalhe_estado && <span className="mt-1 block text-suave">{a.detalhe_estado}</span>}
               </Linha>
               {a.condicao === "seminovo" && a.bateria_saude !== null && (

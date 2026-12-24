@@ -12,8 +12,8 @@ export function Sobretitulo({ children, className = "" }: { children: React.Reac
   return <p className={`text-[11px] font-medium uppercase tracking-[0.14em] text-suave ${className}`}>{children}</p>;
 }
 
-export function rotulosCondicao(a: Pick<AparelhoCompleto, "condicao" | "versao" | "pecas">, completo = true): string[] {
-  const r = [a.condicao === "lacrado" ? "Lacrado" : "Seminovo"];
+export function rotulosCondicao(a: Pick<AparelhoCompleto, "condicao" | "versao" | "pecas" | "estado">, completo = true): string[] {
+  const r = [a.condicao === "lacrado" ? "Lacrado" : a.estado === "impecavel" ? "Semizero" : "Seminovo"];
   if (a.versao === "importado") r.push("Importado");
   if (completo && a.condicao === "seminovo" && semPecaTrocada(a)) r.push("Peças originais");
   return r;
