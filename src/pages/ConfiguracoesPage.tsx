@@ -7,6 +7,7 @@ import { FornecedoresManager } from '../components/FornecedoresManager'
 import { MembrosLojaManager } from '../components/MembrosLojaManager'
 import { CatalogoPublicoLink } from '../components/CatalogoPublicoLink'
 import { LoadingSpinner } from '../components/LoadingSpinner'
+import { SegurancaContaCard } from '../components/SegurancaContaCard'
 
 export function ConfiguracoesPage() {
   const { session } = useAuth()
@@ -24,6 +25,7 @@ export function ConfiguracoesPage() {
     <div className="space-y-5">
       <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-slate-900">Ajustes</h2>
       <InstalarAppCard />
+      <SegurancaContaCard />
       {souDono && <AjustesForm />}
       {souDono && <CatalogoPublicoLink />}
       {!souDono && <MembrosLojaManager />}
