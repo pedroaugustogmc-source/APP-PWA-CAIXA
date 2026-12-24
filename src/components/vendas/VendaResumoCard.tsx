@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { calcularMargemVenda } from '../../lib/calculations'
+import { margemDaVenda, totalDaVenda } from '../../lib/vendaNumeros'
 import { formatBRL, formatDate } from '../../lib/format'
 import { toMoney } from '../../lib/money'
 import type { FormaPagamento, VendaCompleta } from '../../types/domain'
@@ -26,7 +26,7 @@ export function VendaResumoCard({ venda, onCancelar }: Props) {
   const [erroCancelar, setErroCancelar] = useState<string | null>(null)
 
   async function handleCancelar() {
-    if (!confirm('Cancelar esta venda? O(s) aparelho(s)/acessório(s) voltam pro estoque e o registro é apagado. Essa ação não pode ser desfeita.')) {
+    if (!confirm('Cancelar esta venda? O aparelho volta para o estoque (e para a Loja, se estava publicado) e a venda sai das contas. Não dá para desfazer.')) {
       return
     }
     setCancelando(true)
@@ -36,37 +36,27 @@ export function VendaResumoCard({ venda, onCancelar }: Props) {
     if (error) setErroCancelar(error)
   }
 
-  const margem = calcularMargemVenda({
-    itens: venda.itens.map((item) => ({
-      precoUnitario: item.preco_unitario,
-      custoUnitario: item.custo_unitario_snapshot,
-      quantidade: item.quantidade,
-    })),
-    pagamentos: venda.pagamentos.map((p) => ({ valor: p.valor, taxaPct: p.taxa_pct })),
-    tradeIns: venda.tradeIn ? [{ valorAvaliacao: venda.tradeIn.valor_avaliacao }] : [],
-    comissaoVendedorValor: venda.comissao_vendedor_valor,
-  })
+  const margem = margemDaVenda(venda)
+  const total = totalDaVenda(venda)
 
   const margemPositiva = !margem.margemVenda.isNegative()
 
   return (
     <li className="rounded-3xl border border-linha bg-papel p-5">
-      <div className="flex items-start justify-between gap-2">
+      <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="font-semibold text-slate-900">{venda.cliente_nome || 'Cliente não informado'}</p>
-          <p className="text-xs text-slate-500">{formatDate(venda.data_venda)}</p>
+          <p className="truncate text-[16px] font-semibold text-grafite">{venda.cliente_nome || 'Cliente não informado'}</p>
+          <p className="mt-0.5 text-[13px] text-suave">{formatDate(venda.data_venda)}</p>
         </div>
         <div className="shrink-0 text-right">
-          <p className="text-xs text-slate-400">Margem</p>
-          <p className={`font-semibold tabular-nums ${margemPositiva ? 'text-profit' : 'text-loss'}`}>
-            {formatBRL(margem.margemVenda)}
-          </p>
+          <p className="text-[16px] font-semibold tabular-nums text-grafite">{formatBRL(total)}</p>
+          <p className={`text-[13px] font-medium tabular-nums ${margemPositiva ? 'text-profit' : 'text-loss'}`}>lucro {formatBRL(margem.margemVenda)}</p>
         </div>
       </div>
 
-      <ul className="mt-3 space-y-1 border-t border-slate-100 pt-3 text-sm">
+      <ul className="mt-4 space-y-1 border-t border-linha pt-3 text-sm">
         {venda.itens.map((item) => (
-          <li key={item.id} className="flex items-center justify-between text-slate-600">
+          <li key={item.id} className="flex items-center justify-between gap-3 text-grafite">
             <span className="truncate">
               {item.quantidade > 1 ? `${item.quantidade}x ` : ''}
               {item.aparelho?.nome ?? item.acessorio?.nome ?? 'Item removido'}
@@ -78,27 +68,27 @@ export function VendaResumoCard({ venda, onCancelar }: Props) {
         ))}
       </ul>
 
-      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
+      <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[12px] text-suave">
         {venda.pagamentos.map((p) => (
-          <span key={p.id} className="rounded-full bg-slate-100 px-2 py-0.5">
+          <span key={p.id} className="rounded-full border border-linha px-2.5 py-0.5">
             {FORMA_PAGAMENTO_LABELS[p.forma]} · {formatBRL(p.valor)}
           </span>
         ))}
         {venda.tradeIn && (
-          <span className="rounded-full bg-slate-100 px-2 py-0.5">
-            Trade-in {venda.tradeIn.aparelho_recebido?.nome ?? ''} · {formatBRL(venda.tradeIn.valor_avaliacao)}
+          <span className="rounded-full border border-linha px-2.5 py-0.5">
+            Troca: {venda.tradeIn.aparelho_recebido?.nome ?? 'aparelho'} · {formatBRL(venda.tradeIn.valor_avaliacao)}
           </span>
         )}
       </div>
 
       {!margem.bateComReceita && (
         <p className="mt-2 text-xs font-medium text-loss">
-          Atenção: pagamentos + trade-in não batem com o total da venda.
+          Atenção: pagamentos e troca não batem com o total da venda.
         </p>
       )}
 
-      <div className="mt-3 border-t border-slate-100 pt-3">
-        <Button variant="danger" size="sm" onClick={handleCancelar} disabled={cancelando}>
+      <div className="mt-4 border-t border-linha pt-3">
+        <Button variant="ghost" size="sm" className="text-alerta" onClick={handleCancelar} disabled={cancelando}>
           {cancelando ? 'Cancelando…' : 'Cancelar venda'}
         </Button>
         {erroCancelar && (
