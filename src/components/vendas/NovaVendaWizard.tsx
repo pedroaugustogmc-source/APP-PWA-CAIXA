@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { CASHBACK_LIGADO } from '../../lib/recursos'
 import { Card, CardLabel } from '../Card'
 import { Field, inputClass } from '../Field'
 import { DateInput } from '../DateInput'
@@ -382,7 +383,7 @@ export function NovaVendaWizard({
       dataVenda,
       comissaoVendedorPct: comissaoPct / 100,
       comissaoVendedorValor: comissaoValor,
-      cashbackPct: clienteContato.trim() ? cashbackPct / 100 : null,
+      cashbackPct: CASHBACK_LIGADO && clienteContato.trim() ? cashbackPct / 100 : null,
       itens: carrinho.map((i) => ({
         aparelhoId: i.aparelhoId,
         acessorioId: i.acessorioId,
@@ -764,29 +765,31 @@ export function NovaVendaWizard({
         </div>
       </Card>
 
-      <Card className="space-y-3">
-        <CardLabel>Cashback</CardLabel>
-        {!clienteContato.trim() && (
-          <p className="text-xs text-slate-400">Preencha o contato do cliente (acima) pra poder creditar cashback nesta venda.</p>
-        )}
-        <Field label="Percentual sobre a receita (%)">
-          <input
-            type="number"
-            min={0}
-            max={100}
-            step={0.01}
-            inputMode="decimal"
-            disabled={!clienteContato.trim()}
-            value={cashbackPct || ''}
-            onChange={(e) => setCashbackPct(Number(e.target.value))}
-            className={inputClass}
-          />
-        </Field>
-        <div className="flex items-center justify-between text-sm text-slate-600">
-          <span>Cashback creditado ao cliente</span>
-          <strong className="tabular-nums text-slate-900">{formatBRL(clienteContato.trim() ? cashbackValor : 0)}</strong>
-        </div>
-      </Card>
+      {CASHBACK_LIGADO && (
+        <Card className="space-y-3">
+          <CardLabel>Cashback</CardLabel>
+          {!clienteContato.trim() && (
+            <p className="text-xs text-slate-400">Preencha o contato do cliente (acima) pra poder creditar cashback nesta venda.</p>
+          )}
+          <Field label="Percentual sobre a receita (%)">
+            <input
+              type="number"
+              min={0}
+              max={100}
+              step={0.01}
+              inputMode="decimal"
+              disabled={!clienteContato.trim()}
+              value={cashbackPct || ''}
+              onChange={(e) => setCashbackPct(Number(e.target.value))}
+              className={inputClass}
+            />
+          </Field>
+          <div className="flex items-center justify-between text-sm text-slate-600">
+            <span>Cashback creditado ao cliente</span>
+            <strong className="tabular-nums text-slate-900">{formatBRL(clienteContato.trim() ? cashbackValor : 0)}</strong>
+          </div>
+        </Card>
+      )}
 
       <Card className="space-y-2 bg-slate-50">
         <div className="flex items-center justify-between text-sm">
