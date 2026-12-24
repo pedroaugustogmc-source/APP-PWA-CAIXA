@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useAparelhos } from '../hooks/useAparelhos'
 import { useCategorias } from '../hooks/useCategorias'
@@ -15,8 +15,21 @@ import { IconPlus } from '../components/icons'
 import { inputClass } from '../components/Field'
 import { TEMPLATE_CSV_APARELHOS, validarAparelhos } from '../lib/csvImport'
 import type { CondicaoAparelho, StatusAparelho } from '../types/domain'
+import { supabase } from '../lib/supabase'
+import { INTERVALO_PAINEL, useAtualizacaoAutomatica } from '../lib/sincronia'
+import type { StatusVitrine } from '../lib/vitrine'
 
-const STATUS_OPTIONS: { value: StatusAparelho | 'todos'; label: string }[] = [
+/** Filtro extra (pedido do Pedro, 24/12/2026): ver os aparelhos que já foram enviados para a Loja online. */
+type FiltroStatus = StatusAparelho | 'todos' | 'na_loja'
+
+const SITUACAO_NA_LOJA: Record<StatusVitrine, string> = {
+  rascunho: 'rascunho',
+  disponivel: 'publicado',
+  reservado: 'reservado',
+  vendido: 'vendido',
+}
+
+const STATUS_OPTIONS: { value: FiltroStatus; label: string }[] = [
   { value: 'todos', label: 'Todos os status' },
   { value: 'em_estoque', label: 'Em estoque' },
   { value: 'reservado', label: 'Reservado' },
@@ -24,6 +37,7 @@ const STATUS_OPTIONS: { value: StatusAparelho | 'todos'; label: string }[] = [
   { value: 'devolvido', label: 'Devolvido' },
   { value: 'baixado', label: 'Vendido (baixa manual)' },
   { value: 'perdido_danificado', label: 'Perdido/danificado' },
+  { value: 'na_loja', label: 'Enviados para a Loja' },
 ]
 
 // Tipo do aparelho (pedido do Pedro, 23/12/2026: poder ver só os lacrados).
@@ -57,7 +71,19 @@ export function EstoqueAparelhosPage({ aba = 'todos' }: { aba?: 'todos' | 'lacra
   const { fornecedores, criar: criarFornecedor } = useFornecedores()
   const { config } = useConfiguracoes()
 
-  const [statusFiltro, setStatusFiltro] = useState<StatusAparelho | 'todos'>('em_estoque')
+  const [statusFiltro, setStatusFiltro] = useState<FiltroStatus>('em_estoque')
+  // aparelho_id -> status na Loja online (só os que ainda estão lá, fora da lixeira)
+  const [naLoja, setNaLoja] = useState<Map<string, StatusVitrine>>(new Map())
+  const lerNaLoja = useCallback(async () => {
+    const { data: lojaId } = await supabase.rpc('phoneitz_current_loja_id')
+    if (!lojaId) return
+    const { data, error } = await supabase.from('vitrine_aparelhos').select('aparelho_id, status').eq('loja_id', lojaId).is('excluido_em', null)
+    if (!error && data) setNaLoja(new Map(data.map((v) => [v.aparelho_id, v.status as StatusVitrine])))
+  }, [])
+  useEffect(() => {
+    void lerNaLoja()
+  }, [lerNaLoja])
+  useAtualizacaoAutomatica(lerNaLoja, INTERVALO_PAINEL)
   const [categoriaFiltro, setCategoriaFiltro] = useState('')
   const [condicaoFiltro, setCondicaoFiltro] = useState<CondicaoAparelho | 'todas'>('todas')
   // "Cadastrar aparelho" da Vitrine abre o formulário direto.
@@ -74,7 +100,9 @@ export function EstoqueAparelhosPage({ aba = 'todos' }: { aba?: 'todos' | 'lacra
   }
 
   const aparelhosFiltrados = aparelhos.filter((aparelho) => {
-    if (statusFiltro !== 'todos' && aparelho.status !== statusFiltro) return false
+    if (statusFiltro === 'na_loja') {
+      if (!naLoja.has(aparelho.id)) return false
+    } else if (statusFiltro !== 'todos' && aparelho.status !== statusFiltro) return false
     if (categoriaFiltro && aparelho.categoria_id !== categoriaFiltro) return false
     if (soLacrados && aparelho.condicao !== 'novo') return false
     if (soSeminovos && aparelho.condicao === 'novo') return false
@@ -106,10 +134,10 @@ export function EstoqueAparelhosPage({ aba = 'todos' }: { aba?: 'todos' | 'lacra
       </div>
 
       <div className={`mb-4 grid grid-cols-1 gap-2 ${soLacrados ? 'sm:grid-cols-2' : 'sm:grid-cols-3'}`}>
-        <select value={statusFiltro} onChange={(e) => setStatusFiltro(e.target.value as StatusAparelho | 'todos')} className={inputClass}>
+        <select value={statusFiltro} onChange={(e) => setStatusFiltro(e.target.value as FiltroStatus)} className={inputClass} aria-label="Status do aparelho">
           {STATUS_OPTIONS.map((opt) => (
             <option key={opt.value} value={opt.value}>
-              {opt.label}
+              {opt.value === 'na_loja' ? `${opt.label} (${aparelhos.filter((a) => naLoja.has(a.id)).length})` : opt.label}
             </option>
           ))}
         </select>
@@ -150,6 +178,7 @@ export function EstoqueAparelhosPage({ aba = 'todos' }: { aba?: 'todos' | 'lacra
             key={aparelho.id}
             aparelho={aparelho}
             diasAlerta={config.dias_estoque_parado_alerta}
+            naLoja={naLoja.has(aparelho.id) ? SITUACAO_NA_LOJA[naLoja.get(aparelho.id)!] : null}
             onAlterarStatus={(status) => alterarStatus(aparelho.id, status)}
             onVender={() => navigate('/vendas/nova', { state: { aparelhoId: aparelho.id } })}
             onEditar={() => setAparelhoEditandoId(aparelho.id)}
