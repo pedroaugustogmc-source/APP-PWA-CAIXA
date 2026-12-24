@@ -8,6 +8,7 @@ import { IosInstallBanner } from './components/IosInstallBanner'
 import { PwaUpdatePrompt } from './components/PwaUpdatePrompt'
 import { LoadingSpinner } from './components/LoadingSpinner'
 import { LoginPage } from './pages/LoginPage'
+import { NovaSenhaPage } from './pages/NovaSenhaPage'
 
 // Cada rota carrega sob demanda — só o bundle da tela acessada entra no download inicial.
 const DashboardPage = lazy(() => import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })))
@@ -59,6 +60,7 @@ function App() {
         <Suspense fallback={<LoadingSpinner />}>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/nova-senha" element={<NovaSenhaPage />} />
             {/* O catálogo antigo virou a loja do cliente: link velho leva para lá. */}
             <Route path="/catalogo/:lojaId" element={<Navigate to="/loja" replace />} />
             <Route path="/loja" element={<LojaLayout />}>
