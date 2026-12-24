@@ -20,9 +20,13 @@ export interface Fornecedor {
   nome: string
   contato: string | null
   observacoes: string | null
+  /** Aparelhos ou Acessórios (migração 0045). Vazio = o painel decide pelo uso. */
+  tipo?: TipoFornecedor | null
   created_at: string
   updated_at: string
 }
+
+export type TipoFornecedor = 'aparelhos' | 'acessorios'
 
 /** Um custo extra associado ao aparelho (frete, embalagem, taxa etc.). */
 export interface CustoExtra {

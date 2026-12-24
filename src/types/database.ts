@@ -78,6 +78,7 @@ export type Database = {
           id: string
           nome: string
           observacoes: string | null
+          tipo: 'aparelhos' | 'acessorios' | null
           updated_at: string
           user_id: string
         }
@@ -87,6 +88,7 @@ export type Database = {
           id?: string
           nome: string
           observacoes?: string | null
+          tipo?: 'aparelhos' | 'acessorios' | null
           updated_at?: string
           user_id?: string
         }
@@ -96,6 +98,7 @@ export type Database = {
           id?: string
           nome?: string
           observacoes?: string | null
+          tipo?: 'aparelhos' | 'acessorios' | null
           updated_at?: string
           user_id?: string
         }
@@ -1591,6 +1594,11 @@ export type Database = {
       }
       }
     Functions: {
+      excluir_categoria: { Args: { p_id: string }; Returns: undefined }
+      vitrine_vendedor: {
+        Args: { p_slug: string }
+        Returns: { vendedor_nome: string | null; vendedor_documento: string | null; vendedor_endereco: string | null; vendedor_email: string | null }[]
+      }
       phoneitz_garantir_loja: { Args: never; Returns: string }
       phoneitz_current_loja_id: { Args: never; Returns: string }
       phoneitz_luhn_valido: { Args: { p_numero: string }; Returns: boolean }
