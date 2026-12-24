@@ -1,8 +1,9 @@
-import { Navigate, Outlet, useLocation } from 'react-router-dom'
+import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { LoadingSpinner } from './LoadingSpinner'
 import { Button } from './Button'
 import { EscolherLojaScreen } from './EscolherLojaScreen'
+import { PortaoSeguranca } from './PortaoSeguranca'
 
 function appInstalado(): boolean {
   try {
@@ -16,8 +17,9 @@ function appInstalado(): boolean {
 }
 
 export function ProtectedRoute() {
-  const { session, loading, lojaStatus, tentarNovamenteLoja } = useAuth()
+  const { session, loading, lojaStatus, tentarNovamenteLoja, signOut } = useAuth()
   const { pathname, search } = useLocation()
+  const navigate = useNavigate()
 
   if (loading) {
     return (
@@ -30,6 +32,19 @@ export function ProtectedRoute() {
   // No app instalado (ícone na tela do celular) continua indo para o login do lojista.
   if (!session) return <Navigate to={pathname === '/' && !appInstalado() ? `/loja${search}` : '/login'} replace />
 
+  return (
+    <PortaoSeguranca
+      session={session}
+      aoSair={() => {
+        void signOut().then(() => navigate('/login', { replace: true }))
+      }}
+    >
+      <ConteudoDaLoja lojaStatus={lojaStatus} tentarNovamenteLoja={tentarNovamenteLoja} />
+    </PortaoSeguranca>
+  )
+}
+
+function ConteudoDaLoja({ lojaStatus, tentarNovamenteLoja }: { lojaStatus: ReturnType<typeof useAuth>['lojaStatus']; tentarNovamenteLoja: () => void }) {
   if (lojaStatus === 'preparando' || lojaStatus === 'ociosa') {
     return (
       <div className="flex min-h-[100dvh] items-center justify-center bg-slate-50">
