@@ -9,6 +9,7 @@ import { formatarReaisCurto } from '../lib/dinheiro'
 import type { AparelhoCompleto } from '../lib/tipos'
 import { useLoja } from '../contexto'
 import { definirTitulo } from './LojaLayout'
+import { INTERVALO_LOJA, useAtualizacaoAutomatica } from '../../lib/sincronia'
 
 type Estado = { tipo: 'carregando' } | { tipo: 'erro' } | { tipo: 'sumiu' } | { tipo: 'ok'; aparelho: AparelhoCompleto; outros: AparelhoCompleto[] }
 
@@ -35,6 +36,18 @@ export function LojaAparelho() {
       vivo = false
     }
   }, [loja, slug, previa, tentativa])
+
+  // Sincronia ao vivo: vendeu ou mudou o preço no painel, a página acompanha.
+  useAtualizacaoAutomatica(async () => {
+    if (!loja || estado.tipo !== 'ok') return
+    try {
+      const a = await buscarAparelhoPorSlug(loja, slug, previa)
+      if (!a) setEstado({ tipo: 'sumiu' })
+      else setEstado((e) => (e.tipo === 'ok' ? { ...e, aparelho: a } : e))
+    } catch {
+      // mantém o que está na tela
+    }
+  }, INTERVALO_LOJA)
 
   if (estado.tipo === 'sumiu') return <Navigate to="/loja?aviso=indisponivel" replace />
 

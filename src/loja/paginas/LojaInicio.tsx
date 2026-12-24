@@ -14,6 +14,7 @@ import type { AparelhoCompleto } from "../lib/tipos";
 import { MENSAGEM_GERAL, MENSAGEM_TROCA } from "../lib/whatsapp";
 import { useLoja } from "../contexto";
 import { definirTitulo } from "./LojaLayout";
+import { INTERVALO_LOJA, useAtualizacaoAutomatica } from "../../lib/sincronia";
 
 export function LojaInicio() {
   const { loja, config, previa } = useLoja();
@@ -43,6 +44,18 @@ export function LojaInicio() {
       vivo = false;
     };
   }, [loja, previa, tentativa]);
+
+  // Sincronia ao vivo: o que muda no painel (preço, foto, vendido) aparece aqui sem recarregar.
+  useAtualizacaoAutomatica(async () => {
+    if (!loja) return;
+    try {
+      const [lista, vendidos] = await Promise.all([buscarCatalogo(loja, previa), buscarVendidosRecentes(loja).catch(() => null)]);
+      setAparelhos(lista);
+      if (vendidos) setVendidosRecentes(vendidos);
+    } catch {
+      // sem internet por um instante: mantém o que já está na tela
+    }
+  }, INTERVALO_LOJA);
 
   const vendidos = config.mostrar_vendidos ? vendidosRecentes : [];
   const contato = { whatsapp: config.whatsapp, instagram: config.instagram };

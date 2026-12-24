@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Outlet, useLocation } from 'react-router-dom'
+import { Link as RouterLink, Outlet, useLocation } from 'react-router-dom'
 import { Cabecalho } from '../components/loja/Cabecalho'
 import { Rodape } from '../components/loja/Rodape'
 import { Carregando, Bloco } from '../components/comum/Esqueleto'
@@ -9,6 +9,7 @@ import { linkInstagram } from '../lib/contato'
 import { CONFIG_VAZIA } from '../lib/tipos'
 import { LojaContexto } from '../contexto'
 import { Marca } from '../components/Marca'
+import { INTERVALO_LOJA, useAtualizacaoAutomatica } from '../../lib/sincronia'
 
 export const TITULO_LOJA = 'PhoneItz · iPhones seminovos e lacrados em Imperatriz'
 
@@ -75,6 +76,19 @@ export function LojaLayout() {
     }
   }, [tentativa])
 
+  // Sincronia ao vivo dos ajustes da loja (aviso no topo, WhatsApp, taxas, loja no ar).
+  useAtualizacaoAutomatica(async () => {
+    try {
+      const d = await buscarLoja()
+      lojaDoAviso.lojaId = d.loja?.loja_id ?? null
+      lojaDoAviso.previa = d.previa
+      lojaDoAviso.equipe = d.equipe
+      setDados((antes) => (JSON.stringify(antes) === JSON.stringify(d) ? antes : d))
+    } catch {
+      // mantém o que está na tela
+    }
+  }, INTERVALO_LOJA)
+
   // Cada página da loja abre do topo, como num site.
   useEffect(() => {
     window.scrollTo(0, 0)
@@ -112,6 +126,15 @@ export function LojaLayout() {
         <LojaFechada />
       ) : (
         <LojaContexto.Provider value={dados}>
+          {/* Só aparece para quem está logado no painel (o Pedro e a equipe). Cliente não faz login, então nunca vê. */}
+          {dados.equipe && (
+            <div className="flex items-center justify-between gap-3 bg-grafite px-5 py-2 text-[13px] text-creme">
+              <span>Você está logado como lojista.</span>
+              <RouterLink to="/" className="rounded-full bg-creme px-3 py-1 font-semibold text-grafite">
+                Abrir painel
+              </RouterLink>
+            </div>
+          )}
           {dados.previa && (
             <div className="bg-terracota px-5 py-2 text-center text-[13px] leading-snug text-creme" role="status">
               Prévia: a loja ainda está fora do ar. Só você está vendo. Rascunhos aparecem marcados.
