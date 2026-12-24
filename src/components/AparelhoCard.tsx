@@ -69,7 +69,7 @@ export function AparelhoCard({ aparelho, diasAlerta, onAlterarStatus, onVender, 
           )}
           <StatusBadge status={aparelho.status} />
           {aparelho.pendenteSync && (
-            <span className="flex items-center gap-1 text-[11px] font-medium text-amber-600">
+            <span className="flex items-center gap-1 text-[11px] font-medium text-stale">
               <IconCloudOff className="h-3 w-3" /> aguardando envio
             </span>
           )}

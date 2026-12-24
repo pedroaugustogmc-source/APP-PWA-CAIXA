@@ -49,7 +49,7 @@ export function NotificacoesPanel() {
             </Button>
           )}
 
-          {avisoTeste && <p className="text-xs text-emerald-600">{avisoTeste}</p>}
+          {avisoTeste && <p className="text-xs text-ok">{avisoTeste}</p>}
         </div>
       )}
 

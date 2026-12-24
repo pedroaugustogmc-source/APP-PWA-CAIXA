@@ -108,9 +108,9 @@ export function PwaUpdatePrompt() {
   if (!offlineReady) return null
 
   return (
-    <div className="fixed inset-x-4 bottom-20 z-50 flex items-center justify-between gap-3 rounded-xl bg-emerald-700 px-4 py-3 text-white shadow-lg">
+    <div className="fixed inset-x-4 bottom-20 z-50 flex items-center justify-between gap-3 rounded-xl bg-grafite px-4 py-3 text-creme shadow-lg">
       <span className="text-sm">Pronto para uso offline (somente leitura).</span>
-      <button type="button" onClick={() => setOfflineReady(false)} className="text-xs text-emerald-100">
+      <button type="button" onClick={() => setOfflineReady(false)} className="text-xs text-creme/80">
         Ok
       </button>
     </div>
