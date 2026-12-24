@@ -15,6 +15,8 @@ const CONDICAO_LABELS: Record<Aparelho['condicao'], string> = {
 interface Props {
   aparelho: Aparelho & { pendenteSync?: boolean; precoVenda?: number | null; custoNaVenda?: number | null }
   diasAlerta: number
+  /** Situação na Loja online, quando o aparelho já foi enviado para lá (ex.: "Publicado", "Rascunho"). */
+  naLoja?: string | null
   onAlterarStatus: (status: 'em_estoque' | 'reservado' | 'devolvido' | 'baixado' | 'perdido_danificado') => void
   /** Abre Nova Venda com este aparelho já no carrinho — é como "Vendido" vira venda de verdade, com preço, margem e lucro no dashboard. */
   onVender: () => void
@@ -22,7 +24,7 @@ interface Props {
   onExcluir: () => void
 }
 
-export function AparelhoCard({ aparelho, diasAlerta, onAlterarStatus, onVender, onEditar, onExcluir }: Props) {
+export function AparelhoCard({ aparelho, diasAlerta, naLoja, onAlterarStatus, onVender, onEditar, onExcluir }: Props) {
   const emEstoqueOuReservado = aparelho.status === 'em_estoque' || aparelho.status === 'reservado'
   const dias = emEstoqueOuReservado ? diasEmEstoque(aparelho.data_compra, todayISO()) : null
   const prazo = aparelho.dias_planejados
@@ -68,6 +70,11 @@ export function AparelhoCard({ aparelho, diasAlerta, onAlterarStatus, onVender, 
             </div>
           )}
           <StatusBadge status={aparelho.status} />
+          {naLoja && (
+            <span className="rounded-full border border-slate-200 px-2 py-0.5 text-[11px] font-medium whitespace-nowrap text-slate-600">
+              Na Loja · {naLoja}
+            </span>
+          )}
           {aparelho.pendenteSync && (
             <span className="flex items-center gap-1 text-[11px] font-medium text-stale">
               <IconCloudOff className="h-3 w-3" /> aguardando envio
