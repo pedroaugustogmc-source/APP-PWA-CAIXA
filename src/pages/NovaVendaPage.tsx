@@ -32,7 +32,7 @@ export function NovaVendaPage() {
 
   return (
     <div>
-      <h2 className="mb-4 text-lg font-bold text-slate-900">Nova venda</h2>
+      <h2 className="mb-4 text-[22px] font-semibold tracking-[-0.01em] text-slate-900">Nova venda</h2>
 
       {loading && <LoadingSpinner />}
 

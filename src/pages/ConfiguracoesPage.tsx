@@ -26,7 +26,7 @@ export function ConfiguracoesPage() {
 
   return (
     <div className="space-y-5">
-      <h2 className="text-lg font-bold text-slate-900">Ajustes</h2>
+      <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-slate-900">Ajustes</h2>
       <InstalarAppCard />
       {souDono && <AjustesForm />}
       {souDono && <PessoalLinkCard />}

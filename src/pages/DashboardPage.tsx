@@ -60,7 +60,7 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-5">
-      <h2 className="text-lg font-bold text-slate-900">Dashboard</h2>
+      <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-slate-900">Dashboard</h2>
 
       <AvisosClientesCard />
 
@@ -116,9 +116,9 @@ export function DashboardPage() {
       </div>
 
       {parados.length > 0 && (
-        <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4">
-          <IconAlert className="h-4 w-4 shrink-0 text-amber-600" />
-          <p className="text-sm font-semibold text-amber-800">
+        <div className="flex items-center gap-2 rounded-xl border border-stale/30 bg-stale/10 p-4">
+          <IconAlert className="h-4 w-4 shrink-0 text-stale" />
+          <p className="text-sm font-semibold text-stale">
             {parados.length} {parados.length === 1 ? 'aparelho passou' : 'aparelhos passaram'} do prazo. Veja em Estoque
           </p>
         </div>

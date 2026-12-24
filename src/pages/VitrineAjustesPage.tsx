@@ -151,7 +151,7 @@ export function VitrineAjustesPage() {
   return (
     <div className="space-y-4 pb-24">
       <Voltar />
-      <h2 className="text-lg font-bold text-slate-900">Configurações</h2>
+      <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-slate-900">Configurações</h2>
 
       <Card>
         <CardLabel>A loja</CardLabel>
@@ -315,7 +315,7 @@ export function VitrineAjustesPage() {
 
       <div className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 space-y-2 rounded-xl border border-slate-200 bg-white/95 p-3 shadow-lg backdrop-blur md:bottom-3">
         {msg && (
-          <div role="status" className={`rounded-lg px-3 py-2 text-sm ${msg.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-loss/5 text-loss'}`}>
+          <div role="status" className={`rounded-lg px-3 py-2 text-sm ${msg.ok ? 'bg-ok/10 text-ok' : 'bg-loss/5 text-loss'}`}>
             {msg.texto}
           </div>
         )}

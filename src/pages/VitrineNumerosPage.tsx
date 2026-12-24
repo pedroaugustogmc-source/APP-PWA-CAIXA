@@ -39,12 +39,10 @@ export function VitrineNumerosPage() {
 
   return (
     <div className="space-y-5">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-grafite">Números da loja</h2>
-        <Link to="/estoque/vitrine" className="text-[14px] font-medium text-grafite underline underline-offset-4">
-          Voltar
-        </Link>
-      </div>
+      <Link to="/estoque/vitrine" className="inline-block text-sm font-semibold text-slate-500 hover:text-slate-900">
+        ← Vitrine
+      </Link>
+      <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-slate-900">Números da loja</h2>
 
       <div className="flex gap-2" role="group" aria-label="Período">
         {([7, 30] as Periodo[]).map((d) => (

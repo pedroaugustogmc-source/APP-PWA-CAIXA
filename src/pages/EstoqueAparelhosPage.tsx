@@ -94,7 +94,7 @@ export function EstoqueAparelhosPage({ aba = 'todos' }: { aba?: 'todos' | 'lacra
       <EstoqueSubNav />
 
       <div className="mb-4 flex items-center justify-between gap-2">
-        <h2 className="text-lg font-bold text-slate-900">{soLacrados ? 'Lacrados' : soSeminovos ? 'Seminovos' : 'Aparelhos'}</h2>
+        <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-slate-900">{soLacrados ? 'Lacrados' : soSeminovos ? 'Seminovos' : 'Aparelhos'}</h2>
         <div className="flex gap-2">
           <Button variant="secondary" size="sm" onClick={() => setShowImportar(true)}>
             Importar CSV

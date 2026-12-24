@@ -201,7 +201,7 @@ export function VitrinePage() {
     <div className="space-y-6">
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-grafite">Vitrine</h2>
+        <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-slate-900">Vitrine</h2>
         <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto">
           <Link
             to="/estoque/aparelhos"
