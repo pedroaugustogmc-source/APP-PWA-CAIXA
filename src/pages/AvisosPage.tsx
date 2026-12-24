@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
+import { manterReserva, mudarPreco, salvarAparelhoVitrine } from '../lib/vitrineApi'
 import { LoadingSpinner } from '../components/LoadingSpinner'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { Modal } from '../components/Modal'
@@ -13,6 +14,7 @@ import {
   ROTULO_AREA,
   ROTULO_REPETICAO,
   dataHora,
+  reaisCurto,
   tempoRelativo,
   type AreaAviso,
   type AvisoPlataforma,
@@ -38,7 +40,34 @@ export function AvisosPage() {
   const [editando, setEditando] = useState<AvisoProgramado | 'novo' | null>(null)
   const [mensagem, setMensagem] = useState<string | null>(null)
   const [erroAcao, setErroAcao] = useState<string | null>(null)
+  const [ocupado, setOcupado] = useState(false)
+  const [baixando, setBaixando] = useState<NonNullable<AvisoPlataforma['baixa']> | null>(null)
+
+  async function confirmarBaixa(b: NonNullable<AvisoPlataforma['baixa']>) {
+    if (b.sugerido === null) return
+    setErroAcao(null)
+    setMensagem(null)
+    setOcupado(true)
+    const res = await mudarPreco(b.vitrineId, b.sugerido)
+    setOcupado(false)
+    setBaixando(null)
+    if (res.erro) return setErroAcao(res.erro)
+    setMensagem(`Preço do ${b.codigo} baixado para ${reaisCurto(b.sugerido)}.`)
+    await s.recarregar()
+  }
+  const navigate = useNavigate()
   const agora = Date.now()
+
+  async function acaoReserva(r: NonNullable<AvisoPlataforma['reserva']>, tipo: 'disponivel' | 'manter') {
+    setErroAcao(null)
+    setMensagem(null)
+    setOcupado(true)
+    const res = tipo === 'disponivel' ? await salvarAparelhoVitrine(r.vitrineId, { status: 'disponivel' }) : await manterReserva(r.vitrineId)
+    setOcupado(false)
+    if (res.erro) return setErroAcao(res.erro)
+    setMensagem(tipo === 'disponivel' ? `${r.codigo} voltou para disponível.` : `Reserva do ${r.codigo} mantida por mais 24 horas.`)
+    await s.recarregar()
+  }
 
   const porArea = useMemo(() => {
     const m = new Map<AreaAviso, AvisoPlataforma[]>()
@@ -138,6 +167,34 @@ export function AvisosPage() {
                             <span className="shrink-0 text-[12.5px] text-suave">{tempoRelativo(a.quando, agora)}</span>
                           </div>
                           <p className="mt-1 text-[14px] leading-snug text-suave">{a.texto}</p>
+                          {a.baixa && (
+                            <div className="mt-3 flex flex-wrap gap-2">
+                              {a.baixa.sugerido !== null && (
+                                <Button size="sm" disabled={ocupado} onClick={() => setBaixando(a.baixa!)}>
+                                  Baixar para {reaisCurto(a.baixa.sugerido)}
+                                </Button>
+                              )}
+                              <Link
+                                to={`/estoque/vitrine/${a.baixa.vitrineId}`}
+                                className="inline-flex min-h-9 items-center rounded-lg border border-slate-300 px-3 text-[13px] font-semibold text-slate-700 hover:border-slate-400 hover:bg-slate-50"
+                              >
+                                {a.baixa.sugerido !== null ? 'Outro preço' : 'Editar'}
+                              </Link>
+                            </div>
+                          )}
+                          {a.reserva && (
+                            <div className="mt-3 flex flex-wrap gap-2">
+                              <Button size="sm" disabled={ocupado} onClick={() => void acaoReserva(a.reserva!, 'disponivel')}>
+                                Voltar para disponível
+                              </Button>
+                              <Button size="sm" disabled={ocupado} onClick={() => navigate('/vendas/nova', { state: { aparelhoId: a.reserva!.aparelhoId } })}>
+                                Vendido
+                              </Button>
+                              <Button size="sm" disabled={ocupado} onClick={() => void acaoReserva(a.reserva!, 'manter')}>
+                                Manter reservado
+                              </Button>
+                            </div>
+                          )}
                           {(a.externo || a.link || a.programadoId) && (
                             <div className="mt-3 flex flex-wrap gap-2">
                               {a.externo && (
@@ -236,6 +293,41 @@ export function AvisosPage() {
             )}
           </section>
         </>
+      )}
+
+      {baixando && baixando.sugerido !== null && (
+        <Modal title="Baixar o preço" onClose={() => setBaixando(null)}>
+          <div className="space-y-4">
+            <p className="text-[14.5px] text-suave">
+              <span className="font-medium text-grafite">{baixando.codigo}</span> · {baixando.nome}
+            </p>
+            <p className="text-[17px] leading-snug text-grafite">
+              Tem certeza que quer baixar de <span className="font-medium">{reaisCurto(baixando.atual)}</span> para{' '}
+              <span className="font-semibold text-terracota">{reaisCurto(baixando.sugerido)}</span>?
+            </p>
+            <div className="rounded-xl bg-vitrine px-3.5 py-3 text-[14px] leading-relaxed text-grafite">
+              <p>O preço muda na loja na hora.</p>
+              <p className="mt-1">
+                O anúncio passa a mostrar: <span className="text-suave line-through">{reaisCurto(baixando.atual)}</span>{' '}
+                <span className="font-medium text-terracota">{reaisCurto(baixando.sugerido)}</span>
+              </p>
+              {baixando.lucro !== null && (
+                <p className={`mt-1 ${baixando.lucro < baixando.lucroMinimo ? 'text-alerta' : ''}`}>
+                  Seu lucro fica em {reaisCurto(baixando.lucro)}
+                  {baixando.lucro < baixando.lucroMinimo ? `, abaixo do mínimo de ${reaisCurto(baixando.lucroMinimo)}.` : '.'}
+                </p>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <Button onClick={() => setBaixando(null)} disabled={ocupado}>
+                Não, voltar
+              </Button>
+              <Button variant="primary" disabled={ocupado} onClick={() => void confirmarBaixa(baixando)}>
+                {ocupado ? 'Baixando…' : 'Sim, baixar'}
+              </Button>
+            </div>
+          </div>
+        </Modal>
       )}
 
       {editando && (

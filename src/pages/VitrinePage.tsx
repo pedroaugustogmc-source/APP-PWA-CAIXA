@@ -23,7 +23,8 @@ import { avisosDeDesfecho, avisosNaTela, type AvisoDeDesfecho, type AvisoNaTela 
 import { horasDesde, precisaConferir, tempoDesde, DIAS_PARA_CONFERIR } from '../loja/lib/datas'
 import { DIAS_SUGERIR_BAIXA, DIAS_SUGERIR_MINIMO, sugestaoParaParado, type SugestaoPreco } from '../loja/lib/parados'
 import { formatarReaisCurto } from '../loja/lib/dinheiro'
-import { IconeAjustes, IconeBaixar, IconeDocumento, IconeGrafico, IconeLixeira, IconeSeta, IconeSino } from '../loja/components/icones'
+import { IconeAjustes, IconeCartao, IconeDocumento, IconeEscudo, IconeGrafico, IconeLixeira, IconePessoas, IconeSeta, IconeSino, IconeTroca } from '../loja/components/icones'
+import { FERRAMENTAS_LOJA } from '../lib/ferramentasLoja'
 import type { TipoPdf } from '../lib/vitrinePdf'
 
 type Filtro = StatusVitrine | 'todos'
@@ -185,30 +186,26 @@ export function VitrinePage() {
     }
   }
 
-  async function baixarCopia() {
-    if (!v.lojaId) return
-    setGerando('copia')
-    setMensagem(null)
-    const { gerarCopiaVitrine } = await import('../lib/vitrineCopia')
-    const r = await gerarCopiaVitrine(v.lojaId, nomeModelo, window.location.origin)
-    setGerando(null)
-    if (!r.texto) return setMensagem({ ok: false, texto: r.erro ?? 'Não consegui montar a planilha.' })
-    const hoje = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Fortaleza' }).format(new Date()).replace(/\//g, '-')
-    entregarArquivo(new Blob([r.texto], { type: 'text/csv;charset=utf-8' }), `PhoneItz - Copia de seguranca ${hoje}.csv`)
-  }
 
   return (
     <div className="space-y-6">
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-slate-900">Loja</h2>
-        <Link
-          to="/estoque/aparelhos"
-          state={{ novo: true }}
-          className="inline-flex h-12 items-center justify-center whitespace-nowrap rounded-full bg-grafite px-5 text-[15px] font-medium text-creme hover:bg-black"
-        >
-          Cadastrar aparelho
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            to="/estoque/vitrine/nota-fiscal"
+            className="inline-flex h-12 items-center justify-center whitespace-nowrap rounded-full border border-linha-forte bg-papel px-5 text-[15px] font-medium text-grafite hover:border-grafite"
+          >
+            Nota fiscal
+          </Link>
+          <Link
+            to="/estoque/vitrine/novo"
+            className="inline-flex h-12 items-center justify-center whitespace-nowrap rounded-full bg-grafite px-5 text-[15px] font-medium text-creme hover:bg-black"
+          >
+            Cadastrar aparelho
+          </Link>
+        </div>
       </div>
 
       {mensagem && (
@@ -467,14 +464,14 @@ export function VitrinePage() {
               ) : null
             }
           />
+          <Atalho to="/estoque/vitrine/sistema" icone={<IconeTroca />} titulo="Sistema PHONEITZ" descricao="Estoque ligado direto: muda aqui na hora" />
           <Atalho to="/estoque/vitrine/numeros" icone={<IconeGrafico />} titulo="Números da loja" descricao="Visitas e toques em contato, por aparelho" />
           <Atalho to="/estoque/vitrine/ajustes" icone={<IconeAjustes />} titulo="Configurações" descricao="Contato, taxas do cartão e textos da loja" />
-          <Atalho
-            to="/estoque/vitrine/integracoes"
-            icone={<IconeAjustes />}
-            titulo="Integrações extras"
-            descricao="Parcelas, IMEI, comprovante, depreciação e membros"
-          />
+          <Atalho to="/estoque/vitrine/nota-fiscal" icone={<IconeDocumento />} titulo={FERRAMENTAS_LOJA['nota-fiscal'].titulo} descricao={FERRAMENTAS_LOJA['nota-fiscal'].descricao} />
+          <Atalho to="/estoque/vitrine/parcelas" icone={<IconeCartao />} titulo={FERRAMENTAS_LOJA.parcelas.titulo} descricao={FERRAMENTAS_LOJA.parcelas.descricao} />
+          <Atalho to="/estoque/vitrine/imei" icone={<IconeEscudo />} titulo={FERRAMENTAS_LOJA.imei.titulo} descricao={FERRAMENTAS_LOJA.imei.descricao} />
+          <Atalho to="/estoque/vitrine/depreciacao" icone={<IconeTroca />} titulo={FERRAMENTAS_LOJA.depreciacao.titulo} descricao={FERRAMENTAS_LOJA.depreciacao.descricao} />
+          <Atalho to="/estoque/vitrine/membros" icone={<IconePessoas />} titulo={FERRAMENTAS_LOJA.membros.titulo} descricao={FERRAMENTAS_LOJA.membros.descricao} />
           <Atalho
             onClick={() => void baixarPdf('interno')}
             icone={<IconeDocumento />}
@@ -486,12 +483,6 @@ export function VitrinePage() {
             icone={<IconeDocumento />}
             titulo={gerando === 'clientes' ? 'Montando o PDF…' : 'Lista para clientes em PDF'}
             descricao="Só o que está à venda, com preço e parcelas"
-          />
-          <Atalho
-            onClick={() => void baixarCopia()}
-            icone={<IconeBaixar />}
-            titulo={gerando === 'copia' ? 'Montando a planilha…' : 'Baixar cópia de segurança'}
-            descricao="Planilha com todos os aparelhos"
           />
           <Atalho to="/estoque/vitrine/lixeira" icone={<IconeLixeira />} titulo="Lixeira" descricao="Dá para restaurar por 30 dias" />
         </div>

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { LoadingSpinner } from '../components/LoadingSpinner'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { Button } from '../components/Button'
@@ -134,6 +134,8 @@ function paraBanco(f: Formulario): { dados: AtualizacaoAparelho; erro: string | 
 
 export function VitrineAparelhoPage() {
   const { id } = useParams<{ id: string }>()
+  // Veio do "Cadastrar aparelho" da Loja: mostra que já está salvo como rascunho.
+  const cadastrado = (useLocation().state as { cadastrado?: string } | null)?.cadastrado ?? null
   const v = useVitrine()
   const a = v.painel?.aparelhos.find((x) => x.id === id) ?? null
   const fotos = useMemo(() => (v.painel?.fotos ?? []).filter((f) => f.vitrine_aparelho_id === id), [v.painel, id])
@@ -166,6 +168,11 @@ export function VitrineAparelhoPage() {
   return (
     <div className="space-y-4 pb-24">
       <Voltar />
+      {cadastrado && (
+        <p role="status" className="rounded-2xl border border-ok/30 bg-ok/5 px-4 py-3 text-[14px] leading-snug text-ok">
+          {cadastrado} cadastrado e salvo como rascunho. Agora é só adicionar as fotos e o preço. Ninguém vê até você publicar.
+        </p>
+      )}
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold text-slate-400">{a.codigo}</p>
