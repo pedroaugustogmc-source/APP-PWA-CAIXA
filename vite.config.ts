@@ -39,7 +39,7 @@ export default defineConfig({
       injectManifest: {
         globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
         // O gerador de PDF é pesado e só baixa quando alguém toca em "PDF": não entra no pacote offline.
-        globIgnores: ['**/vitrinePdf-*.js'],
+        globIgnores: ['**/vitrinePdf-*.js', '**/videoVitrine-*.js'],
       },
       includeAssets: ['apple-touch-icon.png'],
       manifest: {
