@@ -3,9 +3,11 @@ import { formatBRL } from '../../lib/format'
 interface Props {
   lucroSemana: number
   metaSemanal: number
+  /** true quando a meta veio da meta do mês (Ajustes sem meta semanal). */
+  calculada?: boolean
 }
 
-export function MetaSemanalCard({ lucroSemana, metaSemanal }: Props) {
+export function MetaSemanalCard({ lucroSemana, metaSemanal, calculada = false }: Props) {
   const progresso = metaSemanal > 0 ? lucroSemana / metaSemanal : null
 
   return (
@@ -24,9 +26,10 @@ export function MetaSemanalCard({ lucroSemana, metaSemanal }: Props) {
           <p className="mt-2 text-xs text-slate-400">
             Meta de {formatBRL(metaSemanal)} · {(progresso * 100).toFixed(0)}% alcançado
           </p>
+          {calculada && <p className="mt-0.5 text-[11px] text-slate-400">Calculada pela meta do mês. Para outra meta, mude em Ajustes.</p>}
         </>
       ) : (
-        <p className="mt-2 text-xs text-slate-400">Defina uma meta semanal em Ajustes pra acompanhar o progresso.</p>
+        <p className="mt-2 text-xs text-slate-400">Defina a meta do mês em Ajustes que eu calculo a da semana.</p>
       )}
     </div>
   )
