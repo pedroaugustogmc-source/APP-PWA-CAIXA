@@ -309,3 +309,108 @@ export async function numerosPorAparelho(lojaId: string, dias: number): Promise<
   }
   return { porAparelho, erro: null }
 }
+
+// ---------- Vídeo do aparelho (como no painel antigo do site) ----------
+
+export interface EtapaVideo {
+  texto: string
+  fracao: number | null
+}
+
+export interface VideoEnviado {
+  erro: string | null
+  notas?: string
+}
+
+/**
+ * Prepara o vídeo no celular (sem perder qualidade quando já está em H.264 até Full HD), tira a capa com a marca,
+ * envia tudo para a pasta da loja e registra no aparelho. Se algo falhar no meio, apaga o que subiu.
+ * O vídeo antigo, se havia, é apagado só depois que o novo foi salvo.
+ */
+export async function enviarVideo(
+  aparelho: Pick<VitrineAparelho, 'id' | 'loja_id' | 'video_caminho' | 'video_capa' | 'video_miniatura'>,
+  arquivo: File,
+  marca: Marca | null,
+  aoMudarEtapa: (e: EtapaVideo) => void,
+  sinal: AbortSignal,
+): Promise<VideoEnviado> {
+  const armazem = supabase.storage.from(BUCKET)
+  const enviados: string[] = []
+  try {
+    aoMudarEtapa({ texto: 'Abrindo o vídeo', fracao: null })
+    const { prepararVideo, enviarComProgresso } = await import('./videoVitrine')
+    const v = await prepararVideo(arquivo, (f) => aoMudarEtapa({ texto: 'Preparando o vídeo', fracao: f }), sinal)
+
+    aoMudarEtapa({ texto: 'Preparando a capa', fracao: null })
+    const capa = await prepararFoto(v.quadroCapa, marca)
+
+    const { data } = await supabase.auth.getSession()
+    const token = data.session?.access_token
+    if (!token) throw new Error('Sua sessão expirou. Entre de novo e tente outra vez.')
+
+    const base = `${aparelho.loja_id}/${aparelho.id}/${crypto.randomUUID()}`
+    const caminhos = {
+      video: `${base}.mp4`,
+      capa: `${base}-video-capa.${capa.extensao}`,
+      miniatura: `${base}-video-miniatura.${capa.extensao}`,
+    }
+    const url = (import.meta.env.VITE_SUPABASE_URL as string) ?? ''
+    const chave = (import.meta.env.VITE_SUPABASE_ANON_KEY as string) ?? ''
+    aoMudarEtapa({ texto: 'Enviando', fracao: 0 })
+    enviados.push(caminhos.video)
+    await enviarComProgresso(
+      `${url}/storage/v1/object/${BUCKET}/${caminhos.video}`,
+      v.video,
+      { Authorization: `Bearer ${token}`, apikey: chave, 'Content-Type': 'video/mp4', 'cache-control': 'max-age=31536000', 'x-upsert': 'false' },
+      (f) => aoMudarEtapa({ texto: 'Enviando', fracao: f }),
+      sinal,
+    )
+    aoMudarEtapa({ texto: 'Enviando a capa', fracao: null })
+    for (const [caminho, blob] of [
+      [caminhos.capa, capa.media],
+      [caminhos.miniatura, capa.miniatura],
+    ] as const) {
+      enviados.push(caminho)
+      const { error } = await armazem.upload(caminho, blob, { contentType: capa.tipo, cacheControl: '31536000', upsert: false })
+      if (error) throw new Error('A capa do vídeo não subiu. Confira a internet e tente de novo.')
+    }
+
+    aoMudarEtapa({ texto: 'Salvando', fracao: null })
+    const { error } = await supabase
+      .from('vitrine_aparelhos')
+      .update({
+        video_caminho: caminhos.video,
+        video_capa: caminhos.capa,
+        video_miniatura: caminhos.miniatura,
+        video_largura: v.largura,
+        video_altura: v.altura,
+        video_duracao: Math.round(v.duracao * 10) / 10,
+      })
+      .eq('id', aparelho.id)
+    if (error) throw new Error(mensagemErroAmigavel(error) ?? 'Não consegui salvar o vídeo.')
+
+    const antigos = [aparelho.video_caminho, aparelho.video_capa, aparelho.video_miniatura].filter((c): c is string => !!c)
+    if (antigos.length) await armazem.remove(antigos)
+    const notas = [
+      v.semRecompressao ? 'Enviado com a qualidade original, sem recomprimir.' : 'Convertido para Full HD em qualidade alta, para tocar em qualquer celular.',
+      v.semSom ? 'O vídeo ficou sem som.' : null,
+    ]
+      .filter(Boolean)
+      .join(' ')
+    return { erro: null, notas }
+  } catch (e) {
+    if (enviados.length) await armazem.remove(enviados).catch(() => undefined)
+    return { erro: (e as Error).message || 'Não deu certo. Tente de novo.' }
+  }
+}
+
+export async function apagarVideo(aparelho: Pick<VitrineAparelho, 'id' | 'video_caminho' | 'video_capa' | 'video_miniatura'>): Promise<Resultado> {
+  const { error } = await supabase
+    .from('vitrine_aparelhos')
+    .update({ video_caminho: null, video_capa: null, video_miniatura: null, video_largura: null, video_altura: null, video_duracao: null })
+    .eq('id', aparelho.id)
+  if (error) return erro(error)
+  const arquivos = [aparelho.video_caminho, aparelho.video_capa, aparelho.video_miniatura].filter((c): c is string => !!c)
+  if (arquivos.length) await supabase.storage.from(BUCKET).remove(arquivos)
+  return { erro: null }
+}
