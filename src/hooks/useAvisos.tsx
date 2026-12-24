@@ -1,0 +1,230 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { supabase } from '../lib/supabase'
+import { INTERVALO_PAINEL, useAtualizacaoAutomatica } from '../lib/sincronia'
+import { mensagemErroAmigavel } from '../lib/erros'
+import { avisosDeDesfecho, avisosNaTela } from '../lib/avisosChegaram'
+import { rotuloCapacidade } from '../lib/vitrine'
+import {
+  contarImportantes,
+  hojeNaLoja,
+  montarAvisos,
+  proximaOcorrencia,
+  type AreaAviso,
+  type AvisoPlataforma,
+  type AvisoProgramado,
+  type EntradaAvisos,
+  type RepeticaoAviso,
+} from '../lib/avisosPlataforma'
+
+/** Notificação que já foi mandada para o celular (histórico). */
+export interface NotificacaoEnviada {
+  id: string
+  tipo: string
+  titulo: string
+  corpo: string
+  enviado_em: string
+}
+
+export interface NovoAviso {
+  titulo: string
+  detalhe: string | null
+  area: AreaAviso
+  quando: string
+  repetir: RepeticaoAviso
+}
+
+interface EstadoAvisos {
+  carregando: boolean
+  erro: string | null
+  avisos: AvisoPlataforma[]
+  importantes: number
+  programados: AvisoProgramado[]
+  enviadas: NotificacaoEnviada[]
+  recarregar: () => Promise<void>
+  criar: (a: NovoAviso) => Promise<{ error: string | null }>
+  editar: (id: string, a: NovoAviso) => Promise<{ error: string | null }>
+  apagar: (id: string) => Promise<{ error: string | null }>
+  feito: (p: { id: string; quando: string; repetir: RepeticaoAviso }) => Promise<{ error: string | null }>
+}
+
+const CHAVE_DESFECHO = 'phoneitz-desfecho-avisado'
+
+function desfechosJaMandados(): Set<string> {
+  try {
+    return new Set(JSON.parse(localStorage.getItem(CHAVE_DESFECHO) ?? '[]') as string[])
+  } catch {
+    return new Set()
+  }
+}
+
+interface Dados {
+  entrada: EntradaAvisos
+  programados: AvisoProgramado[]
+  enviadas: NotificacaoEnviada[]
+}
+
+async function lerDados(): Promise<{ dados: Dados | null; erro: string | null }> {
+  const agora = Date.now()
+  const { data: lojaId } = await supabase.rpc('phoneitz_current_loja_id')
+
+  const [pagar, receber, estoque, config, programados, enviadas] = await Promise.all([
+    supabase.from('contas_pagar').select('id, descricao, valor, data_vencimento, status').eq('status', 'pendente'),
+    supabase.from('contas_receber').select('id, descricao, cliente_nome, valor, data_vencimento, status').eq('status', 'pendente'),
+    supabase.from('aparelhos').select('id, nome, modelo, data_compra').eq('status', 'em_estoque'),
+    supabase.from('configuracoes').select('dias_estoque_parado_alerta').maybeSingle(),
+    supabase.from('avisos_programados').select('id, titulo, detalhe, area, quando, repetir, concluido_em').is('concluido_em', null).order('quando'),
+    supabase.from('notificacoes_log').select('id, tipo, titulo, corpo, enviado_em').order('enviado_em', { ascending: false }).limit(15),
+  ])
+
+  let loja: EntradaAvisos['loja'] = null
+  if (lojaId) {
+    const [vl, va, vpend, vav, vmod] = await Promise.all([
+      supabase.from('vitrine_lojas').select('loja_id, whatsapp, taxas_bp').eq('loja_id', lojaId).maybeSingle(),
+      supabase
+        .from('vitrine_aparelhos')
+        .select('id, codigo, slug, status, modelo_slug, capacidade_gb, cor, excluido_em, publicado_em, reservado_em, vendido_em')
+        .eq('loja_id', lojaId)
+        .is('excluido_em', null),
+      supabase.from('vitrine_pendencias').select('aparelho_id, nome, motivo').eq('loja_id', lojaId),
+      supabase.from('vitrine_avisos').select('*').eq('loja_id', lojaId).order('criado_em', { ascending: false }).limit(200),
+      supabase.from('vitrine_modelos').select('slug, nome, linha'),
+    ])
+    if (vl.data) {
+      const modelos = new Map((vmod.data ?? []).map((m) => [m.slug, m]))
+      const nomeModelo = (slug: string) => modelos.get(slug)?.nome ?? slug
+      const linha = (slug: string) => modelos.get(slug)?.linha
+      const aparelhos = va.data ?? []
+      const pedidos = vav.data ?? []
+      const pendentes = pedidos.filter((p) => !p.avisado_em)
+      const mandados = desfechosJaMandados()
+      const oque = (p: { modelo_slug: string | null; linha: string | null; capacidade_gb: number | null }) =>
+        `${p.modelo_slug ? nomeModelo(p.modelo_slug) : `um ${p.linha ?? 'iPhone'}`}${p.capacidade_gb ? ` de ${rotuloCapacidade(p.capacidade_gb)}` : ''}`
+      loja = {
+        rascunhos: aparelhos.filter((a) => a.status === 'rascunho').length,
+        pendencias: vpend.data ?? [],
+        reservasEsquecidas: aparelhos
+          .filter((a) => a.status === 'reservado' && a.reservado_em && agora - Date.parse(a.reservado_em) > 24 * 3_600_000)
+          .map((a) => ({ id: a.id, codigo: a.codigo, reservado_em: a.reservado_em, nome: `${nomeModelo(a.modelo_slug)} ${rotuloCapacidade(a.capacidade_gb)} ${a.cor}` })),
+        clientes: avisosNaTela(pendentes, aparelhos, linha, window.location.origin).map((aviso) => ({ aviso, oque: oque(aviso.pedido) })),
+        desfechos: avisosDeDesfecho(pedidos, aparelhos, linha, nomeModelo, rotuloCapacidade).filter((d) => !mandados.has(d.chave)),
+        whatsappFaltando: !vl.data.whatsapp,
+        taxasFaltando: (vl.data.taxas_bp ?? []).every((t) => t === null),
+      }
+    }
+  }
+
+  const erroPrincipal = programados.error
+  const lista = (programados.data ?? []) as AvisoProgramado[]
+  return {
+    erro: erroPrincipal ? mensagemErroAmigavel(erroPrincipal) : null,
+    dados: {
+      entrada: {
+        hoje: hojeNaLoja(agora),
+        agora,
+        contasPagar: pagar.data ?? [],
+        contasReceber: receber.data ?? [],
+        aparelhosEmEstoque: estoque.data ?? [],
+        diasParado: config.data?.dias_estoque_parado_alerta ?? 30,
+        loja,
+        programados: lista,
+      },
+      programados: lista,
+      enviadas: enviadas.data ?? [],
+    },
+  }
+}
+
+const Contexto = createContext<EstadoAvisos | null>(null)
+
+/** Lê os avisos uma vez para o app inteiro (o sino do menu e a aba Avisos usam o mesmo). */
+export function AvisosProvider({ children }: { children: ReactNode }) {
+  const [dados, setDados] = useState<Dados | null>(null)
+  const [carregando, setCarregando] = useState(true)
+  const [erro, setErro] = useState<string | null>(null)
+  const [relogio, setRelogio] = useState(() => Date.now())
+
+  const recarregar = useCallback(async () => {
+    const r = await lerDados()
+    if (r.dados) setDados(r.dados)
+    setErro(r.erro)
+    setCarregando(false)
+    setRelogio(Date.now())
+  }, [])
+
+  useEffect(() => {
+    void recarregar()
+  }, [recarregar])
+  useAtualizacaoAutomatica(recarregar, INTERVALO_PAINEL)
+
+  // Um aviso programado aparece na hora certa mesmo sem recarregar a tela.
+  useEffect(() => {
+    const t = window.setInterval(() => setRelogio(Date.now()), 30_000)
+    return () => window.clearInterval(t)
+  }, [])
+
+  const avisos = useMemo(() => (dados ? montarAvisos({ ...dados.entrada, agora: relogio, hoje: hojeNaLoja(relogio) }) : []), [dados, relogio])
+
+  const criar = useCallback(
+    async (a: NovoAviso) => {
+      const { error } = await supabase.from('avisos_programados').insert(a)
+      if (error) return { error: mensagemErroAmigavel(error) }
+      await recarregar()
+      return { error: null }
+    },
+    [recarregar],
+  )
+
+  const editar = useCallback(
+    async (id: string, a: NovoAviso) => {
+      const { error } = await supabase.from('avisos_programados').update({ ...a, notificado_para: null }).eq('id', id)
+      if (error) return { error: mensagemErroAmigavel(error) }
+      await recarregar()
+      return { error: null }
+    },
+    [recarregar],
+  )
+
+  const apagar = useCallback(
+    async (id: string) => {
+      const { error } = await supabase.from('avisos_programados').delete().eq('id', id)
+      if (error) return { error: mensagemErroAmigavel(error) }
+      await recarregar()
+      return { error: null }
+    },
+    [recarregar],
+  )
+
+  const feito = useCallback(
+    async (p: { id: string; quando: string; repetir: RepeticaoAviso }) => {
+      const proxima = proximaOcorrencia(new Date(p.quando), p.repetir, new Date())
+      const mudanca = proxima ? { quando: proxima.toISOString() } : { concluido_em: new Date().toISOString() }
+      const { error } = await supabase.from('avisos_programados').update(mudanca).eq('id', p.id)
+      if (error) return { error: mensagemErroAmigavel(error) }
+      await recarregar()
+      return { error: null }
+    },
+    [recarregar],
+  )
+
+  const valor: EstadoAvisos = {
+    carregando,
+    erro,
+    avisos,
+    importantes: contarImportantes(avisos),
+    programados: dados?.programados ?? [],
+    enviadas: dados?.enviadas ?? [],
+    recarregar,
+    criar,
+    editar,
+    apagar,
+    feito,
+  }
+
+  return <Contexto.Provider value={valor}>{children}</Contexto.Provider>
+}
+
+export function useAvisos(): EstadoAvisos {
+  const c = useContext(Contexto)
+  if (!c) throw new Error('useAvisos precisa estar dentro de AvisosProvider')
+  return c
+}
