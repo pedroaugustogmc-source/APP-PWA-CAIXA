@@ -33,7 +33,7 @@ const ABAS: { valor: Filtros["cat"]; rotulo: string }[] = [
   { valor: "lacrado", rotulo: "Lacrados" },
 ];
 
-/** Botão de opção. Com `quantidade`, mostra quantos aparelhos há; com zero, fica mais claro (mas continua clicável). */
+/** Botão de opção. Com `quantidade` zero fica mais claro (mas continua clicável). Sem número entre parênteses: pedido do Pedro (23/12/2026). */
 function Chip({
   ativo,
   onClick,
@@ -63,16 +63,6 @@ function Chip({
     >
       {antes}
       {children}
-      {quantidade !== undefined && (
-        <>
-          <span aria-hidden="true" className={`tabular-nums text-[12.5px] ${ativo ? "text-creme/75" : "text-suave"}`}>
-            ({quantidade})
-          </span>
-          <span className="sr-only">
-            , {quantidade} {quantidade === 1 ? "aparelho" : "aparelhos"}
-          </span>
-        </>
-      )}
     </button>
   );
 }
@@ -143,7 +133,6 @@ export function Catalogo({
           <div role="tablist" aria-label="Categoria" className="flex gap-7 border-b border-linha">
             {ABAS.map((aba) => {
               const ativo = filtros.cat === aba.valor;
-              const naAba = contarOpcao(aparelhos, filtros, { cat: aba.valor, linha: null, modelo: null });
               return (
                 <button
                   key={aba.rotulo}
@@ -155,7 +144,7 @@ export function Catalogo({
                     ativo ? "border-grafite font-medium text-grafite" : "border-transparent text-suave hover:text-grafite"
                   }`}
                 >
-                  {aba.rotulo} <span className="tabular-nums text-suave">({naAba})</span>
+                  {aba.rotulo}
                 </button>
               );
             })}
@@ -245,7 +234,6 @@ export function Catalogo({
       {modelosAberto && (
         <PainelModelos
           linhas={linhas}
-          total={daAba.length}
           linha={filtros.linha}
           modelo={filtros.modelo}
           aoEscolher={(linha, modelo) => {
@@ -276,20 +264,17 @@ type LinhaContada = ReturnType<typeof linhasComContagem>[number];
 /** Escolha do modelo: todas as gerações (da mais nova para a mais antiga) e as versões de cada uma. */
 function PainelModelos({
   linhas,
-  total,
   linha,
   modelo,
   aoEscolher,
   aoFechar,
 }: {
   linhas: LinhaContada[];
-  total: number;
   linha: string | null;
   modelo: string | null;
   aoEscolher: (linha: string | null, modelo: string | null) => void;
   aoFechar: () => void;
 }) {
-  const quantos = (n: number) => `(${n})`;
   return (
     <Janela titulo="Escolha o modelo" aoFechar={aoFechar}>
       <button
@@ -301,7 +286,6 @@ function PainelModelos({
         }`}
       >
         <span className="font-medium">Todos os modelos</span>
-        <span className={`text-[13px] tabular-nums ${!linha ? "text-creme/75" : "text-suave"}`}>{quantos(total)}</span>
       </button>
       {linhas.map((l) => {
         const unica = l.modelos.length <= 1;
@@ -309,7 +293,6 @@ function PainelModelos({
           <section key={l.slug} className="border-t border-linha py-4 first-of-type:border-t-0" aria-label={l.nome}>
             <div className="mb-2.5 flex items-baseline justify-between gap-3">
               <h3 className={`text-[15.5px] font-medium ${l.quantidade === 0 ? "text-suave" : ""}`}>{l.nome}</h3>
-              <span className="text-[12.5px] tabular-nums text-suave">{quantos(l.quantidade)}</span>
             </div>
             <div className="flex flex-wrap gap-2">
               {unica ? (
