@@ -6,10 +6,11 @@ export function rotuloCapacidade(gb: number): string {
   return gb >= 1024 ? `${gb / 1024} TB` : `${gb} GB`;
 }
 
+// Estado do seminovo (pedido do Pedro, 24/12/2026): só "Seminovo" e "Semizero".
 export const ROTULO_ESTADO: Record<Estado, string> = {
-  impecavel: "Impecável",
-  marcas_leves: "Marcas leves de uso",
-  marcas_visiveis: "Marcas visíveis",
+  impecavel: "Semizero",
+  marcas_leves: "Seminovo",
+  marcas_visiveis: "Seminovo",
 };
 
 export const ROTULO_VERSAO: Record<Versao, string> = {
@@ -24,7 +25,7 @@ export const ROTULO_CHIP: Record<Chip, string> = {
 
 export const ROTULO_ACOMPANHA: Record<Acompanha, string> = {
   caixa: "Caixa",
-  cabo: "Cabo",
+  cabo: "Carregador",
   pelicula: "Película",
   recibo: "Recibo de compra",
 };
@@ -40,8 +41,8 @@ export const ROTULO_PECA: Record<PecaNome, string> = {
 };
 
 export const ROTULO_PECA_STATUS: Record<PecaStatus, string> = {
-  original: "peça original Apple",
-  nao_original: "peça não original",
+  original: "peça original",
+  nao_original: "peça paralela",
   usada: "peça original usada",
   desconhecida: "peça desconhecida",
 };
