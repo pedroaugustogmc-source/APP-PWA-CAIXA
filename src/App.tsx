@@ -19,6 +19,7 @@ const EstoqueAcessoriosPage = lazy(() =>
 const VitrinePage = lazy(() => import('./pages/VitrinePage').then((m) => ({ default: m.VitrinePage })))
 const VitrineNumerosPage = lazy(() => import('./pages/VitrineNumerosPage').then((m) => ({ default: m.VitrineNumerosPage })))
 const VitrineLixeiraPage = lazy(() => import('./pages/VitrineLixeiraPage').then((m) => ({ default: m.VitrineLixeiraPage })))
+const VitrineIntegracoesPage = lazy(() => import('./pages/VitrineIntegracoesPage').then((m) => ({ default: m.VitrineIntegracoesPage })))
 const VitrineAparelhoPage = lazy(() =>
   import('./pages/VitrineAparelhoPage').then((m) => ({ default: m.VitrineAparelhoPage })),
 )
@@ -80,6 +81,8 @@ function App() {
                 <Route path="/estoque/vitrine/ajustes" element={<VitrineAjustesPage />} />
                 <Route path="/estoque/vitrine/numeros" element={<VitrineNumerosPage />} />
                 <Route path="/estoque/vitrine/lixeira" element={<VitrineLixeiraPage />} />
+
+                <Route path="/estoque/vitrine/integracoes" element={<VitrineIntegracoesPage />} />
                 <Route path="/estoque/vitrine/:id" element={<VitrineAparelhoPage />} />
                 <Route path="/vendas" element={<VendasPage />} />
                 <Route path="/vendas/nova" element={<NovaVendaPage />} />
