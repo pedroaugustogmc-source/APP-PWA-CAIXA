@@ -4,6 +4,8 @@ import { resumoContas } from '../lib/financeiro'
 import { todayISO } from '../lib/calculations'
 import { formatBRL, formatDate } from '../lib/format'
 import { FinanceiroSubNav } from '../components/FinanceiroSubNav'
+import { EtiquetaRepeticao } from '../components/TipoRepeticao'
+import { totalFixasPorMes } from '../lib/resumoFinanceiro'
 import { StatusContaBadge } from '../components/StatusContaBadge'
 import { ContaReceberFormModal } from '../components/ContaReceberFormModal'
 import { Card } from '../components/Card'
@@ -15,12 +17,14 @@ import { IconPlus, IconTrash } from '../components/icons'
 export function ContasReceberPage() {
   const { contas, loading, error, criar, editar, marcarRecebida, reabrir, cancelar, remover } = useContasReceber()
   const [mostrarCanceladas, setMostrarCanceladas] = useState(false)
+  const [filtroTipo, setFiltroTipo] = useState<'todas' | 'fixas' | 'avulsas'>('todas')
   const [showForm, setShowForm] = useState(false)
   const [editandoId, setEditandoId] = useState<string | null>(null)
   const [erroAcao, setErroAcao] = useState<string | null>(null)
 
   const resumo = resumoContas(contas)
-  const visiveis = contas.filter((c) => (mostrarCanceladas ? true : c.status !== 'cancelada'))
+  const fixas = totalFixasPorMes(contas)
+  const visiveis = contas.filter((c) => (mostrarCanceladas ? true : c.status !== 'cancelada')).filter((c) => (filtroTipo === 'todas' ? true : filtroTipo === 'fixas' ? !!c.recorrente : !c.recorrente))
   const editando = contas.find((c) => c.id === editandoId) ?? null
 
   function fechar() {
@@ -42,6 +46,7 @@ export function ContasReceberPage() {
   return (
     <div>
       <FinanceiroSubNav />
+      <h2 className="mb-3 text-[22px] font-semibold tracking-[-0.01em] text-grafite">Contas a receber</h2>
 
       <div className="mb-4 grid grid-cols-2 gap-3">
         <Card>
@@ -71,6 +76,27 @@ export function ContasReceberPage() {
         </Button>
       </div>
 
+      <div className="mb-3 flex flex-wrap items-center gap-2" role="group" aria-label="Tipo de conta">
+        {(['todas', 'fixas', 'avulsas'] as const).map((t) => (
+          <button
+            key={t}
+            type="button"
+            aria-pressed={filtroTipo === t}
+            onClick={() => setFiltroTipo(t)}
+            className={`h-9 rounded-full border px-3.5 text-[13.5px] font-medium transition-colors ${
+              filtroTipo === t ? 'border-grafite bg-grafite text-creme' : 'border-linha-forte bg-papel text-grafite hover:border-grafite'
+            }`}
+          >
+            {t === 'todas' ? 'Todas' : t === 'fixas' ? 'Mensais (fixas)' : 'Avulsas'}
+          </button>
+        ))}
+        {fixas.quantidade > 0 && (
+          <span className="ml-auto text-[13px] text-suave">
+            {fixas.quantidade} {fixas.quantidade === 1 ? 'fixa' : 'fixas'} · {formatBRL(fixas.total)} por mês
+          </span>
+        )}
+      </div>
+
       {loading && <LoadingSpinner />}
       {error && <ErrorMessage message={error} />}
       {erroAcao && <ErrorMessage message={erroAcao} />}
@@ -81,7 +107,10 @@ export function ContasReceberPage() {
           <li key={conta.id} className="rounded-3xl border border-linha bg-papel p-5">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="truncate font-semibold text-slate-900">{conta.descricao}</p>
+                <p className="flex min-w-0 items-center gap-2">
+                  <span className="truncate font-semibold text-slate-900">{conta.descricao}</span>
+                  <EtiquetaRepeticao fixa={!!conta.recorrente} />
+                </p>
                 <p className="text-xs text-slate-500">
                   {conta.cliente_nome ? `${conta.cliente_nome} · ` : ''}
                   Vence {formatDate(conta.data_vencimento)}

@@ -423,7 +423,11 @@ export function VitrinePage() {
                       )}
                       {` · ${qtd} foto${qtd === 1 ? '' : 's'}`}
                     </p>
-                    {falta.length > 0 && <p className="mt-0.5 text-[13px] text-alerta">Falta: {falta.join(', ')}</p>}
+                    {falta.length > 0 && (
+                      <p className="mt-0.5 text-[13px] text-alerta">
+                        Ficha incompleta · {falta.length === 1 ? 'falta 1 item' : `faltam ${falta.length} itens`}
+                      </p>
+                    )}
                   </div>
                 </Link>
                 <div className="mt-3 flex flex-wrap gap-2 pl-[4.875rem]">
