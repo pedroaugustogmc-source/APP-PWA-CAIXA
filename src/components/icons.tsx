@@ -29,6 +29,17 @@ export function IconTag({ className }: IconProps) {
   )
 }
 
+export function IconStore({ className }: IconProps) {
+  return (
+    <svg {...base} className={className} aria-hidden="true">
+      <path d="M4 9.5 5.2 4.8A1 1 0 0 1 6.17 4h11.66a1 1 0 0 1 .97.8L20 9.5" />
+      <path d="M4 9.5a2.67 2.67 0 0 0 5.33 0 2.67 2.67 0 0 0 5.34 0 2.67 2.67 0 0 0 5.33 0" />
+      <path d="M5.5 12.2V19a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-6.8" />
+      <path d="M10 20v-4.5h4V20" />
+    </svg>
+  )
+}
+
 export function IconSettings({ className }: IconProps) {
   return (
     <svg {...base} className={className} aria-hidden="true">

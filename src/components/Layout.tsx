@@ -1,19 +1,30 @@
-import { Link, NavLink, Outlet } from 'react-router-dom'
+import { Link, Outlet, useLocation } from 'react-router-dom'
 import { Marca } from './Marca'
 import { useAuth } from '../hooks/useAuth'
-import { IconCart, IconHome, IconSettings, IconTag, IconWallet } from './icons'
+import { IconCart, IconHome, IconSettings, IconStore, IconTag, IconWallet } from './icons'
 import { SyncStatusBadge } from './SyncStatusBadge'
 
 const TABS = [
   { to: '/', label: 'Início', Icon: IconHome },
   { to: '/estoque', label: 'Estoque', Icon: IconTag },
+  { to: '/estoque/vitrine', label: 'Vitrine', Icon: IconStore },
   { to: '/vendas', label: 'Vendas', Icon: IconCart },
   { to: '/financeiro', label: 'Financeiro', Icon: IconWallet },
   { to: '/config', label: 'Ajustes', Icon: IconSettings },
 ]
 
+/** A Vitrine mora em /estoque/vitrine, mas tem aba própria no menu: ali o "Estoque" não fica aceso. */
+function abaAtiva(to: string, caminho: string): boolean {
+  const naVitrine = caminho === '/estoque/vitrine' || caminho.startsWith('/estoque/vitrine/')
+  if (to === '/') return caminho === '/'
+  if (to === '/estoque') return (caminho === '/estoque' || caminho.startsWith('/estoque/')) && !naVitrine
+  if (to === '/estoque/vitrine') return naVitrine
+  return caminho === to || caminho.startsWith(`${to}/`)
+}
+
 export function Layout() {
   const { signOut } = useAuth()
+  const { pathname } = useLocation()
 
   return (
     <div className="flex min-h-[100dvh] flex-col bg-slate-50">
@@ -46,26 +57,23 @@ export function Layout() {
       </main>
 
       <nav className="safe-bottom fixed inset-x-0 bottom-0 z-40 flex border-t border-slate-200 bg-white/95 backdrop-blur-sm">
-        {TABS.map(({ to, label, Icon }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={to === '/'}
-            className={({ isActive }) =>
-              `relative flex min-w-0 flex-1 flex-col items-center gap-0.5 px-0.5 py-2.5 text-[10px] transition-colors ${
+        {TABS.map(({ to, label, Icon }) => {
+          const isActive = abaAtiva(to, pathname)
+          return (
+            <Link
+              key={to}
+              to={to}
+              aria-current={isActive ? 'page' : undefined}
+              className={`relative flex min-w-0 flex-1 flex-col items-center gap-0.5 px-0.5 py-2.5 text-[10px] transition-colors ${
                 isActive ? 'font-semibold text-brand' : 'text-slate-400 hover:text-slate-600'
-              }`
-            }
-          >
-            {({ isActive }) => (
-              <>
-                {isActive && <span className="absolute top-0 h-0.5 w-8 rounded-full bg-brand" />}
-                <Icon className="h-5 w-5 shrink-0" />
-                <span className="w-full truncate text-center">{label}</span>
-              </>
-            )}
-          </NavLink>
-        ))}
+              }`}
+            >
+              {isActive && <span className="absolute top-0 h-0.5 w-8 rounded-full bg-brand" />}
+              <Icon className="h-5 w-5 shrink-0" />
+              <span className="w-full truncate text-center">{label}</span>
+            </Link>
+          )
+        })}
       </nav>
     </div>
   )

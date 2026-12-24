@@ -13,7 +13,7 @@ const CONDICAO_LABELS: Record<Aparelho['condicao'], string> = {
 }
 
 interface Props {
-  aparelho: Aparelho & { pendenteSync?: boolean; precoVenda?: number | null }
+  aparelho: Aparelho & { pendenteSync?: boolean; precoVenda?: number | null; custoNaVenda?: number | null }
   diasAlerta: number
   onAlterarStatus: (status: 'em_estoque' | 'reservado' | 'devolvido' | 'baixado' | 'perdido_danificado') => void
   /** Abre Nova Venda com este aparelho já no carrinho — é como "Vendido" vira venda de verdade, com preço, margem e lucro no dashboard. */
@@ -88,8 +88,31 @@ export function AparelhoCard({ aparelho, diasAlerta, onAlterarStatus, onVender, 
 
       {(aparelho.status === 'vendido' || aparelho.status === 'devolvido') && aparelho.precoVenda != null && (
         <div className="mt-3 border-t border-slate-100 pt-3 text-sm">
-          <p className="text-xs text-slate-400">Vendido por</p>
-          <p className="font-medium tabular-nums text-profit">{formatBRL(aparelho.precoVenda)}</p>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <p className="text-xs text-slate-400">Vendido por</p>
+              <p className="font-medium tabular-nums text-profit">{formatBRL(aparelho.precoVenda)}</p>
+            </div>
+            {aparelho.status === 'vendido' &&
+              (() => {
+                const custo = aparelho.custoNaVenda ?? custoTotalAparelho(aparelho).toNumber()
+                const lucro = Math.round((aparelho.precoVenda - custo) * 100) / 100
+                const margem = aparelho.precoVenda > 0 ? (lucro / aparelho.precoVenda) * 100 : null
+                return (
+                  <div>
+                    <p className="text-xs text-slate-400">Lucro</p>
+                    <p className={`font-semibold tabular-nums ${lucro < 0 ? 'text-loss' : 'text-profit'}`}>
+                      {formatBRL(lucro)}
+                      {margem !== null && (
+                        <span className="ml-1 text-xs font-medium text-slate-500">
+                          ({margem.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%)
+                        </span>
+                      )}
+                    </p>
+                  </div>
+                )
+              })()}
+          </div>
         </div>
       )}
 
