@@ -34,11 +34,15 @@ const ClientesPage = lazy(() => import('./pages/ClientesPage').then((m) => ({ de
 const ConfiguracoesPage = lazy(() =>
   import('./pages/ConfiguracoesPage').then((m) => ({ default: m.ConfiguracoesPage })),
 )
-const CatalogoPublicoPage = lazy(() =>
-  import('./pages/CatalogoPublicoPage').then((m) => ({ default: m.CatalogoPublicoPage })),
-)
 const RendaPage = lazy(() => import('./pages/RendaPage').then((m) => ({ default: m.RendaPage })))
 const MesadaPage = lazy(() => import('./pages/MesadaPage').then((m) => ({ default: m.MesadaPage })))
+// Loja do cliente (link da bio): carrega à parte, sem o peso do painel.
+const LojaLayout = lazy(() => import('./loja/paginas/LojaLayout').then((m) => ({ default: m.LojaLayout })))
+const LojaInicio = lazy(() => import('./loja/paginas/LojaInicio').then((m) => ({ default: m.LojaInicio })))
+const LojaAparelho = lazy(() => import('./loja/paginas/LojaAparelho').then((m) => ({ default: m.LojaAparelho })))
+const LojaComoComprar = lazy(() => import('./loja/paginas/LojaTextos').then((m) => ({ default: m.LojaComoComprar })))
+const LojaNaoEncontrada = lazy(() => import('./loja/paginas/LojaTextos').then((m) => ({ default: m.LojaNaoEncontrada })))
+const LojaPrivacidade = lazy(() => import('./loja/paginas/LojaPrivacidade').then((m) => ({ default: m.LojaPrivacidade })))
 const InvestimentosPage = lazy(() =>
   import('./pages/InvestimentosPage').then((m) => ({ default: m.InvestimentosPage })),
 )
@@ -51,7 +55,15 @@ function App() {
         <Suspense fallback={<LoadingSpinner />}>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
-            <Route path="/catalogo/:lojaId" element={<CatalogoPublicoPage />} />
+            {/* O catálogo antigo virou a loja do cliente: link velho leva para lá. */}
+            <Route path="/catalogo/:lojaId" element={<Navigate to="/loja" replace />} />
+            <Route path="/loja" element={<LojaLayout />}>
+              <Route index element={<LojaInicio />} />
+              <Route path="aparelho/:slug" element={<LojaAparelho />} />
+              <Route path="como-comprar" element={<LojaComoComprar />} />
+              <Route path="privacidade" element={<LojaPrivacidade />} />
+              <Route path="*" element={<LojaNaoEncontrada />} />
+            </Route>
             <Route element={<ProtectedRoute />}>
               <Route element={<Layout />}>
                 <Route path="/" element={<DashboardPage />} />

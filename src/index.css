@@ -31,6 +31,14 @@
   --color-creme: #f9f7f2;
   --color-papel: #fffefb;
 
+  /* Tons da loja do cliente (os mesmos do site, contraste conferido) */
+  --color-suave: #5f5d58;
+  --color-vitrine: #f1eee7;
+  --color-linha: #e3dfd6;
+  --color-linha-forte: #cfcabf;
+  --color-alerta: #8a3b14;
+  --color-ok: #2f5d3a;
+
   /* Dinheiro: mesmos tons do site */
   --color-profit: #2f5d3a;
   --color-loss: #a3361a;
@@ -84,4 +92,12 @@ body {
 
 .safe-bottom {
   padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* Loja do cliente: rolagem lateral sem barra (fileira de modelos, galeria) */
+.sem-barra {
+  scrollbar-width: none;
+}
+.sem-barra::-webkit-scrollbar {
+  display: none;
 }
