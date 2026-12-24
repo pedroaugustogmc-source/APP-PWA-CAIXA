@@ -90,7 +90,7 @@ const botaoPrincipal =
 
 /* ---------- Simulador de parcelas ---------- */
 
-function SimuladorParcelas() {
+export function SimuladorParcelas() {
   const { config, carregando, dono } = useVitrine(false)
   const [precoTexto, setPrecoTexto] = useState('')
   const [aparelho, setAparelho] = useState('')
@@ -201,7 +201,7 @@ function SimuladorParcelas() {
 
 /* ---------- Restrição de IMEI ---------- */
 
-function ConsultaImei() {
+export function ConsultaImei() {
   const [imei, setImei] = useState('')
   const [aviso, setAviso] = useState<string | null>(null)
   const digitos = soDigitos(imei)
@@ -252,7 +252,8 @@ function dataCurta(iso: string): string {
   return m ? `${m[3]}/${m[2]}` : iso
 }
 
-function ComprovanteVenda() {
+/** Também usado na página Loja › Nota fiscal (pedido do Pedro, 24/12/2026). */
+export function ComprovanteVenda() {
   const { vendas, loading } = useVendas()
   const { clientes } = useClientes()
   const [vendaId, setVendaId] = useState('')

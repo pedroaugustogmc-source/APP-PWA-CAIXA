@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { Marca } from './Marca'
 import { useAuth } from '../hooks/useAuth'
@@ -35,8 +36,16 @@ export function Layout() {
 
 function LayoutComAvisos() {
   const { signOut } = useAuth()
-  const { importantes } = useAvisos()
+  const { importantes, recarregar } = useAvisos()
   const { pathname } = useLocation()
+  // Toda vez que troca de tela, o sino relê os avisos (no máximo a cada 5 s): o que você
+  // acabou de fazer em outra tela (pagar conta, vender, publicar) já some do número na hora.
+  const ultimaLeitura = useRef(Date.now())
+  useEffect(() => {
+    if (Date.now() - ultimaLeitura.current < 5_000) return
+    ultimaLeitura.current = Date.now()
+    void recarregar()
+  }, [pathname, recarregar])
 
   return (
     <div className="flex min-h-[100dvh] flex-col bg-slate-50">
