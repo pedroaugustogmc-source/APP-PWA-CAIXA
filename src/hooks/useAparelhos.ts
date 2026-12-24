@@ -74,7 +74,7 @@ export function useAparelhos() {
 
   /** Preço real de venda (registrado em venda_itens pelo RPC concluir_venda) — pega o mais recente se o aparelho já foi vendido mais de uma vez (ex.: devolvido e revendido). */
   function precoVendaMaisRecente(vendaItens: AparelhoRow['venda_itens']): number | null {
-    const maisRecente = [...vendaItens].sort((a, b) => b.created_at.localeCompare(a.created_at)).at(0)
+    const maisRecente = [...(vendaItens ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at)).at(0)
     return maisRecente?.preco_unitario ?? null
   }
 
