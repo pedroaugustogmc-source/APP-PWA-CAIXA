@@ -28,6 +28,8 @@ export interface EstoqueResumo {
   custos_extras: { label: string; valor: number }[]
   preco_sugerido: number | null
   data_compra: string
+  /** Vendas registradas deste aparelho (preço e custo do momento da venda): o lucro de verdade do vendido. */
+  venda_itens?: { preco_unitario: number; custo_unitario_snapshot: number | null; created_at: string }[] | null
 }
 
 export interface Resultado {
@@ -125,7 +127,7 @@ export async function lerPainelVitrine(lojaId: string): Promise<PainelVitrine> {
   if (aparelhos.length) {
     const { data } = await supabase
       .from('aparelhos')
-      .select('id, nome, status, custo_compra, custos_extras, preco_sugerido, data_compra')
+      .select('id, nome, status, custo_compra, custos_extras, preco_sugerido, data_compra, venda_itens(preco_unitario, custo_unitario_snapshot, created_at)')
       .in(
         'id',
         aparelhos.map((a) => a.aparelho_id),
