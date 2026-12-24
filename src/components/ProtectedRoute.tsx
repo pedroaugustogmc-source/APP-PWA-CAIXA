@@ -1,11 +1,23 @@
-import { Navigate, Outlet } from 'react-router-dom'
+import { Navigate, Outlet, useLocation } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { LoadingSpinner } from './LoadingSpinner'
 import { Button } from './Button'
 import { EscolherLojaScreen } from './EscolherLojaScreen'
 
+function appInstalado(): boolean {
+  try {
+    return (
+      window.matchMedia('(display-mode: standalone)').matches ||
+      (navigator as Navigator & { standalone?: boolean }).standalone === true
+    )
+  } catch {
+    return false
+  }
+}
+
 export function ProtectedRoute() {
   const { session, loading, lojaStatus, tentarNovamenteLoja } = useAuth()
+  const { pathname, search } = useLocation()
 
   if (loading) {
     return (
@@ -14,7 +26,9 @@ export function ProtectedRoute() {
       </div>
     )
   }
-  if (!session) return <Navigate to="/login" replace />
+  // Endereço principal sem ninguém logado = cliente vindo do link da bio: vai para a loja.
+  // No app instalado (ícone na tela do celular) continua indo para o login do lojista.
+  if (!session) return <Navigate to={pathname === '/' && !appInstalado() ? `/loja${search}` : '/login'} replace />
 
   if (lojaStatus === 'preparando' || lojaStatus === 'ociosa') {
     return (

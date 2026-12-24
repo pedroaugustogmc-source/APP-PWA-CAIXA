@@ -1,4 +1,4 @@
-import { NavLink, Outlet } from 'react-router-dom'
+import { Link, NavLink, Outlet } from 'react-router-dom'
 import { Marca } from './Marca'
 import { useAuth } from '../hooks/useAuth'
 import { IconCart, IconHome, IconSettings, IconTag, IconWallet } from './icons'
@@ -25,6 +25,12 @@ export function Layout() {
         </div>
         <div className="flex items-center gap-3">
           <SyncStatusBadge />
+          <Link
+            to="/loja"
+            className="inline-flex min-h-9 items-center rounded-full border border-slate-300 px-3 text-xs font-semibold text-slate-700 transition-colors hover:border-slate-400 hover:bg-slate-50"
+          >
+            Ver loja
+          </Link>
           <button
             type="button"
             onClick={signOut}

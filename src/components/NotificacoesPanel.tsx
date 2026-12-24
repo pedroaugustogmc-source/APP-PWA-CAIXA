@@ -20,7 +20,7 @@ export function NotificacoesPanel() {
     <Card>
       <CardLabel>Notificações</CardLabel>
       <p className="mb-3 text-sm text-slate-600">
-        Receba avisos no celular sobre contas a pagar vencendo e itens parados em estoque, mesmo com o app fechado.
+        Receba avisos no celular às 9h, mesmo com o app fechado: no dia de pagar uma conta (e 3 dias antes), no dia de receber de alguém, quando algo atrasar e quando um aparelho ficar parado no estoque.
       </p>
 
       {suporte === 'nao_suportado' && (

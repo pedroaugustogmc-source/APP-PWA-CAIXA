@@ -1,16 +1,12 @@
 import { useState } from 'react'
-import { useLojaMembros } from '../hooks/useLojaMembros'
 import { Card, CardLabel } from './Card'
 import { IconShare } from './icons'
 
 export function CatalogoPublicoLink() {
-  const { membros, loading } = useLojaMembros()
   const [copiado, setCopiado] = useState(false)
 
-  const lojaId = membros[0]?.loja_id
-  if (loading || !lojaId) return null
-
-  const link = `${window.location.origin}/catalogo/${lojaId}`
+  // A loja do cliente mora no mesmo app. ?ref=bio conta de onde veio a visita (Vitrine › números).
+  const link = `${window.location.origin}/loja?ref=bio`
 
   async function copiarLink() {
     try {
@@ -25,10 +21,10 @@ export function CatalogoPublicoLink() {
   return (
     <Card as="section">
       <CardLabel>
-        <IconShare className="h-4 w-4" /> Catálogo público
+        <IconShare className="h-4 w-4" /> Link da loja para a bio
       </CardLabel>
       <p className="mb-3 text-xs text-slate-500">
-        Link de vitrine, sem login: mostra só os aparelhos com preço preenchido no cadastro. Compartilhe nas redes ou com clientes.
+        Coloque este link na bio do Instagram. O cliente vê só a loja: os aparelhos publicados na Vitrine, sem custo, IMEI ou qualquer dado do painel.
       </p>
       <div className="flex gap-2">
         <input readOnly value={link} className="min-w-0 flex-1 truncate rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600" />
