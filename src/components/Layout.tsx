@@ -5,6 +5,9 @@ import { useAuth } from '../hooks/useAuth'
 import { IconBell, IconCart, IconHome, IconSettings, IconStore, IconTag, IconWallet } from './icons'
 import { AvisosProvider, useAvisos } from '../hooks/useAvisos'
 import { SyncStatusBadge } from './SyncStatusBadge'
+import { esconderDosBuscadores } from '../lib/acessoPainel'
+import { sincronizarIdentidade } from '../lib/identidadeVisual'
+import { lerLojaAtual } from '../lib/vitrineApi'
 
 const TABS = [
   { to: '/', label: 'Início', Icon: IconHome },
@@ -41,6 +44,15 @@ function LayoutComAvisos() {
   const { pathname } = useLocation()
   // Toda vez que troca de tela, o sino relê os avisos (no máximo a cada 5 s): o que você
   // acabou de fazer em outra tela (pagar conta, vender, publicar) já some do número na hora.
+  useEffect(() => esconderDosBuscadores(), [])
+  // Cores e logo da loja: busca no banco ao abrir o painel (a cópia do aparelho já foi aplicada).
+  useEffect(() => {
+    void lerLojaAtual()
+      .then(({ lojaId }) => {
+        if (lojaId) void sincronizarIdentidade(lojaId)
+      })
+      .catch(() => {})
+  }, [])
   const ultimaLeitura = useRef(Date.now())
   useEffect(() => {
     if (Date.now() - ultimaLeitura.current < 5_000) return
@@ -50,7 +62,12 @@ function LayoutComAvisos() {
 
   return (
     <div className="flex min-h-[100dvh] flex-col bg-slate-50">
-      <header className="sticky top-0 z-40 flex items-center justify-between border-b border-slate-200 bg-white/80 px-4 py-3 backdrop-blur-sm">
+      {/* No app instalado no iPhone a tela vai até em cima (atrás do relógio e da bateria): a barra
+          desce o tamanho dessa área para o logo, o "Ver loja" e o "Sair" nunca ficarem escondidos. */}
+      <header
+        data-barra-topo
+        className="sticky top-0 z-40 flex items-center justify-between border-b border-slate-200 bg-white/90 px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-sm"
+      >
         <div className="flex items-center gap-2">
           <h1 aria-label="PhoneItz">
             <Marca />

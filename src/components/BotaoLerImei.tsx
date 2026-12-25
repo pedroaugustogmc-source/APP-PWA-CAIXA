@@ -11,8 +11,11 @@ function IconeCamera() {
   )
 }
 
-/** Botão "Ler pela câmera" ao lado do campo de IMEI. */
-export function BotaoLerImei({ titulo = 'Ler o IMEI', aoLer }: { titulo?: string; aoLer: (imei: string) => void }) {
+/**
+ * Botão que abre a câmera para ler o IMEI (número ou código de barras).
+ * largo: botão inteiro embaixo do campo (pedido do Pedro, 24/12/2026); senão, botão pequeno ao lado.
+ */
+export function BotaoLerImei({ titulo = 'Ler o IMEI', aoLer, largo = false, rotulo }: { titulo?: string; aoLer: (imei: string) => void; largo?: boolean; rotulo?: string }) {
   const [aberto, setAberto] = useState(false)
   const lido = useCallback(
     (imei: string) => {
@@ -26,9 +29,14 @@ export function BotaoLerImei({ titulo = 'Ler o IMEI', aoLer }: { titulo?: string
       <button
         type="button"
         onClick={() => setAberto(true)}
-        className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-linha-forte bg-papel px-3 text-[13px] font-medium text-grafite hover:border-grafite"
+        data-botao-camera={largo ? 'largo' : 'pequeno'}
+        className={
+          largo
+            ? 'flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-linha-forte bg-vitrine/60 px-4 text-[14.5px] font-medium text-grafite transition-colors hover:border-grafite hover:bg-vitrine'
+            : 'inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full border border-linha-forte bg-papel px-3 text-[13px] font-medium text-grafite hover:border-grafite'
+        }
       >
-        <IconeCamera /> Ler pela câmera
+        <IconeCamera /> {rotulo ?? (largo ? 'Ler o IMEI pela câmera' : 'Ler pela câmera')}
       </button>
       {aberto && (
         <Suspense fallback={null}>

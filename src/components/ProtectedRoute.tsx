@@ -4,17 +4,7 @@ import { LoadingSpinner } from './LoadingSpinner'
 import { Button } from './Button'
 import { EscolherLojaScreen } from './EscolherLojaScreen'
 import { PortaoSeguranca } from './PortaoSeguranca'
-
-function appInstalado(): boolean {
-  try {
-    return (
-      window.matchMedia('(display-mode: standalone)').matches ||
-      (navigator as Navigator & { standalone?: boolean }).standalone === true
-    )
-  } catch {
-    return false
-  }
-}
+import { destinoSemLogin, marcarAparelhoDoLojista, ROTA_LOGIN_PAINEL } from '../lib/acessoPainel'
 
 export function ProtectedRoute() {
   const { session, loading, lojaStatus, tentarNovamenteLoja, signOut } = useAuth()
@@ -28,15 +18,16 @@ export function ProtectedRoute() {
       </div>
     )
   }
-  // Endereço principal sem ninguém logado = cliente vindo do link da bio: vai para a loja.
-  // No app instalado (ícone na tela do celular) continua indo para o login do lojista.
-  if (!session) return <Navigate to={pathname === '/' && !appInstalado() ? `/loja${search}` : '/login'} replace />
+  // Sem ninguém logado, o painel não se revela: o cliente cai na loja. Só no aparelho em que o
+  // Pedro já entrou vai para o login (/paineladmin). Pedido do Pedro, 24/12/2026.
+  if (!session) return <Navigate to={destinoSemLogin(pathname, search)} replace />
+  marcarAparelhoDoLojista()
 
   return (
     <PortaoSeguranca
       session={session}
       aoSair={() => {
-        void signOut().then(() => navigate('/login', { replace: true }))
+        void signOut().then(() => navigate(ROTA_LOGIN_PAINEL, { replace: true }))
       }}
     >
       <ConteudoDaLoja lojaStatus={lojaStatus} tentarNovamenteLoja={tentarNovamenteLoja} />

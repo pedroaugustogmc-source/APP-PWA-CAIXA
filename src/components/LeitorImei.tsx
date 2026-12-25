@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from './Button'
-import { imeiDoTexto } from '../lib/imeiCamera'
+import { ConfirmacaoDeLeitura, imeiDoTexto, imeiDoTextoLido } from '../lib/imeiCamera'
 
 function mensagemDaCamera(e: unknown): string {
   const nome = e instanceof DOMException ? e.name : e instanceof Error ? e.message : ''
@@ -15,22 +15,38 @@ function mensagemDaCamera(e: unknown): string {
 }
 
 /**
- * Lê o IMEI pelo código de barras (etiqueta da caixa do iPhone ou tela *#06# no Android).
- * Só aceita número de IMEI com dígito verificador certo.
+ * Lê o IMEI pela câmera de dois jeitos ao mesmo tempo:
+ * - o NÚMERO escrito (tela "Sobre" ou *#06# do iPhone, etiqueta da caixa), pelo leitor de texto;
+ * - o código de barras (etiqueta da caixa, *#06# no Android).
+ * Só aceita IMEI com dígito verificador certo; o número escrito precisa sair igual em duas leituras.
  */
 export default function LeitorImei({ titulo, aoLer, aoFechar }: { titulo: string; aoLer: (imei: string) => void; aoFechar: () => void }) {
   const video = useRef<HTMLVideoElement>(null)
   const [erro, setErro] = useState<string | null>(null)
   const [dica, setDica] = useState<string | null>(null)
   const [abrindo, setAbrindo] = useState(true)
+  const [lendoNumero, setLendoNumero] = useState(false)
 
   useEffect(() => {
     let vivo = true
     let fluxo: MediaStream | null = null
     let timer = 0
+    let timerTexto = 0
     const parar = () => {
       window.clearTimeout(timer)
+      window.clearTimeout(timerTexto)
       fluxo?.getTracks().forEach((t) => t.stop())
+    }
+    const achou = (imei: string) => {
+      if (!vivo) return
+      vivo = false
+      try {
+        navigator.vibrate?.(60)
+      } catch {
+        /* sem vibração */
+      }
+      parar()
+      aoLer(imei)
     }
     void (async () => {
       try {
@@ -70,14 +86,7 @@ export default function LeitorImei({ titulo, aoLer, aoFechar }: { titulo: string
               const resultado = leitor.decodeWithState(new Z.BinaryBitmap(new Z.HybridBinarizer(fonte)))
               const imei = imeiDoTexto(resultado.getText())
               if (imei) {
-                vivo = false
-                try {
-                  navigator.vibrate?.(60)
-                } catch {
-                  /* sem vibração */
-                }
-                parar()
-                aoLer(imei)
+                achou(imei)
                 return
               }
               setDica('Esse código não é o IMEI. Aponte para o código que tem "IMEI" escrito do lado.')
@@ -88,6 +97,42 @@ export default function LeitorImei({ titulo, aoLer, aoFechar }: { titulo: string
           timer = window.setTimeout(tentar, 180)
         }
         tentar()
+
+        // Ao mesmo tempo, lê o número escrito na faixa do meio da imagem (onde fica o retângulo).
+        const confirmar = new ConfirmacaoDeLeitura()
+        const recorte = document.createElement('canvas')
+        const rctx = recorte.getContext('2d', { willReadFrequently: true })
+        void (async () => {
+          if (!rctx) return
+          try {
+            const { lerTexto } = await import('../lib/leitorTexto')
+            if (!vivo) return
+            setLendoNumero(true)
+            while (vivo) {
+              const w = el.videoWidth
+              const h = el.videoHeight
+              if (w && h) {
+                const cw = Math.round(w * 0.9)
+                const ch = Math.round(h * 0.34)
+                const escala = Math.min(2, 1600 / cw)
+                recorte.width = Math.round(cw * escala)
+                recorte.height = Math.round(ch * escala)
+                rctx.drawImage(el, Math.round((w - cw) / 2), Math.round((h - ch) / 2), cw, ch, 0, 0, recorte.width, recorte.height)
+                const imei = confirmar.ver(imeiDoTextoLido(await lerTexto(recorte)))
+                if (imei) {
+                  achou(imei)
+                  return
+                }
+              }
+              await new Promise<void>((pronto) => {
+                timerTexto = window.setTimeout(pronto, 250)
+              })
+            }
+          } catch {
+            // Leitor de texto indisponível neste aparelho: segue só com o código de barras.
+            if (vivo) setLendoNumero(false)
+          }
+        })()
       } catch (e) {
         parar()
         if (vivo) {
@@ -99,6 +144,7 @@ export default function LeitorImei({ titulo, aoLer, aoFechar }: { titulo: string
     return () => {
       vivo = false
       parar()
+      void import('../lib/leitorTexto').then((m) => m.encerrarLeitorTexto()).catch(() => {})
     }
   }, [aoLer])
 
@@ -126,8 +172,13 @@ export default function LeitorImei({ titulo, aoLer, aoFechar }: { titulo: string
       <div className="space-y-2 px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-4">
         <p className="text-[13.5px] leading-snug text-creme/80">
           {dica ??
-            'Caixa do iPhone: etiqueta de trás, no código ao lado de "IMEI". Android: disque *#06# e aponte para a tela. No iPhone, o *#06# mostra só o número: aí é melhor digitar.'}
+            'Deixe o número do IMEI dentro do retângulo. No iPhone: Ajustes › Geral › Sobre, ou disque *#06#. Na caixa: etiqueta de trás, ao lado de "IMEI".'}
         </p>
+        {!erro && !abrindo && (
+          <p className="text-[12.5px] text-creme/60" data-lendo-numero={lendoNumero ? 'sim' : 'nao'}>
+            {lendoNumero ? 'Lendo o número e o código de barras…' : 'Lendo o código de barras… (preparando a leitura do número)'}
+          </p>
+        )}
         <Button variant="secondary" fullWidth onClick={aoFechar}>
           Digitar o IMEI
         </Button>
