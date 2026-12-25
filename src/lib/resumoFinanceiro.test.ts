@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { caixaAtual, dinheiroParado, divisaoDoLucro, mesVizinho, nomeDoMes, reservaGarantia, resumoDoMes, totalFixasPorMes, type EntradaFinanceiro } from './resumoFinanceiro'
+import { caixaAtual, caixaNoComecoDoDia, diaPrimeiro, dinheiroParado, divisaoDoLucro, mesVizinho, nomeDoMes, reservaGarantia, resumoDoMes, totalFixasPorMes, type EntradaFinanceiro } from './resumoFinanceiro'
 import Decimal from 'decimal.js'
 import type { Aparelho, ContaPagar, VendaCompleta } from '../types/domain'
 
@@ -66,6 +66,26 @@ describe('caixa', () => {
   it('caixa inicial + entradas − saídas − retiradas', () => {
     const c = caixaAtual({ ...base, config: { caixa_inicial: 15000, caixa_inicial_data: '2026-12-01' } }, '2026-12-24')!
     expect(c.saldo.toNumber()).toBe(15000 + 5800 - 4500 - 550 - 300)
+  })
+})
+
+describe('caixa a partir do dia 1º', () => {
+  const comCaixa = { ...base, config: { caixa_inicial: 10000, caixa_inicial_data: '2026-11-01' } }
+  it('diaPrimeiro leva qualquer data para o dia 1º do mês', () => {
+    expect(diaPrimeiro('2026-12-24')).toBe('2026-12-01')
+    expect(diaPrimeiro('2027-01-01')).toBe('2027-01-01')
+  })
+  it('no próprio dia informado, o saldo é o informado', () => {
+    expect(caixaNoComecoDoDia(comCaixa, '2026-11-01')!.toNumber()).toBe(10000)
+  })
+  it('no dia 1º do mês seguinte, soma tudo o que entrou e saiu no mês anterior', () => {
+    const dia1 = caixaNoComecoDoDia(comCaixa, '2026-12-01')!
+    expect(dia1.toNumber()).toBe(caixaAtual(comCaixa, '2026-11-30')!.saldo.toNumber())
+    expect(dia1.toNumber()).not.toBe(10000)
+  })
+  it('antes do saldo informado, não inventa número', () => {
+    expect(caixaNoComecoDoDia(comCaixa, '2026-10-01')).toBeNull()
+    expect(caixaNoComecoDoDia(base, '2026-12-01')).toBeNull()
   })
 })
 

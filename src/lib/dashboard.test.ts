@@ -259,6 +259,22 @@ describe('kpiMargemPorModelo', () => {
   })
 })
 
+describe('kpiMargemPorModelo junta o mesmo modelo escrito diferente', () => {
+  it('"IPHONE 14", "iPhone 14" e "iPhone 14 Preto" + "Normal" viram uma linha', () => {
+    const vendas = [
+      venda({ data_venda: '2026-01-20', itens: [{ ...itemAparelhoVendido, aparelho: aparelho({ nome: 'IPHONE 14', modelo: 'IPHONE 14' }), preco_unitario: 2000, custo_unitario_snapshot: 1800 }] }),
+      venda({ id: 'v2', data_venda: '2026-01-10', itens: [{ ...itemAparelhoVendido, aparelho: aparelho({ nome: 'iPhone 14 Preto', modelo: 'Normal' }), preco_unitario: 2000, custo_unitario_snapshot: 1600 }] }),
+      venda({ id: 'v3', data_venda: '2026-01-05', itens: [{ ...itemAparelhoVendido, aparelho: aparelho({ nome: 'x', modelo: 'iPhone 14' }), preco_unitario: 2000, custo_unitario_snapshot: 1700 }] }),
+      venda({ id: 'v4', data_venda: '2026-01-04', itens: [{ ...itemAparelhoVendido, aparelho: aparelho({ nome: 'IPHONE 14 PRO MAX', modelo: 'Pro Max' }), preco_unitario: 4000, custo_unitario_snapshot: 3600 }] }),
+    ]
+    const ranking = kpiMargemPorModelo(vendas)
+    expect(ranking.map((r) => r.nome)).toEqual(['iPhone 14', 'iPhone 14 Pro Max'])
+    expect(ranking[0]!.quantidade).toBe(3)
+    expect(ranking[0]!.margem_media).toBeCloseTo((0.1 + 0.2 + 0.15) / 3)
+    expect(ranking[0]!.ultima_venda).toBe('2026-01-20')
+  })
+})
+
 describe('kpiAparelhosParados', () => {
   it('usa o prazo planejado do próprio aparelho quando definido', () => {
     const parado = aparelho({ id: 'a1', data_compra: '2026-01-01', dias_planejados: 5 })

@@ -155,7 +155,7 @@ export async function gerarRelatorioFinanceiro(dados: { entrada: EntradaFinancei
 
         <Text style={s.secao} minPresenceAhead={60}>Lucro do mês</Text>
         <View style={s.bloco}>
-          <Linha a={`Lucro das vendas (${mes.qtdVendas} ${mes.qtdVendas === 1 ? 'venda' : 'vendas'}, ${mes.aparelhosVendidos} ${mes.aparelhosVendidos === 1 ? 'aparelho' : 'aparelhos'}), já sem custo, taxas e comissão`} b={r$(mes.lucroVendas)} />
+          <Linha a={`Lucro bruto das vendas (${mes.qtdVendas} ${mes.qtdVendas === 1 ? 'venda' : 'vendas'}, ${mes.aparelhosVendidos} ${mes.aparelhosVendidos === 1 ? 'aparelho' : 'aparelhos'}), já sem custo, taxas e comissão`} b={r$(mes.lucroVendas)} />
           <Linha a="Despesas pagas no mês" b={menos(mes.despesas)} />
           <View style={s.total}><Text>Lucro líquido</Text><Text>{r$(mes.lucroLiquido)}</Text></View>
         </View>

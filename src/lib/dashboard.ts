@@ -2,6 +2,7 @@ import type Decimal from 'decimal.js'
 import { calcularMargemVenda, custoTotalAparelho, diasEntre, todayISO } from './calculations'
 import { somar, toMoney } from './money'
 import type { Acessorio, Aparelho, VendaCompleta } from '../types/domain'
+import { modeloDoAparelho } from './integracoes'
 
 /**
  * KPIs do dashboard, todos derivados aqui a partir de vendas/aparelhos —
@@ -159,8 +160,12 @@ export function kpiMargemPorModelo(vendas: VendaCompleta[]): MargemPorModelo[] {
     if (venda.status !== 'concluida') continue
     for (const item of venda.itens) {
       if (toMoney(item.preco_unitario).isZero()) continue
-      const nome = item.aparelho?.modelo ?? item.acessorio?.nome ?? 'Item removido'
-      const key = item.aparelho ? `aparelho:${nome}` : `acessorio:${nome}`
+      // Mesmo modelo escrito de jeitos diferentes ("IPHONE 14", "iPhone 14", "iPhone 14 Preto" + "Normal")
+      // vira uma linha só (pedido do Pedro, 24/12/2026: a lista estava grande e repetida).
+      const nome = item.aparelho
+        ? modeloDoAparelho(item.aparelho) || 'Aparelho sem modelo'
+        : (item.acessorio?.nome ?? 'Item removido').trim()
+      const key = `${item.aparelho ? 'aparelho' : 'acessorio'}:${nome.toLocaleLowerCase('pt-BR')}`
       const margemPct = toMoney(item.preco_unitario).minus(item.custo_unitario_snapshot).dividedBy(item.preco_unitario).toNumber()
       const grupo = grupos.get(key) ?? { nome, margens: [], ultima: '', ultimaCriada: '' }
       grupo.margens.push(margemPct)

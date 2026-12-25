@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { imeiDoTexto, imeiRepetido, modeloDoCatalogo, sugerirModeloPeloImei } from './imeiCamera'
+import { ConfirmacaoDeLeitura, imeiDoTexto, imeiDoTextoLido, imeiRepetido, modeloDoCatalogo, sugerirModeloPeloImei } from './imeiCamera'
 
 describe('IMEI pela câmera', () => {
   it('acha o IMEI válido no que o código de barras leu', () => {
@@ -32,3 +32,42 @@ describe('IMEI pela câmera', () => {
     expect(imeiRepetido('490154203237518', conhecidos, 'a')).toBeNull()
   })
 })
+
+describe('imeiDoTextoLido (número lido pela câmera)', () => {
+  it('lê o IMEI escrito em blocos, como na tela do iPhone', () => {
+    expect(imeiDoTextoLido('IMEI 35 693803 564380 9')).toBe('356938035643809')
+    expect(imeiDoTextoLido('IMEI: 356938035643809')).toBe('356938035643809')
+  })
+  it('acha o IMEI no meio de outras linhas', () => {
+    expect(imeiDoTextoLido('Device Info\nEID 89049032004008882600012345678901\nIMEI 35 693803 564380 9\nMEID 35693803564380')).toBe('356938035643809')
+  })
+  it('troca a letra O por zero, que é erro comum da leitura', () => {
+    expect(imeiDoTextoLido('IMEI 356938O35643809')).toBe('356938035643809')
+  })
+  it('não aceita número com dígito verificador errado', () => {
+    expect(imeiDoTextoLido('IMEI 35 693803 564380 8')).toBeNull()
+  })
+  it('não recorta 15 números de dentro de uma sequência maior', () => {
+    expect(imeiDoTextoLido('89049032004008882600012345678901')).toBeNull()
+    expect(imeiDoTextoLido('1356938035643809')).toBeNull()
+  })
+  it('não junta números de linhas diferentes', () => {
+    expect(imeiDoTextoLido('35 693803\n564380 9')).toBeNull()
+  })
+})
+
+describe('ConfirmacaoDeLeitura', () => {
+  it('só confirma quando o mesmo número aparece duas vezes seguidas', () => {
+    const c = new ConfirmacaoDeLeitura()
+    expect(c.ver('356938035643809')).toBeNull()
+    expect(c.ver('356938035643809')).toBe('356938035643809')
+  })
+  it('número diferente recomeça a conferência', () => {
+    const c = new ConfirmacaoDeLeitura()
+    expect(c.ver('356938035643809')).toBeNull()
+    expect(c.ver('490154203237518')).toBeNull()
+    expect(c.ver(null)).toBeNull()
+    expect(c.ver('490154203237518')).toBe('490154203237518')
+  })
+})
+

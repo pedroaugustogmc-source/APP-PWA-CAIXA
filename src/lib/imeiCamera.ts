@@ -17,6 +17,39 @@ export function imeiDoTexto(texto: string): string | null {
   return null
 }
 
+/**
+ * Acha o IMEI no texto que a câmera LEU (número escrito na tela ou na etiqueta), linha por linha.
+ * Mais rígido que o do código de barras: só aceita 15 números em blocos inteiros da mesma linha
+ * ("35 693803 564380 9" ou "356938035643809"), com o dígito verificador certo. Nunca recorta
+ * 15 números do meio de uma sequência maior, que é onde a leitura de texto inventa número.
+ */
+export function imeiDoTextoLido(texto: string): string | null {
+  const achados: string[] = []
+  for (const linha of texto.split(/\r?\n/)) {
+    const blocos = (linha.replace(/[Oo]/g, '0').match(/\d+/g) ?? []).filter((b) => b.length <= 15)
+    for (let i = 0; i < blocos.length; i++) {
+      let junto = ''
+      for (let j = i; j < blocos.length && junto.length < 15; j++) {
+        junto += blocos[j]
+        if (junto.length === 15 && imeiValido(junto)) achados.push(junto)
+      }
+    }
+  }
+  // Mais de um IMEI diferente na mesma imagem (ex.: IMEI e IMEI2 juntos): devolve o primeiro.
+  return achados[0] ?? null
+}
+
+/** A leitura de texto só vale quando o mesmo número aparece em duas leituras seguidas. */
+export class ConfirmacaoDeLeitura {
+  private ultimo: string | null = null
+  ver(imei: string | null): string | null {
+    if (!imei) return null
+    if (imei === this.ultimo) return imei
+    this.ultimo = imei
+    return null
+  }
+}
+
 export const tacDo = (imei: string) => imei.replace(/\D/g, '').slice(0, 8)
 
 export interface AparelhoConhecido {

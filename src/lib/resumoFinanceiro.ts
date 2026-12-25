@@ -101,6 +101,33 @@ export function caixaAtual(e: EntradaFinanceiro, hoje = todayISO()): CaixaAtual 
   return { inicial: ini, desde, entrou: fluxo.entrou, saiu: fluxo.saiu, retiradas, saldo: ini.plus(fluxo.saldo).minus(retiradas) }
 }
 
+/** Primeiro dia do mês de uma data (YYYY-MM-DD → YYYY-MM-01). O caixa sempre parte do dia 1º (pedido do Pedro, 24/12/2026). */
+export function diaPrimeiro(iso: string): string {
+  return `${iso.slice(0, 7)}-01`
+}
+
+/** Dia anterior (YYYY-MM-DD). */
+function diaAnterior(iso: string): string {
+  const [ano, mes, dia] = iso.split('-').map(Number)
+  const d = new Date(Date.UTC(ano!, mes! - 1, dia! - 1))
+  return d.toISOString().slice(0, 10)
+}
+
+/**
+ * Saldo do caixa no começo de um dia: o saldo informado mais tudo o que entrou e saiu antes desse dia.
+ * null se o caixa não foi informado ou se o dia é anterior ao saldo informado.
+ */
+export function caixaNoComecoDoDia(e: EntradaFinanceiro, dia: string): Decimal | null {
+  const inicial = e.config.caixa_inicial
+  const desde = e.config.caixa_inicial_data
+  if (inicial === null || inicial === undefined || !desde || dia < desde) return null
+  const ini = toMoney(inicial)
+  if (dia === desde) return ini
+  const periodo = { inicio: desde, fim: diaAnterior(dia) }
+  const fluxo = kpiFluxoCaixa(e.vendas, e.contasReceber, e.contasPagar, periodo, e.aparelhos)
+  return ini.plus(fluxo.saldo).minus(retiradasNo(e.retiradas, periodo))
+}
+
 export interface DivisaoLucro {
   reinvestir: Decimal
   bezerros: Decimal
