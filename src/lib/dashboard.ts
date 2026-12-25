@@ -199,3 +199,52 @@ export function kpiAparelhosParados(aparelhos: Aparelho[], diasLimitePadrao: num
     return diasEntre(a.data_compra, hojeISO) > limite
   })
 }
+
+export interface SemanaDoMes {
+  inicio: string
+  fim: string
+  lucro: number
+  vendas: number
+  atual: boolean
+}
+
+/**
+ * O lucro bruto do mês semana a semana (domingo a sábado, cortado no começo e no fim do mês): a soma
+ * das semanas dá exatamente o lucro do mês. Semanas que ainda não começaram ficam de fora, a não ser
+ * que já tenham venda lançada.
+ */
+export function semanasDoMes(vendas: VendaCompleta[], hojeISO = todayISO()): SemanaDoMes[] {
+  const mes = periodoMesAtual(hojeISO)
+  const ultimo = Number(mes.fim.slice(8, 10))
+  const prefixo = mes.inicio.slice(0, 8)
+  const semanas: SemanaDoMes[] = []
+  let dia = 1
+  while (dia <= ultimo) {
+    const inicio = `${prefixo}${String(dia).padStart(2, '0')}`
+    const diaDaSemana = new Date(`${inicio}T12:00:00`).getDay()
+    const fimDia = Math.min(ultimo, dia + (6 - diaDaSemana))
+    const fim = `${prefixo}${String(fimDia).padStart(2, '0')}`
+    const periodo = { inicio, fim }
+    const n = vendasNoPeriodo(vendas, periodo).length
+    if (inicio <= hojeISO || n > 0) {
+      semanas.push({ inicio, fim, lucro: kpiLucro(vendas, periodo).toNumber(), vendas: n, atual: hojeISO >= inicio && hojeISO <= fim })
+    }
+    dia = fimDia + 1
+  }
+  return semanas
+}
+
+/** Data da última venda concluída, ou null. */
+export function ultimaVendaConcluida(vendas: VendaCompleta[]): string | null {
+  let ultima: string | null = null
+  for (const v of vendas) if (v.status === 'concluida' && (!ultima || v.data_venda > ultima)) ultima = v.data_venda
+  return ultima
+}
+
+/** Quanto custaram os aparelhos e acessórios vendidos no período (vendas concluídas). */
+export function custoVendido(vendas: VendaCompleta[], periodo?: PeriodoFiltro): number {
+  return vendasNoPeriodo(vendas, periodo).reduce(
+    (t, v) => t + v.itens.reduce((s, i) => s + Number(i.custo_unitario_snapshot ?? 0) * (i.quantidade || 1), 0),
+    0,
+  )
+}
