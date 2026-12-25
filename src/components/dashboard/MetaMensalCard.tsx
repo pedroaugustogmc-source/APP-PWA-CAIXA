@@ -1,4 +1,5 @@
 import { formatBRL, formatPercent } from '../../lib/format'
+import { useValoresOcultos } from '../../hooks/useValoresOcultos'
 
 interface Props {
   lucroMes: number
@@ -8,13 +9,14 @@ interface Props {
 
 export function MetaMensalCard({ lucroMes, metaMensal, variacaoMesAnterior }: Props) {
   const progresso = metaMensal > 0 ? lucroMes / metaMensal : null
+  const { moeda } = useValoresOcultos()
 
   return (
     <div className="rounded-3xl bg-grafite p-5 text-creme">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-xs font-medium text-slate-400">Lucro bruto do mês</p>
-          <p className="mt-1 text-3xl font-bold tabular-nums">{formatBRL(lucroMes)}</p>
+          <p className="mt-1 text-3xl font-bold tabular-nums">{moeda(formatBRL(lucroMes))}</p>
         </div>
         {variacaoMesAnterior !== null && (
           <span
@@ -36,7 +38,7 @@ export function MetaMensalCard({ lucroMes, metaMensal, variacaoMesAnterior }: Pr
             />
           </div>
           <p className="mt-2 text-xs text-slate-400">
-            Meta de {formatBRL(metaMensal)} · {(progresso * 100).toFixed(0)}% alcançado
+            Meta de {moeda(formatBRL(metaMensal))} · {(progresso * 100).toFixed(0)}% alcançado
           </p>
         </>
       ) : (
