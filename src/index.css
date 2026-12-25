@@ -74,8 +74,9 @@ body,
 }
 
 body {
-  background-color: #f9f7f2;
-  color: #2c2d2b;
+  /* As cores vêm do tema (podem ser as da logo da loja, ver temaDaLogo.ts). */
+  background-color: var(--color-creme);
+  color: var(--color-grafite);
   font-family: var(--font-sans);
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -85,7 +86,7 @@ body {
 
 /* Indicador de foco só aparece pra quem navega por teclado — mouse/touch fica limpo. */
 :focus-visible {
-  outline: 2px solid #2c2d2b;
+  outline: 2px solid var(--color-grafite);
   outline-offset: 2px;
   border-radius: 2px;
 }

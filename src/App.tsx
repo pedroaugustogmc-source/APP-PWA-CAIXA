@@ -9,6 +9,7 @@ import { PwaUpdatePrompt } from './components/PwaUpdatePrompt'
 import { LoadingSpinner } from './components/LoadingSpinner'
 import { LoginPage } from './pages/LoginPage'
 import { NovaSenhaPage } from './pages/NovaSenhaPage'
+import { aparelhoDoLojista, ROTA_LOGIN_PAINEL } from './lib/acessoPainel'
 
 // Cada rota carrega sob demanda — só o bundle da tela acessada entra no download inicial.
 const DashboardPage = lazy(() => import('./pages/DashboardPage').then((m) => ({ default: m.DashboardPage })))
@@ -52,6 +53,11 @@ const LojaGarantiaTrocas = lazy(() => import('./loja/paginas/LojaTextos').then((
 const LojaNaoEncontrada = lazy(() => import('./loja/paginas/LojaTextos').then((m) => ({ default: m.LojaNaoEncontrada })))
 const LojaPrivacidade = lazy(() => import('./loja/paginas/LojaPrivacidade').then((m) => ({ default: m.LojaPrivacidade })))
 
+/** O endereço antigo /login não revela o painel: no aparelho do Pedro leva ao login novo, nos outros à loja. */
+function LoginAntigo() {
+  return <Navigate to={aparelhoDoLojista() ? ROTA_LOGIN_PAINEL : '/loja'} replace />
+}
+
 function App() {
   return (
     <BrowserRouter>
@@ -59,7 +65,10 @@ function App() {
         <IosInstallBanner />
         <Suspense fallback={<LoadingSpinner />}>
           <Routes>
-            <Route path="/login" element={<LoginPage />} />
+            {/* Login escondido: só por este endereço (pedido do Pedro, 24/12/2026). */}
+            <Route path={ROTA_LOGIN_PAINEL} element={<LoginPage />} />
+            <Route path="/painel-admin" element={<Navigate to={ROTA_LOGIN_PAINEL} replace />} />
+            <Route path="/login" element={<LoginAntigo />} />
             <Route path="/nova-senha" element={<NovaSenhaPage />} />
             {/* O catálogo antigo virou a loja do cliente: link velho leva para lá. */}
             <Route path="/catalogo/:lojaId" element={<Navigate to="/loja" replace />} />
