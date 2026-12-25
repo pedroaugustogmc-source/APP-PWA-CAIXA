@@ -22,6 +22,8 @@ import { centavosParaCampo, hojeNoBrasil, lerReais } from '../lib/vitrine'
 import {
   LIMITE_POR_APARELHO_PCT,
   caixaAtual,
+  caixaNoComecoDoDia,
+  diaPrimeiro,
   dinheiroParado,
   divisaoDoLucro,
   mesVizinho,
@@ -58,6 +60,7 @@ export function FinanceiroResumoPage() {
   )
   const mes = useMemo(() => resumoDoMes(entrada, periodo), [entrada, periodo])
   const caixa = useMemo(() => caixaAtual(entrada, hoje), [entrada, hoje])
+  const caixaDia1 = useMemo(() => caixaNoComecoDoDia(entrada, periodo.inicio), [entrada, periodo.inicio])
   const divisao = useMemo(() => divisaoDoLucro(mes.lucroLiquido, config), [mes, config])
   const garantia = useMemo(() => reservaGarantia(entrada, periodo, hoje), [entrada, periodo, hoje])
   const parado = useMemo(() => dinheiroParado(aparelhos, caixa, hoje), [aparelhos, caixa, hoje])
@@ -117,12 +120,16 @@ export function FinanceiroResumoPage() {
               <>
                 <p className="text-[13px] text-suave">Saldo de hoje</p>
                 <p className={`text-[30px] font-semibold tabular-nums leading-tight ${caixa.saldo.isNegative() ? 'text-loss' : 'text-grafite'}`}>{formatBRL(caixa.saldo)}</p>
-                <p className="mt-1 text-[13px] text-suave">
+                <div className="mt-3 flex items-baseline justify-between gap-3 rounded-2xl bg-vitrine px-3.5 py-2.5 text-[13.5px]" data-caixa-dia1>
+                  <span className="text-suave">No dia 1º de {nomeDoMes(periodo).split(' ')[0]}</span>
+                  <span className="font-medium tabular-nums text-grafite">{caixaDia1 ? formatBRL(caixaDia1) : 'antes do saldo informado'}</span>
+                </div>
+                <p className="mt-2 text-[12.5px] text-suave">
                   Começou com {formatBRL(caixa.inicial)} em {formatDate(caixa.desde)}. Tem que bater com o extrato da conta da loja.
                 </p>
               </>
             ) : (
-              <p className="text-[14.5px] text-suave">Informe quanto tinha na conta da loja e em que dia. A partir daí o saldo é calculado sozinho.</p>
+              <p className="text-[14.5px] text-suave">Informe quanto tinha na conta da loja no dia 1º do mês. A partir daí o saldo é calculado sozinho.</p>
             )}
             <div className="mt-4 grid grid-cols-2 gap-3 border-t border-linha pt-4">
               <Valor rotulo="Entrou no mês" valor={mes.entradas.total} tom="ok" />
@@ -149,7 +156,7 @@ export function FinanceiroResumoPage() {
               {mes.qtdVendas} {mes.qtdVendas === 1 ? 'venda' : 'vendas'} · {mes.aparelhosVendidos} {mes.aparelhosVendidos === 1 ? 'aparelho' : 'aparelhos'}
             </p>
             <ul className="mt-3 space-y-1.5 text-[13.5px]">
-              <Linha rotulo="Lucro das vendas (sem custo, taxas e comissão)" valor={mes.lucroVendas} />
+              <Linha rotulo="Lucro bruto das vendas (já sem custo, taxas e comissão)" valor={mes.lucroVendas} />
               <Linha rotulo="Despesas pagas no mês" valor={mes.despesas} negativo />
             </ul>
             {mes.pctMeta !== null ? (
@@ -183,7 +190,7 @@ export function FinanceiroResumoPage() {
                 </div>
               </>
             ) : (
-              <p className="text-[14.5px] text-suave">Defina quanto do lucro vai para reinvestir na loja, para os bezerros e para você.</p>
+              <p className="text-[14.5px] text-suave">Defina quanto do lucro vai para reinvestir na loja e para você.</p>
             )}
           </Secao>
 
@@ -217,8 +224,9 @@ export function FinanceiroResumoPage() {
               </p>
             )}
             {parado.itens.length > 0 && (
-              <ul className="mt-3 divide-y divide-linha">
-                {parado.itens.slice(0, 5).map((i) => (
+              <ul className="mt-3 divide-y divide-linha" data-parado-lista>
+                {/* Todos os aparelhos que seguram dinheiro, do mais antigo para o mais novo (pedido do Pedro, 24/12/2026). */}
+                {parado.itens.map((i) => (
                   <li key={i.id} className="flex items-baseline justify-between gap-3 py-2 text-[13.5px]">
                     <span className="min-w-0 truncate text-grafite">{i.nome}</span>
                     <span className="shrink-0 text-suave">
@@ -384,23 +392,39 @@ function useEnviar() {
 
 function ModalCaixa({ inicial, data, onClose, onSalvar }: { inicial: number | null; data: string; onClose: () => void; onSalvar: (v: number, d: string) => Promise<{ error: string | null }> }) {
   const [valor, setValor] = useState(inicial !== null ? centavosParaCampo(Math.round(inicial * 100)) : '')
-  const [dia, setDia] = useState(data)
+  // O saldo é sempre o do dia 1º do mês (pedido do Pedro, 24/12/2026): escolhe só o mês.
+  const mesAtual = diaPrimeiro(hojeNoBrasil())
+  const meses = Array.from({ length: 13 }, (_, i) => mesVizinho(mesAtual, -i))
+  const [mes, setMes] = useState(() => {
+    const d = diaPrimeiro(data)
+    return meses.includes(d) ? d : mesAtual
+  })
   const { erro, setErro, enviando, enviar } = useEnviar()
+  const nomeMes = nomeDoMes({ inicio: mes, fim: mes })
   function submit(e: FormEvent) {
     e.preventDefault()
     const c = lerReais(valor)
     if (c === null) return setErro('Digite o valor, por exemplo 15.000.')
-    void enviar(() => onSalvar(c / 100, dia), onClose)
+    void enviar(() => onSalvar(c / 100, mes), onClose)
   }
   return (
     <Modal title="Caixa da loja" onClose={onClose}>
       <form onSubmit={submit} className="space-y-3">
-        <p className="text-[14px] text-suave">Quanto tinha na conta da loja nesse dia? Use o saldo do extrato.</p>
-        <Field label="Saldo (R$)">
-          <input inputMode="decimal" autoFocus value={valor} onChange={(e) => setValor(e.target.value)} placeholder="15.000" className={inputClass} />
+        <p className="text-[14px] text-suave">Quanto tinha na conta da loja no começo do dia 1º? Use o saldo do extrato desse dia.</p>
+        <Field label="Mês">
+          <select value={mes} onChange={(e) => setMes(e.target.value)} className={inputClass} aria-label="Mês do saldo">
+            {meses.map((m) => {
+              const n = nomeDoMes({ inicio: m, fim: m })
+              return (
+                <option key={m} value={m}>
+                  1º de {n}
+                </option>
+              )
+            })}
+          </select>
         </Field>
-        <Field label="Dia do saldo">
-          <DateInput required value={dia} onChange={(e) => setDia(e.target.value)} />
+        <Field label={`Saldo no dia 1º de ${nomeMes} (R$)`}>
+          <input inputMode="decimal" autoFocus value={valor} onChange={(e) => setValor(e.target.value)} placeholder="15.000" className={inputClass} />
         </Field>
         {erro && <ErrorMessage message={erro} />}
         <Button type="submit" variant="primary" fullWidth disabled={enviando}>{enviando ? 'Salvando…' : 'Salvar'}</Button>

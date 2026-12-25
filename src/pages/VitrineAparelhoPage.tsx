@@ -4,6 +4,8 @@ import { LoadingSpinner } from '../components/LoadingSpinner'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { Button } from '../components/Button'
 import { Card, CardLabel } from '../components/Card'
+import { PrecoInteligenteCard } from '../components/PrecoInteligenteCard'
+import { usePrecosMercado } from '../hooks/usePrecosMercado'
 import { Field, inputClass } from '../components/Field'
 import { useVitrine } from '../hooks/useVitrine'
 import {
@@ -196,6 +198,7 @@ export function VitrineAparelhoPage() {
         custo={custo}
         precoSugerido={estoque?.preco_sugerido ?? null}
         lucroMinimo={v.privado?.lucro_minimo_centavos ?? null}
+        nomeModelo={nomeModelo}
         modelos={[...v.painel.modelos.values()].filter((m) => m.ativo || m.slug === f.modelo_slug)}
         aoSalvar={v.recarregar}
       />
@@ -488,6 +491,7 @@ function Formulario({
   custo,
   precoSugerido,
   lucroMinimo,
+  nomeModelo,
   modelos,
   aoSalvar,
 }: {
@@ -498,10 +502,12 @@ function Formulario({
   custo: number | null
   precoSugerido: number | null
   lucroMinimo: number | null
+  nomeModelo: string
   modelos: { slug: string; nome: string }[]
   aoSalvar: () => Promise<void>
 }) {
   const navigate = useNavigate()
+  const mercado = usePrecosMercado()
   const [ocupado, setOcupado] = useState(false)
   const [msg, setMsg] = useState<{ tipo: 'ok' | 'erro'; texto: string; falta?: string[] } | null>(null)
   const mudar = (p: Partial<Formulario>) => setF({ ...f, ...p })
@@ -737,7 +743,19 @@ function Formulario({
           <Field label="Preço à vista no site (R$)">
             <input className={inputClass} inputMode="decimal" placeholder="2.390" value={f.preco} onChange={(e) => mudar({ preco: e.target.value })} />
           </Field>
-          {precoSugerido !== null && precoC === null && (
+          {/* Preço inteligente: mercado de Imperatriz + custo → lucro saudável (pedido do Pedro, 24/12/2026). */}
+          <PrecoInteligenteCard
+            modeloSlug={f.modelo_slug}
+            nomeModelo={nomeModelo}
+            capacidadeGb={Number(f.capacidade_gb) || null}
+            condicao={f.condicao}
+            custoCentavos={custo !== null ? Math.round(custo * 100) : null}
+            precos={mercado.precos}
+            lucroMinimoCentavos={lucroMinimo ?? mercado.lucroMinimo}
+            precoAtualCentavos={precoC}
+            aoUsar={(c) => mudar({ preco: centavosParaCampo(c) })}
+          />
+          {precoSugerido !== null && precoC === null && mercado.precos.length === 0 && (
             <button type="button" onClick={() => mudar({ preco: centavosParaCampo(Math.round(precoSugerido * 100)) })} className="text-xs font-semibold text-brand">
               Usar o preço sugerido do estoque ({formatarCentavos(Math.round(precoSugerido * 100))})
             </button>

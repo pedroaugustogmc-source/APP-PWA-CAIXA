@@ -1,3 +1,4 @@
+import { ROTA_LOGIN_PAINEL } from '../lib/acessoPainel'
 import { useEffect, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Marca } from '../components/Marca'
@@ -49,7 +50,7 @@ export function NovaSenhaPage() {
           <div className="rounded-3xl border border-linha bg-papel p-6 text-center">
             <p className="text-[15px] font-medium text-grafite">Esse link venceu ou já foi usado.</p>
             <p className="mt-1 text-[14px] text-suave">Peça outro na tela de entrar, em &quot;Esqueci a senha&quot;.</p>
-            <Button variant="primary" fullWidth className="mt-4" onClick={() => navigate('/login', { replace: true })}>
+            <Button variant="primary" fullWidth className="mt-4" onClick={() => navigate(ROTA_LOGIN_PAINEL, { replace: true })}>
               Ir para entrar
             </Button>
           </div>

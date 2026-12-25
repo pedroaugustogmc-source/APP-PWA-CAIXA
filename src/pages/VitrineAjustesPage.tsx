@@ -4,6 +4,7 @@ import { LoadingSpinner } from '../components/LoadingSpinner'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { Button } from '../components/Button'
 import { Card, CardLabel } from '../components/Card'
+import { PrecosMercadoCard } from '../components/PrecosMercadoCard'
 import { inputClass } from '../components/Field'
 import { useVitrine } from '../hooks/useVitrine'
 import { salvarConfig } from '../lib/vitrineApi'
@@ -312,6 +313,9 @@ export function VitrineAjustesPage() {
           </div>
         </div>
       </Card>
+
+      {/* Base do preço inteligente (pedido do Pedro, 24/12/2026). Salva sozinho, fora do botão de baixo. */}
+      <PrecosMercadoCard />
 
       <div className="sticky bottom-[calc(4.85rem+env(safe-area-inset-bottom))] z-10 space-y-2 rounded-3xl border border-linha bg-papel/95 p-3 shadow-lg backdrop-blur md:bottom-3">
         {msg && (

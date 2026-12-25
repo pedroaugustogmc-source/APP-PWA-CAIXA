@@ -6,9 +6,12 @@ import { ErrorMessage } from '../components/ErrorMessage'
 import { Field, inputClass } from '../components/Field'
 import { Button } from '../components/Button'
 import { CampoSenha } from '../components/CampoSenha'
-import { enviarLinkNovaSenha, entrarComGoogle, faltaNaSenha, googleLigado } from '../lib/contaSegura'
+import { enviarLinkNovaSenha, entrarComGoogle, googleLigado } from '../lib/contaSegura'
+import { esconderDosBuscadores, marcarAparelhoDoLojista } from '../lib/acessoPainel'
 
-type Modo = 'entrar' | 'criar' | 'recuperar'
+// Sem "Criar conta": só o Pedro entra no painel (pedido dele, 24/12/2026). O cadastro também
+// está fechado no servidor (Supabase), então nem pela internet dá para criar conta nova.
+type Modo = 'entrar' | 'recuperar'
 
 function IconeGoogle() {
   return (
@@ -22,16 +25,17 @@ function IconeGoogle() {
 }
 
 export function LoginPage() {
-  const { session, signIn, signUp } = useAuth()
+  const { session, signIn } = useAuth()
   const [modo, setModo] = useState<Modo>('entrar')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [confirmacao, setConfirmacao] = useState('')
   const [manterConectado, setManterConectado] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
   const [comGoogle, setComGoogle] = useState(false)
+
+  useEffect(() => esconderDosBuscadores(), [])
 
   useEffect(() => {
     let vivo = true
@@ -48,10 +52,7 @@ export function LoginPage() {
     setError(null)
     setAviso(null)
     setPassword('')
-    setConfirmacao('')
   }
-
-  const faltaSenha = modo === 'criar' ? faltaNaSenha(password) : []
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
@@ -67,20 +68,10 @@ export function LoginPage() {
       return
     }
 
-    if (modo === 'criar') {
-      if (faltaSenha.length) return setError(`A senha precisa ter ${faltaSenha.join(', ')}.`)
-      if (password !== confirmacao) return setError('As duas senhas estão diferentes.')
-    }
-
     setSubmitting(true)
-    if (modo === 'entrar') {
-      const { error } = await signIn(email, password, manterConectado)
-      if (error) setError(error)
-    } else {
-      const { error, precisaConfirmarEmail } = await signUp(email, password)
-      if (error) setError(error)
-      else if (precisaConfirmarEmail) setAviso('Conta criada. Confira seu e-mail para confirmar antes de entrar.')
-    }
+    const { error } = await signIn(email, password, manterConectado)
+    if (error) setError(error)
+    else marcarAparelhoDoLojista()
     setSubmitting(false)
   }
 
@@ -97,25 +88,8 @@ export function LoginPage() {
           <h1 className="mb-1" aria-label="PhoneItz">
             <Marca tamanho="grande" />
           </h1>
-          <p className="mt-1 text-center text-sm text-slate-500">Gestão de loja de celulares: estoque, vendas e margem real</p>
+          <p className="mt-1 text-center text-sm text-slate-500">Painel da loja · acesso restrito</p>
         </div>
-
-        {modo !== 'recuperar' && (
-          <div className="mb-4 flex rounded-full border border-linha bg-papel p-1 text-[14px] font-medium" role="tablist" aria-label="Entrar ou criar conta">
-            {(['entrar', 'criar'] as const).map((m) => (
-              <button
-                key={m}
-                type="button"
-                role="tab"
-                aria-selected={modo === m}
-                onClick={() => trocarModo(m)}
-                className={`flex-1 rounded-full py-2 transition-colors ${modo === m ? 'bg-grafite text-creme' : 'text-suave hover:text-grafite'}`}
-              >
-                {m === 'entrar' ? 'Entrar' : 'Criar conta'}
-              </button>
-            ))}
-          </div>
-        )}
 
         <form onSubmit={handleSubmit} className="space-y-4 rounded-3xl border border-linha bg-papel p-6">
           {modo === 'recuperar' && (
@@ -130,7 +104,7 @@ export function LoginPage() {
               id="email"
               type="email"
               required
-              autoComplete={modo === 'criar' ? 'email' : 'username'}
+              autoComplete="username"
               inputMode="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -145,21 +119,12 @@ export function LoginPage() {
                 rotulo="Senha"
                 valor={password}
                 aoMudar={setPassword}
-                autoComplete={modo === 'entrar' ? 'current-password' : 'new-password'}
+                autoComplete="current-password"
               />
-              {modo === 'entrar' && (
-                <button type="button" onClick={() => trocarModo('recuperar')} className="mt-2 text-[13.5px] font-medium text-terracota hover:underline">
-                  Esqueci a senha
-                </button>
-              )}
-              {modo === 'criar' && password && faltaSenha.length > 0 && (
-                <p className="mt-1.5 text-[12.5px] text-suave">Falta: {faltaSenha.join(', ')}.</p>
-              )}
+              <button type="button" onClick={() => trocarModo('recuperar')} className="mt-2 text-[13.5px] font-medium text-terracota hover:underline">
+                Esqueci a senha
+              </button>
             </div>
-          )}
-
-          {modo === 'criar' && (
-            <CampoSenha id="confirmacao" rotulo="Repita a senha" valor={confirmacao} aoMudar={setConfirmacao} autoComplete="new-password" />
           )}
 
           {modo === 'entrar' && (
@@ -182,7 +147,7 @@ export function LoginPage() {
           )}
 
           <Button type="submit" variant="primary" fullWidth disabled={submitting}>
-            {submitting ? 'Enviando…' : modo === 'entrar' ? 'Entrar' : modo === 'criar' ? 'Criar conta' : 'Mandar o link'}
+            {submitting ? 'Enviando…' : modo === 'entrar' ? 'Entrar' : 'Mandar o link'}
           </Button>
 
           {modo === 'recuperar' && (
