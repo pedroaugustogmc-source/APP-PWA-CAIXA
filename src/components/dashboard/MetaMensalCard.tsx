@@ -13,7 +13,7 @@ export function MetaMensalCard({ lucroMes, metaMensal, variacaoMesAnterior }: Pr
     <div className="rounded-3xl bg-grafite p-5 text-creme">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-medium text-slate-400">Lucro do mês</p>
+          <p className="text-xs font-medium text-slate-400">Lucro bruto do mês</p>
           <p className="mt-1 text-3xl font-bold tabular-nums">{formatBRL(lucroMes)}</p>
         </div>
         {variacaoMesAnterior !== null && (

@@ -12,7 +12,7 @@ export function MetaSemanalCard({ lucroSemana, metaSemanal, calculada = false }:
 
   return (
     <div className="rounded-3xl border border-linha bg-papel p-5">
-      <p className="text-xs font-medium text-slate-500">Lucro da semana</p>
+      <p className="text-xs font-medium text-slate-500">Lucro bruto da semana</p>
       <p className="mt-1 text-xl font-bold tabular-nums text-slate-900">{formatBRL(lucroSemana)}</p>
 
       {progresso !== null ? (
