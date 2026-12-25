@@ -228,7 +228,7 @@ describe('interpretarComando', () => {
     expect(tipo('jarvis')).toBe('saudacao')
     expect(tipo('bom dia jarvis')).toBe('saudacao')
     expect(tipo('quais os avisos')).toBe('avisos')
-    expect(tipo('o que eu tenho que fazer hoje')).toBe('avisos')
+    expect(tipo('o que eu tenho que fazer hoje')).toBe('resumo_dia')
     expect(tipo('Jarvis, quanto lucrei hoje')).toBe('lucro')
     expect(tipo('banana com canela')).toBe('nao_entendi')
     expect(tipo('')).toBe('nao_entendi')

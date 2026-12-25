@@ -215,7 +215,9 @@ describe('telas, busca, avisos e conversa', () => {
   it('avisos: só os que pedem atenção', () => {
     const resp = r('quais os avisos')
     expect(resp.texto).toBe('2 avisos pedem atenção.')
-    expect(resp.linhas).toEqual(['Urgente: Conta Internet atrasada', 'IPHONE 13 parado há 23 dias'])
+    // Urgente vem antes de tudo, separado (em vermelho na tela); os outros na lista.
+    expect(resp.urgentes).toEqual(['Conta Internet atrasada'])
+    expect(resp.linhas).toEqual(['IPHONE 13 parado há 23 dias'])
   })
   it('saudação com o dia', () => {
     expect(r('oi').texto).toBe('Oi, Pedro. Hoje: 1 venda, lucro bruto de R$ 400,00. 2 avisos pedem atenção.')

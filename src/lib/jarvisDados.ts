@@ -23,9 +23,21 @@ export async function lerDadosJarvis(avisos: DadosJarvis['avisos'], agora = Date
   if (cache && agora - cache.em < CACHE_MS) return { ...cache.dados, avisos }
   const [{ entrada, extras }, loja, busca] = await Promise.all([lerEntradaFinanceira(), lerLojaAtual(), lerDadosDaBusca()])
   let precos: PrecoMercado[] = []
+  let lucroMinimo = 250
+  let anuncios: NonNullable<DadosJarvis['anuncios']> = []
   if (loja.lojaId) {
-    const r = await (supabase as unknown as { from: (t: string) => TabelaPrecos }).from('precos_mercado_modelos').select('*').eq('loja_id', loja.lojaId)
+    const [r, priv, an] = await Promise.all([
+      (supabase as unknown as { from: (t: string) => TabelaPrecos }).from('precos_mercado_modelos').select('*').eq('loja_id', loja.lojaId),
+      supabase.from('vitrine_lojas_privado').select('lucro_minimo_centavos').eq('loja_id', loja.lojaId).maybeSingle(),
+      supabase
+        .from('vitrine_aparelhos')
+        .select('id, aparelho_id, codigo, modelo_slug, capacidade_gb, cor, condicao, bateria_saude, estado, detalhe_estado, preco_centavos, status, garantia_texto')
+        .eq('loja_id', loja.lojaId)
+        .is('excluido_em', null),
+    ])
     precos = r.error ? [] : (r.data ?? [])
+    if (!priv.error && priv.data?.lucro_minimo_centavos != null) lucroMinimo = priv.data.lucro_minimo_centavos / 100
+    anuncios = an.error ? [] : ((an.data ?? []) as unknown as NonNullable<DadosJarvis['anuncios']>)
   }
   const dados = {
     hoje: hojeNaLoja(agora),
@@ -34,6 +46,8 @@ export async function lerDadosJarvis(avisos: DadosJarvis['avisos'], agora = Date
     repasses: extras.repasses,
     precos,
     itensBusca: busca.itens,
+    lucroMinimo,
+    anuncios,
   }
   cache = { em: agora, dados }
   return { ...dados, avisos }

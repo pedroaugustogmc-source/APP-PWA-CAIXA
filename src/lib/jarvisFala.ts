@@ -46,6 +46,23 @@ export type Comando =
   | { tipo: 'abrir'; tela: TelaJarvis }
   | { tipo: 'buscar'; termo: string }
   | { tipo: 'nao_entendi'; texto: string }
+  // JARVIS completo (pedido do Pedro, 25/12/2026)
+  | { tipo: 'resumo_dia' }
+  | { tipo: 'decidir_compra'; modelo: ModeloApple; capacidadeGb: number | null; preco: number | null; bateria: number | null }
+  | { tipo: 'lancar_pagar'; descricao: string; valor: number | null; vencimento: DataFalada | null }
+  | { tipo: 'lancar_receber'; quem: string; descricao: string | null; valor: number | null; vencimento: DataFalada | null }
+  | { tipo: 'marcar_paga'; termo: string }
+  | { tipo: 'marcar_recebida'; termo: string }
+  | { tipo: 'retirada'; valor: number | null; motivo: string | null }
+  | { tipo: 'mudar_preco'; codigo: string; preco: number | null }
+  | { tipo: 'mensagem_anuncio'; termo: string; variacao?: number }
+  | { tipo: 'mensagem_cobranca'; termo: string; variacao?: number }
+  | { tipo: 'investir'; valor: number | null; modelo: ModeloApple | null; capacidadeGb: number | null }
+  | { tipo: 'retorno_modelos' }
+  | { tipo: 'dividir_lucro'; periodo: Periodo }
+
+/** Data dita na frase, resolvida depois com o dia de hoje: "dia 10", "10/01", "amanhã". */
+export type DataFalada = { tipo: 'dia'; dia: number; mes: number | null } | { tipo: 'daqui'; dias: number }
 
 // ---------------------------------------------------------------------------------------------
 // Números falados: "dois mil e cem" → 2100, "oitenta e nove" → 89, "2,5 mil" → 2500.
@@ -348,6 +365,103 @@ export function lerCadastro(t: string): RascunhoCadastro | null {
 }
 
 // ---------------------------------------------------------------------------------------------
+// Valores, datas e nomes para lançar contas, retirada e preço (JARVIS completo).
+// ---------------------------------------------------------------------------------------------
+
+/** O primeiro valor em reais da frase: "150", "R$ 1.200", "2 mil", "1.500,50". */
+export function acharValor(t: string, minimo = 1): Achado<number> | null {
+  const mil = /(^|\s)(\d+(?:[.,]\d+)?)\s*mil\b(?:\s+reais)?/.exec(t)
+  if (mil) {
+    const v = Number((mil[2] ?? '').replace(',', '.')) * 1000
+    if (v >= minimo) return { valor: v, inicio: mil.index + (mil[1] ?? '').length, fim: mil.index + (mil[0] ?? '').length }
+  }
+  const re = new RegExp(`(^|\\s)${VALOR_RE}(?:\\s+reais)?(?=\\s|$)`, 'g')
+  for (const m of t.matchAll(re)) {
+    const antes = t.slice(0, (m.index ?? 0) + (m[1] ?? '').length).trim().split(' ').pop() ?? ''
+    if (/^(dia|bateria|saude|em|ate)$/.test(antes) && !/r\$/.test(m[0] ?? '')) continue
+    const depois = t.slice((m.index ?? 0) + (m[0] ?? '').length).trim()
+    if (/^(%|por cento|gb|giga|dias\b|dia\b(?!\s+\d)|parcelas?\b|vezes\b|x\b)/.test(depois)) continue
+    if (/^\d{1,2}\/\d{1,2}/.test(t.slice((m.index ?? 0) + (m[1] ?? '').length))) continue
+    const v = lerValor((m[2] ?? ''))
+    if (v !== null && v >= minimo) return { valor: v, inicio: (m.index ?? 0) + (m[1] ?? '').length, fim: (m.index ?? 0) + (m[0] ?? '').length }
+  }
+  return null
+}
+
+/** "dia 10", "no dia 5 de janeiro", "10/01", "amanhã", "hoje", "daqui a 3 dias", "semana que vem". */
+export function acharDataFalada(t: string): Achado<DataFalada> | null {
+  const MESES_NOME = ['janeiro', 'fevereiro', 'marco', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
+  const barra = /(^|\s)(?:dia\s+)?(\d{1,2})\/(\d{1,2})(?:\/\d{2,4})?(?=\s|$)/.exec(t)
+  if (barra) {
+    const dia = Number(barra[2]), mes = Number(barra[3])
+    if (dia >= 1 && dia <= 31 && mes >= 1 && mes <= 12) return { valor: { tipo: 'dia', dia, mes }, inicio: barra.index + (barra[1] ?? '').length, fim: barra.index + (barra[0] ?? '').length }
+  }
+  const diaMes = new RegExp(`(^|\\s)(?:pr[ao]\\s+|para\\s+|no\\s+|todo\\s+)?dia\\s+(\\d{1,2})(?:\\s+de\\s+(${MESES_NOME.join('|')}))?(?=\\s|$)`).exec(t)
+  if (diaMes) {
+    const dia = Number(diaMes[2])
+    const mes = diaMes[3] ? MESES_NOME.indexOf(diaMes[3]) + 1 : null
+    if (dia >= 1 && dia <= 31) return { valor: { tipo: 'dia', dia, mes }, inicio: diaMes.index + (diaMes[1] ?? '').length, fim: diaMes.index + (diaMes[0] ?? '').length }
+  }
+  const rel: [RegExp, number][] = [
+    [/(^|\s)(?:pra |para )?depois de amanha(?=\s|$)/, 2],
+    [/(^|\s)(?:pra |para )?amanha(?=\s|$)/, 1],
+    [/(^|\s)(?:pra |para )?hoje(?=\s|$)/, 0],
+    [/(^|\s)(?:pra |para |na )?semana que vem(?=\s|$)/, 7],
+  ]
+  for (const [re, dias] of rel) {
+    const m = re.exec(t)
+    if (m) return { valor: { tipo: 'daqui', dias }, inicio: m.index + (m[1] ?? '').length, fim: m.index + (m[0] ?? '').length }
+  }
+  const daqui = /(^|\s)daqui (?:a )?(\d{1,3}) dias?(?=\s|$)/.exec(t)
+  if (daqui) return { valor: { tipo: 'daqui', dias: Number(daqui[2]) }, inicio: daqui.index + (daqui[1] ?? '').length, fim: daqui.index + (daqui[0] ?? '').length }
+  return null
+}
+
+const pad2 = (n: number) => String(n).padStart(2, '0')
+
+/** A data de verdade: "dia 10" é o próximo dia 10 (hoje conta); dia 31 em mês curto vira o último dia. */
+export function resolverData(d: DataFalada, hoje: string): string {
+  const [a, m, dd] = hoje.split('-').map(Number) as [number, number, number]
+  if (d.tipo === 'daqui') {
+    const x = new Date(Date.UTC(a, m - 1, dd + d.dias))
+    return x.toISOString().slice(0, 10)
+  }
+  const ultimo = (ano: number, mes: number) => new Date(Date.UTC(ano, mes, 0)).getUTCDate()
+  if (d.mes) {
+    let ano = a
+    if (d.mes < m || (d.mes === m && d.dia < dd)) ano += 1
+    return `${ano}-${pad2(d.mes)}-${pad2(Math.min(d.dia, ultimo(ano, d.mes)))}`
+  }
+  let ano = a, mes = m
+  if (d.dia < dd) {
+    mes += 1
+    if (mes > 12) { mes = 1; ano += 1 }
+  }
+  return `${ano}-${pad2(mes)}-${pad2(Math.min(d.dia, ultimo(ano, mes)))}`
+}
+
+const LIGACOES = /^(de|do|da|dos|das|o|a|os|as|um|uma|pra|pro|para|com|no|na|em|que|e|reais)$/
+
+/** Tira palavras de ligação das pontas: "de luz de" vira "luz". */
+function limparPontas(t: string): string {
+  const ps = t.split(' ').filter(Boolean)
+  while (ps.length && LIGACOES.test(ps[0]!)) ps.shift()
+  while (ps.length && LIGACOES.test(ps[ps.length - 1]!)) ps.pop()
+  return ps.join(' ')
+}
+
+const capitalizar = (t: string) => t.replace(/(^|\s)(\S)/g, (_, a: string, b: string) => `${a}${b.toUpperCase()}`)
+
+/** Código de anúncio da loja: "a10", "A05", "b123". */
+export function acharCodigo(t: string): Achado<string> | null {
+  const m = /(^|\s)([a-z]\d{2,3})(?=\s|$)/.exec(t)
+  return m ? { valor: (m[2] ?? '').toUpperCase(), inicio: m.index + (m[1] ?? '').length, fim: m.index + (m[0] ?? '').length } : null
+}
+
+const RE_LANCAR = /^(?:lanca|lancar|lance|anota|anotar|anote|registra|registrar|registre|coloca|colocar|cadastra|cadastrar|adiciona|adicionar|cria|criar|bota|botar|poe)\s+/
+const RE_MENSAGEM = /\b(?:escreve|escrever|escreva|cria|criar|faz|fazer|faca|gera|gerar|manda|mandar|monta|montar|me da|me de|prepara|preparar)\b.*\b(?:mensagem|texto|msg|recado|legenda|zap|whatsapp)\b/
+
+// ---------------------------------------------------------------------------------------------
 // Telas: "abre a previsão de caixa", "vai para contas a pagar".
 // ---------------------------------------------------------------------------------------------
 
@@ -391,10 +505,180 @@ const RE_CADASTRAR = /\b(cadastr\w*|adicion\w*|coloca(?:r)? no estoque|bota(?:r)
 const RE_VENDER = /^(?:jarvis\s+)?(?:vender|vende|registrar venda|registra venda|registra a venda|nova venda|fazer venda|faz venda|lancar venda|lanca venda|vendi o|vendi a|vendi um)\b\s*(.*)$/
 const RE_BUSCAR = /^(?:jarvis\s+)?(?:procura|procurar|procure|busca|buscar|busque|acha|achar|ache|pesquisa|pesquisar|encontra|encontrar|cade|quem e)\s+(.+)$/
 
-/** Transforma a frase num comando. `dono` decide quais telas valem (as de dinheiro são só do dono). */
-export function interpretarComando(bruto: string, dono = true): Comando {
+/** Os comandos do JARVIS completo: resumo do dia, decisão de compra, lançar e marcar contas, retirada,
+ * preço do anúncio, mensagens e investimento. null quando a frase não é nenhum deles. */
+function comandosNovos(t: string): Comando | null {
+  if (/^(resumo( do dia| de hoje)?|me (da|de) (o|um) resumo|como (esta|ta) (a loja|o dia|tudo|as coisas|hoje)|me atualiza|o que (eu )?(tenho|preciso|falta) (que |pra |para )?fazer( hoje)?|bom dia jarvis|o que tem (pra|para) hoje)\b/.test(t)) {
+    return { tipo: 'resumo_dia' }
+  }
+
+  // Mensagens: "escreve uma mensagem do A10", "cobra o Carlos", "manda mensagem pro Carlos cobrando"
+  const cobrar = /^(?:cobra|cobrar|cobre|lembra|lembrar|lembre)\s+(?:o|a|do|da)?\s*(.+?)(?:\s+(?:de|da|do)\s+(?:pagar|pagamento|parcela))?$/.exec(t)
+  if (cobrar && !/\bme\b/.test(cobrar[1] ?? '')) return { tipo: 'mensagem_cobranca', termo: limparPontas(cobrar[1] ?? '') }
+  if (RE_MENSAGEM.test(t)) {
+    const resto = t.replace(RE_MENSAGEM, ' ').replace(/\s+/g, ' ').trim()
+    if (/\b(cobr|lembr|devendo|deve|atrasad|pagar|pagamento)/.test(t)) {
+      const nome = limparPontas(resto.replace(/\b(cobrando|cobranca|cobrar|lembrando|lembrete|devendo|deve|atrasad\w*|pagar|pagamento|parcela|pro|pra|para|o|a)\b/g, ' ').replace(/\s+/g, ' ').trim())
+      return { tipo: 'mensagem_cobranca', termo: nome }
+    }
+    const codigo = acharCodigo(t)
+    if (codigo) return { tipo: 'mensagem_anuncio', termo: codigo.valor }
+    const modelo = acharModelo(t)
+    if (modelo) return { tipo: 'mensagem_anuncio', termo: modelo.valor.slug + (acharCapacidade(tirar(t, modelo))?.valor ? `|${acharCapacidade(tirar(t, modelo))!.valor}` : '') }
+    return { tipo: 'mensagem_anuncio', termo: '' }
+  }
+
+  // Preço do anúncio: "muda o preço do A10 para 5290", "baixa o A10 pra 5.190", "o A10 agora custa 5290"
+  const codigo = acharCodigo(t)
+  if (codigo && /\b(muda|mudar|altera|alterar|coloca|colocar|baixa|baixar|abaixa|abaixar|sobe|subir|aumenta|aumentar|reduz|reduzir|preco|custa|valor)\b/.test(t) && !RE_MENSAGEM.test(t)) {
+    const resto = tirar(t, codigo)
+    const valor = acharValor(resto, 50)
+    return { tipo: 'mudar_preco', codigo: codigo.valor, preco: valor?.valor ?? null }
+  }
+
+  // Retirada: "tira 500 pra mim", "faz uma retirada de 300", "saquei 200 do caixa"
+  if (/\b(retirada|retirar|retira|retire|tira|tirar|tirei|saque|sacar|saquei|pro labore|prolabore)\b/.test(t) && !acharModelo(t)) {
+    const valor = acharValor(t)
+    if (valor || /\bretirada\b/.test(t)) {
+      const motivo = /\b(pro labore|prolabore)\b/.test(t) ? 'Pró-labore' : /\bbezerr/.test(t) ? 'Bezerros' : null
+      return { tipo: 'retirada', valor: valor?.valor ?? null, motivo }
+    }
+  }
+
+  // Marcar paga / recebida
+  const paga = /^(?:marca|marcar|marque|da baixa (?:n[ao]|em)|dar baixa (?:n[ao]|em)|baixa)\s+(?:a|o|as|os)?\s*(.+?)\s+(?:como\s+)?(paga|pago|pagas|pagos|quitad[ao]s?)$/.exec(t) ?? /^(?:ja\s+)?paguei\s+(?:a|o|as|os)?\s*(.+)$/.exec(t)
+  if (paga && !acharValor(paga[1] ?? '', 50)) return { tipo: 'marcar_paga', termo: limparPontas((paga[1] ?? '').replace(/\bconta( de)?\b/, ' ').replace(/\s+/g, ' ').trim()) }
+  const recebida = /^(?:marca|marcar|marque)\s+(?:a|o|as|os)?\s*(.+?)\s+(?:como\s+)?(recebid[ao]s?)$/.exec(t) ?? /^(?:ja\s+)?recebi\s+(?:a\s+parcela\s+)?(?:do|da|de|o|a)\s+(.+)$/.exec(t) ?? /^(?:o|a)?\s*(.+?)\s+(?:ja\s+)?(?:me\s+)?pagou$/.exec(t)
+  if (recebida) return { tipo: 'marcar_recebida', termo: limparPontas(recebida[1] ?? '') }
+
+  // Lançar a receber: "o joão vai me pagar 300 dia 15", "lança que a maria me deve 500"
+  const vaiPagar = /^(?:lanca|lancar|anota|anotar|registra|registrar)?\s*(?:que\s+)?(?:o|a)?\s*([a-z][a-z ]{1,40}?)\s+(?:vai me pagar|vai pagar|me deve|ta me devendo|esta me devendo|ficou de pagar|ficou de me pagar)\b(.*)$/.exec(t)
+  if (vaiPagar && !/^(quem|que|o que|alguem|ninguem|quanto|quantos|quantas|tem alguem)$/.test(limparPontas(vaiPagar[1] ?? ''))) {
+    const resto = vaiPagar[2] ?? ''
+    const data = acharDataFalada(resto)
+    const semData = tirar(resto, data)
+    const valor = acharValor(semData)
+    let sobra = tirar(semData, valor)
+    sobra = limparPontas(sobra.replace(/\b(reais|referente|do|da|pelo|pela)\b/g, ' ').replace(/\s+/g, ' ').trim())
+    return { tipo: 'lancar_receber', quem: capitalizar(limparPontas(vaiPagar[1] ?? '')), descricao: sobra ? sobra.charAt(0).toUpperCase() + sobra.slice(1) : null, valor: valor?.valor ?? null, vencimento: data?.valor ?? null }
+  }
+  if (RE_LANCAR.test(t) && /\b(receber|recebimento|entrada)\b/.test(t)) {
+    const resto = t.replace(RE_LANCAR, '')
+    const data = acharDataFalada(resto)
+    const semData = tirar(resto, data)
+    const valor = acharValor(semData)
+    const sobra = limparPontas(tirar(semData, valor).replace(/\b(uma|um|conta|a receber|receber|recebimento|entrada|reais)\b/g, ' ').replace(/\s+/g, ' ').trim())
+    return { tipo: 'lancar_receber', quem: capitalizar(sobra), descricao: null, valor: valor?.valor ?? null, vencimento: data?.valor ?? null }
+  }
+
+  // Lançar a pagar: "lança uma conta de luz de 150 pra dia 10", "anota boleto do fornecedor 800 amanhã"
+  if (RE_LANCAR.test(t) && /\b(conta|boleto|despesa|gasto|pagamento|pagar|fatura)\b/.test(t)) {
+    const resto = t.replace(RE_LANCAR, '')
+    const data = acharDataFalada(resto)
+    const semData = tirar(resto, data)
+    const valor = acharValor(semData)
+    const sobra = limparPontas(
+      tirar(semData, valor)
+        .replace(/\b(uma|um|nova|novo|conta|contas|boleto|despesa|gasto|pagamento|a pagar|pagar|fatura|vence|vencendo|vencimento|que|reais)\b/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim(),
+    )
+    return { tipo: 'lancar_pagar', descricao: sobra ? sobra.charAt(0).toUpperCase() + sobra.slice(1) : 'Conta', valor: valor?.valor ?? null, vencimento: data?.valor ?? null }
+  }
+
+  // Decisão de compra: "vale a pena comprar um iphone 13 128 por 2000 bateria 88?"
+  const modelo = acharModelo(t)
+  if (modelo && /\b(vale a pena|compensa|devo comprar|posso comprar|compro|compraria|bom negocio|fecho|fecharia|pago|pagaria|negocio|ta bom|esta bom|e bom)\b/.test(t)) {
+    let resto = tirar(t, modelo)
+    const bateria = acharBateria(resto)
+    resto = tirar(resto, bateria)
+    const cap = acharCapacidade(resto)
+    resto = tirar(resto, cap)
+    const preco = acharValor(resto, 150)
+    return { tipo: 'decidir_compra', modelo: modelo.valor, capacidadeGb: cap?.valor ?? null, preco: preco?.valor ?? null, bateria: bateria?.valor ?? null }
+  }
+
+  // Investimento
+  if (/\b(divi(de|dir|sao|da) (do |o )?lucro|bezerro|quanto (vai|fica|sobra) (pra|para) (mim|os bezerros|reinvestir|a loja)|reinvest)/.test(t)) {
+    return { tipo: 'dividir_lucro', periodo: acharPeriodo(t, 'mes') }
+  }
+  if (/(qual|que|quais) (modelo|modelos|iphone|iphones|aparelho|aparelhos).*(retorno|rende|rendem|lucro|da mais|dao mais|gira|giram)|melhor(es)? investimento|onde (investir|colocar|aplicar) (o )?(meu )?dinheiro|retorno (por|de cada) modelo|ranking/.test(t)) {
+    return { tipo: 'retorno_modelos' }
+  }
+  if (/\b(investir|invisto|investisse|investimento|aplicar|aplico|aplicasse|colocar|coloco|colocasse|botar|boto|botasse)\b/.test(t)) {
+    const valor = acharValor(t, 100)
+    if (valor) {
+      const m = acharModelo(tirar(t, valor))
+      const capacidade = m ? (acharCapacidade(tirar(tirar(t, valor), m))?.valor ?? null) : null
+      return { tipo: 'investir', valor: valor.valor, modelo: m?.valor ?? null, capacidadeGb: capacidade }
+    }
+  }
+  return null
+}
+
+/** Pergunta curta que continua a anterior: "e no mês passado?", "e o 256?", "e por 1.800?". */
+function continuacao(t: string, anterior: Comando | null | undefined): Comando | null {
+  if (anterior && (anterior.tipo === 'mensagem_anuncio' || anterior.tipo === 'mensagem_cobranca') && /^(outra|outro|outro jeito|de outro jeito|outra (mensagem|versao|forma)|muda|mais uma|escreve outra|tenta de novo)$/.test(t)) {
+    return { ...anterior, variacao: (anterior.variacao ?? 0) + 1 }
+  }
+  if (!anterior || !/^e\s/.test(t) || t.split(' ').length > 7) return null
+  const resto = t.replace(/^e\s+/, '')
+  if (anterior.tipo === 'lucro' || anterior.tipo === 'vendas' || anterior.tipo === 'dividir_lucro') {
+    const p = acharPeriodo(resto, 'mes')
+    if (/hoje|ontem|semana|mes|ano/.test(resto)) return { ...anterior, periodo: p }
+  }
+  if (anterior.tipo === 'pagar' || anterior.tipo === 'receber') {
+    if (/hoje|semana|mes|atrasad|vencid/.test(resto)) return { ...anterior, quando: /atrasad|vencid/.test(resto) ? 'atrasadas' : /hoje/.test(resto) ? 'hoje' : /mes/.test(resto) ? 'mes' : 'semana' }
+    if (/\b(receber|a receber)\b/.test(resto)) return { tipo: 'receber', quando: anterior.quando }
+    if (/\b(pagar|a pagar)\b/.test(resto)) return { tipo: 'pagar', quando: anterior.quando }
+  }
+  if (anterior.tipo === 'tem_modelo' || anterior.tipo === 'mercado' || anterior.tipo === 'decidir_compra' || anterior.tipo === 'investir') {
+    const modelo = acharModelo(resto)
+    const cap = acharCapacidade(modelo ? tirar(resto, modelo) : resto)
+    const valor = anterior.tipo === 'decidir_compra' || anterior.tipo === 'investir' ? acharValor(tirar(tirar(resto, modelo), cap), 100) : null
+    if (!modelo && !cap && !valor) return null
+    if (anterior.tipo === 'decidir_compra') {
+      return { ...anterior, modelo: modelo?.valor ?? anterior.modelo, capacidadeGb: cap?.valor ?? (modelo ? null : anterior.capacidadeGb), preco: valor?.valor ?? anterior.preco }
+    }
+    if (anterior.tipo === 'investir') {
+      return { ...anterior, modelo: modelo?.valor ?? anterior.modelo, capacidadeGb: cap?.valor ?? (modelo ? null : anterior.capacidadeGb), valor: valor?.valor ?? anterior.valor }
+    }
+    return { ...anterior, modelo: modelo?.valor ?? anterior.modelo, capacidadeGb: cap?.valor ?? (modelo ? null : anterior.capacidadeGb) }
+  }
+  return null
+}
+
+/** O mesmo trecho como foi escrito (com acento e maiúscula): "joao" volta a ser "João". */
+export function trechoOriginal(bruto: string, trecho: string): string {
+  const alvo = trecho.split(' ').filter(Boolean)
+  if (!alvo.length) return trecho
+  const palavras = bruto.split(/\s+/).map((w) => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')).filter(Boolean)
+  const norm = palavras.map((w) => normalizar(w))
+  for (let i = 0; i + alvo.length <= norm.length; i++) {
+    if (alvo.every((a, j) => norm[i + j] === a)) return palavras.slice(i, i + alvo.length).join(' ')
+  }
+  return trecho
+}
+
+const maiuscula = (t: string) => (t ? t.charAt(0).toUpperCase() + t.slice(1) : t)
+
+/** Devolve nomes e descrições com a grafia que o Pedro usou. */
+function comGrafiaOriginal(c: Comando, bruto: string): Comando {
+  if (c.tipo === 'lancar_receber') {
+    const quem = trechoOriginal(bruto, normalizar(c.quem))
+    return { ...c, quem: quem.split(' ').map(maiuscula).join(' '), descricao: c.descricao ? maiuscula(trechoOriginal(bruto, normalizar(c.descricao))) : null }
+  }
+  if (c.tipo === 'lancar_pagar') return { ...c, descricao: maiuscula(trechoOriginal(bruto, normalizar(c.descricao))) }
+  return c
+}
+
+/** Transforma a frase num comando. `dono` decide quais telas valem (as de dinheiro são só do dono).
+ * `anterior` é o último comando da conversa, para entender continuações ("e no mês passado?"). */
+export function interpretarComando(bruto: string, dono = true, anterior?: Comando | null): Comando {
   const t = prepararFala(bruto).replace(/^(jarvis|ei jarvis|oi jarvis|ok jarvis)\s+/, '').trim()
   if (!t) return { tipo: 'nao_entendi', texto: bruto }
+  const seguida = continuacao(t, anterior)
+  if (seguida) return seguida
 
   if (/^(ajuda|socorro|comandos|o que (voce|vc|tu)? ?(faz|sabe fazer|pode fazer|consegue)|como (funciona|usar|te uso)|me ajuda)\b/.test(t)) return { tipo: 'ajuda' }
   if (/^(oi|ola|opa|bom dia|boa tarde|boa noite|e ai|eae|salve|jarvis|fala|tudo bem|beleza)( jarvis)?$/.test(t)) return { tipo: 'saudacao' }
@@ -404,6 +688,9 @@ export function interpretarComando(bruto: string, dono = true): Comando {
     const tela = acharTela((abrir[1] ?? ''), dono)
     if (tela) return { tipo: 'abrir', tela }
   }
+
+  const novo = comandosNovos(t)
+  if (novo) return comGrafiaOriginal(novo, bruto)
 
   if (RE_CADASTRAR.test(t)) {
     const rascunho = lerCadastro(t)
@@ -434,7 +721,7 @@ export function interpretarComando(bruto: string, dono = true): Comando {
   if (/\bpagar\b|\bboleto|\bdespesa|\bvenc(e|endo|imento|id)|contas? (a|pra|para) pagar|\bdevo\b/.test(t)) return { tipo: 'pagar', quando: acharQuando(t) }
   if (/\breceber\b|me deve|\bdevendo\b|\bfiado\b|a receber/.test(t)) return { tipo: 'receber', quando: acharQuando(t) }
 
-  if (/\baviso|\balerta|\bpendenc|o que (eu )?(tenho|preciso|falta) (que |pra |para )?fazer|resumo do dia|como (esta|ta) (a loja|o dia|tudo|as coisas)/.test(t)) return { tipo: 'avisos' }
+  if (/\baviso|\balerta|\bpendenc/.test(t)) return { tipo: 'avisos' }
   if (/\bparad|\bencalh|\bdemor|mais tempo no estoque|sem vender|nao vend|\bvelhos?\b/.test(t)) return { tipo: 'parados' }
 
   const modelo = acharModelo(t)
@@ -457,6 +744,16 @@ export function interpretarComando(bruto: string, dono = true): Comando {
   return { tipo: 'nao_entendi', texto: bruto }
 }
 
+/** Exemplos por assunto, nas abas do JARVIS (pedido do Pedro: organizar por tipo). */
+export const ABAS_JARVIS: { id: string; titulo: string; exemplos: string[] }[] = [
+  { id: 'hoje', titulo: 'Hoje', exemplos: ['Resumo do dia', 'Quais são os avisos?', 'O que tenho para pagar hoje?', 'Quanto dá para gastar hoje?'] },
+  { id: 'dinheiro', titulo: 'Dinheiro', exemplos: ['Quanto lucrei esse mês?', 'E no mês passado?', 'Quanto tenho no caixa?', 'Divide o lucro do mês', 'Tira 300 pra mim'] },
+  { id: 'comprar', titulo: 'Comprar', exemplos: ['Vale a pena comprar iPhone 13 128 por 2.000 bateria 88?', 'Qual modelo dá mais retorno?', 'Se eu investir 5 mil, quanto volta?', 'Quanto vale o iPhone 14 128?'] },
+  { id: 'estoque', titulo: 'Estoque', exemplos: ['Quais aparelhos estão parados?', 'Tem iPhone 13 de 128?', 'Cadastra iPhone 13 128 azul bateria 89 por 2.100', 'Muda o preço do A10 para 5.290', 'Vender o A05'] },
+  { id: 'contas', titulo: 'Contas', exemplos: ['Lança conta de luz de 150 pra dia 10', 'O João vai me pagar 300 dia 15', 'Marca o aluguel como pago', 'Quem está me devendo?'] },
+  { id: 'mensagens', titulo: 'Mensagens', exemplos: ['Escreve uma mensagem do A10', 'Cobra o Carlos', 'Procura Maria'] },
+]
+
 export const EXEMPLOS_JARVIS = [
   'Quanto lucrei esse mês?',
   'Quanto dá para gastar hoje?',
@@ -469,3 +766,24 @@ export const EXEMPLOS_JARVIS = [
   'Vender o A05',
   'Procura Maria',
 ]
+
+/**
+ * Print de anúncio (Marketplace, OLX, WhatsApp) lido pelo leitor de texto: tira modelo, capacidade,
+ * bateria e preço para a decisão de compra. null quando não acha o modelo.
+ */
+export function lerAnuncioDoPrint(textoLido: string): Extract<Comando, { tipo: 'decidir_compra' }> | null {
+  const bruto = textoLido.replace(/\r/g, ' ')
+  const precoRs = /r\$\s*([\d.]{3,9}(?:,\d{2})?)/i.exec(bruto)
+  const t = prepararFala(bruto)
+  const modelo = acharModelo(t)
+  if (!modelo) return null
+  let resto = tirar(t, modelo)
+  const bateria = acharBateria(resto)
+  resto = tirar(resto, bateria)
+  const cap = acharCapacidade(resto)
+  resto = tirar(resto, cap)
+  let preco = precoRs ? lerValor(precoRs[1] ?? '') : null
+  if (preco !== null && preco < 150) preco = null
+  if (preco === null) preco = acharValor(resto, 300)?.valor ?? null
+  return { tipo: 'decidir_compra', modelo: modelo.valor, capacidadeGb: cap?.valor ?? null, preco, bateria: bateria?.valor ?? null }
+}

@@ -73,6 +73,8 @@ export interface Sugestao {
   motivos: string[]
   pctCaixa: number | null
   foraDoCaixa: boolean
+  /** Custos extras típicos por aparelho (película, capa, frete) usados na conta. */
+  extras: number
   vendasSuas: number
   comprasSuas: number
   noEstoque: number
@@ -119,6 +121,26 @@ const custoTotal = (a: AparelhoParaCompra) => (Number(a.custo_compra) || 0) + ex
 const ehSeminovoProprio = (a: AparelhoParaCompra) => a.condicao === 'seminovo' && (Number(a.custo_compra) || 0) > 0
 
 export function oQueComprar(e: EntradaComprar): ResultadoComprar {
+  const lucroMin = Math.max(0, e.lucroMinimo)
+  const { todas, mercadoLidoEm } = todasAsSugestoes(e)
+  const motivoEvitar = (s: Sugestao): string | null => {
+    if (s.lucro <= 0) return 'pela conta, dá prejuízo'
+    if (s.foraDoCaixa) return `cada um passa de 30% do seu caixa (${Math.round((s.pctCaixa ?? 0) * 100)}%)`
+    if (s.nivel === 'alto') return `risco alto: ${s.motivos[0] ?? 'muitos sinais de risco'}`
+    if (s.lucro < lucroMin) return 'lucro esperado abaixo do seu lucro mínimo'
+    return null
+  }
+  const ordenadas = [...todas].sort((a, b) => b.retornoAjustado - a.retornoAjustado)
+  const comprar = ordenadas.filter((s) => motivoEvitar(s) === null).slice(0, 5)
+  const evitar = ordenadas
+    .map((s) => ({ s, motivo: motivoEvitar(s) }))
+    .filter((x): x is Evitar => x.motivo !== null)
+    .slice(0, 5)
+  return { comprar, evitar, semCaixa: e.caixa === null, mercadoLidoEm }
+}
+
+/** Todos os modelos com conta possível (anúncio na Tabela Semanal ou venda sua), sem filtro: o JARVIS usa. */
+export function todasAsSugestoes(e: EntradaComprar): { todas: Sugestao[]; mercadoLidoEm: string | null } {
   const taxa = e.taxa ?? 0.03
   const lucroMin = Math.max(0, e.lucroMinimo)
 
@@ -263,26 +285,14 @@ export function oQueComprar(e: EntradaComprar): ResultadoComprar {
       motivos,
       pctCaixa,
       foraDoCaixa,
+      extras: extrasTipico,
       vendasSuas: minhas.length,
       comprasSuas: comprasModelo.length,
       noEstoque,
     })
   }
 
-  const motivoEvitar = (s: Sugestao): string | null => {
-    if (s.lucro <= 0) return 'pela conta, dá prejuízo'
-    if (s.foraDoCaixa) return `cada um passa de 30% do seu caixa (${Math.round((s.pctCaixa ?? 0) * 100)}%)`
-    if (s.nivel === 'alto') return `risco alto: ${s.motivos[0] ?? 'muitos sinais de risco'}`
-    if (s.lucro < lucroMin) return 'lucro esperado abaixo do seu lucro mínimo'
-    return null
-  }
-  const ordenadas = [...todas].sort((a, b) => b.retornoAjustado - a.retornoAjustado)
-  const comprar = ordenadas.filter((s) => motivoEvitar(s) === null).slice(0, 5)
-  const evitar = ordenadas
-    .map((s) => ({ s, motivo: motivoEvitar(s) }))
-    .filter((x): x is Evitar => x.motivo !== null)
-    .slice(0, 5)
-  return { comprar, evitar, semCaixa: e.caixa === null, mercadoLidoEm }
+  return { todas, mercadoLidoEm }
 }
 
 export const ROTULO_RISCO: Record<NivelRisco, string> = { baixo: 'risco baixo', medio: 'risco médio', alto: 'risco alto' }

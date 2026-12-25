@@ -5,7 +5,15 @@ import { acharMercado, DIAS_LEITURA_ANTIGA, type PrecoMercado } from './precoInt
 import { buscar, type ItemBusca } from './buscaUniversal'
 import { modeloDoCatalogo } from './imeiCamera'
 import { custoTotalAparelho, diasEntre } from './calculations'
-import { EXEMPLOS_JARVIS, type Comando, type Periodo, type QuandoConta, type RascunhoCadastro } from './jarvisFala'
+import { EXEMPLOS_JARVIS, resolverData, type Comando, type Periodo, type QuandoConta, type RascunhoCadastro } from './jarvisFala'
+import { normalizar } from './buscaUniversal'
+import { semanasDoMes } from './dashboard'
+import { divisaoDoLucro, resumoDoMes } from './resumoFinanceiro'
+import { AVISO_INVESTIMENTO, decidirCompra, retornoPorModelo, simularInvestimento } from './jarvisInvest'
+import { linkWhatsapp, mensagemAnuncio, mensagemCobranca, nomeDoAnuncio, type AnuncioJarvis } from './jarvisMensagens'
+import type { AcaoGravar } from './jarvisAcoes'
+import type { EntradaComprar } from './oQueComprar'
+import { MODELOS_APPLE } from '../loja/lib/catalogo-apple'
 import type { ModeloApple } from '../loja/lib/catalogo-apple'
 import type { Aparelho } from '../types/domain'
 
@@ -21,6 +29,33 @@ export interface DadosJarvis {
   precos: PrecoMercado[]
   avisos: { titulo: string; nivel: 'urgente' | 'atencao' | 'info'; link?: string }[]
   itensBusca: ItemBusca[]
+  /** Lucro mínimo por aparelho, em reais (Ajustes da Loja). */
+  lucroMinimo?: number
+  /** Anúncios da Loja (para preço e mensagens). */
+  anuncios?: (AnuncioJarvis & { aparelho_id?: string | null })[]
+}
+
+export interface CartaoJarvis {
+  rotulo: string
+  valor: string
+  detalhe?: string
+  tom?: 'bom' | 'ruim' | 'alerta' | 'neutro'
+}
+
+export interface GraficoJarvis {
+  titulo: string
+  barras: { rotulo: string; valor: number; destaque?: boolean }[]
+  /** true: valores em reais (o olho esconde); false: porcentagem ou contagem. */
+  dinheiro: boolean
+  /** Sufixo para valores que não são dinheiro ("%", " vendas"). */
+  sufixo?: string
+}
+
+export interface ConfirmacaoJarvis {
+  titulo: string
+  campos: [string, string][]
+  acao: AcaoGravar
+  botao: string
 }
 
 export interface AcaoJarvis {
@@ -37,6 +72,16 @@ export interface RespostaJarvis {
   ir?: AcaoJarvis
   /** O que ele fala em voz alta (curto). Sem isso, fala o texto. */
   falar?: string
+  /** Números grandes em cartões (lucro, caixa, quanto dá para gastar). */
+  cartoes?: CartaoJarvis[]
+  /** Mini gráfico de barras. */
+  grafico?: GraficoJarvis
+  /** Ação que só grava depois do "Confirmar". */
+  confirmar?: ConfirmacaoJarvis
+  /** Texto pronto para mandar (copiar ou abrir no WhatsApp). */
+  mensagem?: { texto: string; whatsapp: string }
+  /** Avisos urgentes, mostrados antes de tudo, em vermelho. */
+  urgentes?: string[]
 }
 
 const reais = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -150,6 +195,120 @@ function resultadosDaBusca(d: DadosJarvis, termo: string) {
   return buscar(d.itensBusca, termo, 4).flatMap((g) => g.resultados.map((r) => r.item))
 }
 
+function entradaComprar(d: DadosJarvis): EntradaComprar {
+  const caixa = caixaAtual(d.entrada, d.hoje)
+  return {
+    hoje: d.hoje,
+    vendas: d.entrada.vendas as unknown as EntradaComprar['vendas'],
+    aparelhos: d.entrada.aparelhos as unknown as EntradaComprar['aparelhos'],
+    precos: d.precos,
+    lucroMinimo: d.lucroMinimo ?? 250,
+    caixa: caixa ? caixa.saldo.toNumber() : null,
+  }
+}
+
+const pct = (v: number) => `${(Math.round(v * 1000) / 10).toLocaleString('pt-BR')}%`
+const DIAS_SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']
+const MESES_CURTOS = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']
+
+/** Barras de lucro (ou de quantidade de vendas) do período: dias da semana, semanas do mês ou meses do ano. */
+function graficoDoPeriodo(d: DadosJarvis, periodo: Periodo, tipo: 'lucro' | 'vendas'): GraficoJarvis | undefined {
+  const valor = (f: PeriodoFiltro) => (tipo === 'lucro' ? kpiLucro(d.entrada.vendas, f).toNumber() : vendasNoPeriodo(d.entrada.vendas, f).length)
+  const titulo = tipo === 'lucro' ? 'Lucro bruto' : 'Vendas'
+  const base = { dinheiro: tipo === 'lucro', sufixo: tipo === 'vendas' ? '' : undefined }
+  if (periodo === 'mes' || periodo === 'mes_passado') {
+    const ref = periodo === 'mes' ? d.hoje : periodoMesAnterior(d.hoje).fim
+    const semanas = semanasDoMes(d.entrada.vendas, ref)
+    if (semanas.length < 2) return undefined
+    return { ...base, titulo: `${titulo} semana a semana`, barras: semanas.map((w) => ({ rotulo: `${w.inicio.slice(8)}–${w.fim.slice(8)}`, valor: tipo === 'lucro' ? w.lucro : w.vendas, destaque: w.atual })) }
+  }
+  if (periodo === 'semana' || periodo === 'semana_passada') {
+    const filtro = periodoDe(periodo, d.hoje).filtro
+    const barras = Array.from({ length: 7 }, (_, i) => {
+      const dia = somarDias(filtro.inicio, i)
+      return { rotulo: DIAS_SEMANA[i]!, valor: valor({ inicio: dia, fim: dia }), destaque: dia === d.hoje }
+    })
+    return { ...base, titulo: `${titulo} dia a dia`, barras }
+  }
+  if (periodo === 'ano') {
+    const ano = d.hoje.slice(0, 4)
+    const ate = Number(d.hoje.slice(5, 7))
+    const barras = Array.from({ length: ate }, (_, i) => {
+      const inicio = `${ano}-${String(i + 1).padStart(2, '0')}-01`
+      const fim = periodoMesAtual(inicio).fim
+      return { rotulo: MESES_CURTOS[i]!, valor: valor({ inicio, fim }), destaque: i + 1 === ate }
+    })
+    return { ...base, titulo: `${titulo} mês a mês`, barras }
+  }
+  return undefined
+}
+
+function acharContas<T extends { descricao: string; status: string; data_vencimento: string; cliente_nome?: string | null }>(lista: T[], termo: string): T[] {
+  const palavras = normalizar(termo).split(' ').filter((p) => p.length >= 2)
+  if (!palavras.length) return []
+  return lista
+    .filter((c) => c.status === 'pendente')
+    .filter((c) => {
+      const texto = normalizar(`${c.descricao} ${c.cliente_nome ?? ''}`)
+      return palavras.every((p) => texto.includes(p))
+    })
+    .sort((a, b) => a.data_vencimento.localeCompare(b.data_vencimento))
+}
+
+function acharAnuncio(d: DadosJarvis, termo: string) {
+  const lista = (d.anuncios ?? []).filter((a) => a.status !== 'vendido')
+  if (!termo) return { anuncio: lista.length === 1 ? lista[0]! : null, varios: lista.length > 1 }
+  if (/^[A-Z]\d{2,3}$/.test(termo)) return { anuncio: lista.find((a) => a.codigo === termo) ?? null, varios: false }
+  const [slug, cap] = termo.split('|')
+  const iguais = lista.filter((a) => a.modelo_slug === slug && (!cap || a.capacidade_gb === Number(cap)))
+  const disponivel = iguais.find((a) => a.status === 'disponivel') ?? iguais[0] ?? null
+  return { anuncio: disponivel, varios: false }
+}
+
+/** O resumo do dia: urgente primeiro, depois os números e o que vence. */
+function resumoDoDia(d: DadosJarvis): RespostaJarvis {
+  const urgentes = d.avisos.filter((a) => a.nivel === 'urgente').map((a) => a.titulo)
+  const atencao = d.avisos.filter((a) => a.nivel === 'atencao')
+  const hoje = periodoDe('hoje', d.hoje).filtro
+  const semana = periodoDe('semana', d.hoje).filtro
+  const nHoje = vendasNoPeriodo(d.entrada.vendas, hoje).length
+  const lucroHoje = kpiLucro(d.entrada.vendas, hoje).toNumber()
+  const lucroSemana = kpiLucro(d.entrada.vendas, semana).toNumber()
+  const r = previsao(d)
+  const cartoes: CartaoJarvis[] = [
+    { rotulo: 'Lucro hoje', valor: reais(lucroHoje), detalhe: plural(nHoje, 'venda', 'vendas'), tom: lucroHoje > 0 ? 'bom' : 'neutro' },
+    { rotulo: 'Lucro na semana', valor: reais(lucroSemana), detalhe: `desde ${dataBr(semana.inicio)}`, tom: lucroSemana > 0 ? 'bom' : 'neutro' },
+  ]
+  if (r) {
+    cartoes.push({ rotulo: 'Caixa', valor: reais(r.caixa.saldo.toNumber()), tom: r.caixa.saldo.isNegative() ? 'ruim' : 'neutro' })
+    cartoes.push({ rotulo: 'Dá para gastar', valor: reais0(r.p.podeGastar), detalhe: 'sem faltar em 30 dias', tom: r.p.podeGastar > 0 ? 'bom' : 'alerta' })
+  }
+  const linhas: string[] = []
+  const pend = <T extends { status: string; data_vencimento: string; valor: number }>(xs: T[]) => xs.filter((c) => c.status === 'pendente')
+  const soma = (xs: { valor: number }[]) => xs.reduce((t, c) => t + Number(c.valor), 0)
+  const pagarHoje = pend(d.entrada.contasPagar).filter((c) => c.data_vencimento === d.hoje)
+  const pagarAtras = pend(d.entrada.contasPagar).filter((c) => c.data_vencimento < d.hoje)
+  const receberHoje = pend(d.entrada.contasReceber).filter((c) => c.data_vencimento === d.hoje)
+  const receberAtras = pend(d.entrada.contasReceber).filter((c) => c.data_vencimento < d.hoje)
+  if (pagarHoje.length) linhas.push(`Pagar hoje: ${plural(pagarHoje.length, 'conta', 'contas')}, ${reais(soma(pagarHoje))}.`)
+  if (pagarAtras.length) linhas.push(`Em atraso para pagar: ${plural(pagarAtras.length, 'conta', 'contas')}, ${reais(soma(pagarAtras))}.`)
+  if (receberHoje.length) linhas.push(`Receber hoje: ${plural(receberHoje.length, 'entrada', 'entradas')}, ${reais(soma(receberHoje))}.`)
+  if (receberAtras.length) linhas.push(`Atrasado para receber: ${plural(receberAtras.length, 'entrada', 'entradas')}, ${reais(soma(receberAtras))}.`)
+  const parado = dinheiroParado(d.entrada.aparelhos, r?.caixa ?? null, d.hoje)
+  const velhos = parado.itens.filter((i) => i.dias >= 15)
+  if (velhos.length) linhas.push(`${plural(velhos.length, 'aparelho parado', 'aparelhos parados')} há 15 dias ou mais.`)
+  if (atencao.length) linhas.push(...atencao.slice(0, 3).map((a) => a.titulo))
+  if (!r) linhas.push('Informe o caixa no Resumo do financeiro para eu dizer quanto dá para gastar.')
+  const tudoEmDia = !urgentes.length && !linhas.length
+  const texto = urgentes.length
+    ? `Pedro, ${plural(urgentes.length, 'coisa urgente', 'coisas urgentes')} primeiro.`
+    : tudoEmDia
+      ? 'Pedro, tudo em dia por aqui.'
+      : `Pedro, o resumo de hoje: ${plural(linhas.length, 'ponto', 'pontos')} para olhar.`
+  const falar = urgentes.length ? `${plural(urgentes.length, 'coisa urgente', 'coisas urgentes')}: ${urgentes.slice(0, 2).join('. ')}.` : texto
+  return { texto, urgentes: urgentes.length ? urgentes : undefined, cartoes, linhas: linhas.length ? linhas : undefined, acoes: [{ rotulo: 'Abrir avisos', para: '/avisos' }], falar }
+}
+
 /** A resposta para cada comando. */
 export function responder(cmd: Comando, d: DadosJarvis): RespostaJarvis {
   switch (cmd.tipo) {
@@ -189,7 +348,12 @@ export function responder(cmd: Comando, d: DadosJarvis): RespostaJarvis {
         cmd.tipo === 'lucro'
           ? `Lucro bruto ${nome}: ${reais(lucro)}, em ${plural(vendas.length, 'venda', 'vendas')}.`
           : `${nome.charAt(0).toUpperCase()}${nome.slice(1)}: ${plural(vendas.length, 'venda', 'vendas')}, ${reais(receita)} vendidos e ${reais(lucro)} de lucro bruto.`
-      return { texto, linhas, acoes }
+      const cartoes: CartaoJarvis[] = [
+        { rotulo: 'Lucro bruto', valor: reais(lucro), detalhe: nome, tom: lucro > 0 ? 'bom' : lucro < 0 ? 'ruim' : 'neutro' },
+        { rotulo: 'Vendas', valor: String(vendas.length), detalhe: reais(receita) },
+        { rotulo: 'Ticket médio', valor: reais(receita / vendas.length) },
+      ]
+      return { texto, linhas, acoes, cartoes, grafico: graficoDoPeriodo(d, cmd.periodo, cmd.tipo) }
     }
 
     case 'caixa': {
@@ -201,6 +365,7 @@ export function responder(cmd: Comando, d: DadosJarvis): RespostaJarvis {
         }
       }
       return {
+        cartoes: [{ rotulo: 'Caixa hoje', valor: reais(caixa.saldo.toNumber()), detalhe: `desde ${dataBr(caixa.desde)}`, tom: caixa.saldo.isNegative() ? 'ruim' : 'neutro' }],
         texto: `Caixa hoje: ${reais(caixa.saldo.toNumber())}.`,
         linhas: [
           `Desde ${dataBr(caixa.desde)}: começou com ${reais(caixa.inicial.toNumber())}, entrou ${reais(caixa.entrou.toNumber())}, saiu ${reais(caixa.saiu.toNumber())}${caixa.retiradas.greaterThan(0) ? ` e você retirou ${reais(caixa.retiradas.toNumber())}` : ''}.`,
@@ -223,7 +388,12 @@ export function responder(cmd: Comando, d: DadosJarvis): RespostaJarvis {
       if (p.menorSemVender.saldo < 0) linhas.push(`Atenção: sem vender nada, o caixa fica negativo em ${dataBr(p.menorSemVender.dia)} (${reais0(p.menorSemVender.saldo)}).`)
       else linhas.push(`Sem vender nada, o caixa termina ${dataBr(p.ate)} com ${reais0(p.fimSemVender)}.`)
       const texto = p.podeGastar > 0 ? `Dá para comprar hoje até ${reais0(p.podeGastar)} sem faltar para as contas dos próximos 30 dias.` : 'Hoje não dá para comprar sem apertar as contas dos próximos 30 dias.'
-      return { texto, linhas, acoes }
+      const cartoes: CartaoJarvis[] = [
+        { rotulo: 'Dá para gastar', valor: reais0(p.podeGastar), tom: p.podeGastar > 0 ? 'bom' : 'alerta' },
+        { rotulo: 'Por aparelho (30%)', valor: limite !== null ? reais0(limite) : '—' },
+        { rotulo: `Caixa em ${dataBr(p.ate)}`, valor: reais0(p.fimSemVender), detalhe: 'sem vender nada', tom: p.fimSemVender < 0 ? 'ruim' : 'neutro' },
+      ]
+      return { texto, linhas, acoes, cartoes }
     }
 
     case 'estoque': {
@@ -346,10 +516,12 @@ export function responder(cmd: Comando, d: DadosJarvis): RespostaJarvis {
       const importantes = d.avisos.filter((a) => a.nivel !== 'info')
       const acoes = [{ rotulo: 'Abrir avisos', para: '/avisos' }]
       if (!d.avisos.length) return { texto: 'Nenhum aviso agora. Tudo em dia.', acoes }
-      const lista = (importantes.length ? importantes : d.avisos).slice(0, 5)
+      const urgentes = d.avisos.filter((a) => a.nivel === 'urgente').map((a) => a.titulo)
+      const lista = (importantes.length ? importantes : d.avisos).filter((a) => a.nivel !== 'urgente').slice(0, 5)
       return {
         texto: importantes.length ? `${plural(importantes.length, 'aviso pede', 'avisos pedem')} atenção.` : `${plural(d.avisos.length, 'aviso', 'avisos')}, nenhum urgente.`,
-        linhas: lista.map((a) => `${a.nivel === 'urgente' ? 'Urgente: ' : ''}${a.titulo}`),
+        urgentes: urgentes.length ? urgentes : undefined,
+        linhas: lista.length ? lista.map((a) => a.titulo) : undefined,
         acoes,
       }
     }
@@ -366,6 +538,200 @@ export function responder(cmd: Comando, d: DadosJarvis): RespostaJarvis {
       return {
         texto: `Achei ${plural(achados.length, 'resultado', 'resultados')} com "${cmd.termo}".`,
         acoes: achados.slice(0, 6).map((i) => ({ rotulo: i.detalhe ? `${i.titulo} · ${i.detalhe}` : i.titulo, para: i.destino.para, estado: i.destino.estado })),
+      }
+    }
+
+    case 'resumo_dia':
+      return resumoDoDia(d)
+
+    case 'decidir_compra': {
+      const nome = `${cmd.modelo.nome}${cmd.capacidadeGb ? ` ${gb(cmd.capacidadeGb)}` : ''}`
+      const dc = decidirCompra(entradaComprar(d), { slug: cmd.modelo.slug, capacidadeGb: cmd.capacidadeGb, preco: cmd.preco, bateria: cmd.bateria })
+      const acoes = [{ rotulo: 'O que comprar agora', para: '/estoque/o-que-comprar' }]
+      if (dc.veredito === 'sem_dados') return { texto: `Não consigo decidir o ${nome}.`, linhas: dc.motivos, acoes }
+      const cartoes: CartaoJarvis[] = [
+        { rotulo: 'Decisão', valor: dc.veredito === 'compra' ? 'Compra' : dc.veredito === 'negocia' ? `Negocia até ${reais0(dc.teto!)}` : 'Não compra', tom: dc.veredito === 'compra' ? 'bom' : dc.veredito === 'negocia' ? 'alerta' : 'ruim' },
+        { rotulo: 'Pague no máximo', valor: reais0(dc.teto!), detalhe: `para sobrar ${reais0(d.lucroMinimo ?? 250)}` },
+        { rotulo: 'Vende por', valor: reais0(dc.venda!), detalhe: dc.fonteVenda ?? undefined },
+      ]
+      if (dc.lucro !== null) cartoes.push({ rotulo: 'Lucro líquido', valor: reais(dc.lucro), detalhe: `pagando ${reais0(cmd.preco!)}`, tom: dc.lucro > 0 ? 'bom' : 'ruim' })
+      const linhas = [...dc.motivos]
+      if (cmd.preco !== null && dc.lucro !== null && dc.sugestao) {
+        linhas.push(`Conta: ${reais0(dc.venda!)} − 3% de taxa − ${reais0(dc.sugestao.extras)} de extras − ${reais0(cmd.preco)} = ${reais(dc.lucro)}.`)
+      }
+      if (dc.dias) linhas.push(`Gira em uns ${plural(dc.dias, 'dia', 'dias')} (${dc.sugestao?.fonteDias}).`)
+      linhas.push('Antes de pagar: teste pessoalmente, IMEI na Anatel e iCloud desligado.')
+      const texto =
+        dc.veredito === 'compra'
+          ? `Compra o ${nome}. Pagando ${reais0(cmd.preco!)}, sobram ${reais(dc.lucro!)} de lucro líquido.`
+          : dc.veredito === 'negocia'
+            ? `Negocia o ${nome} até ${reais0(dc.teto!)}.${dc.lucro !== null && cmd.preco !== null ? ` Pagando ${reais0(cmd.preco)}, sobram ${reais(dc.lucro)}.` : ''}`
+            : `Não compra o ${nome}${cmd.preco !== null ? ` por ${reais0(cmd.preco)}` : ''}.`
+      return { texto, cartoes, linhas, acoes, falar: texto }
+    }
+
+    case 'retorno_modelos': {
+      const lista = retornoPorModelo(entradaComprar(d)).slice(0, 5)
+      const acoes = [{ rotulo: 'O que comprar agora', para: '/estoque/o-que-comprar' }]
+      if (!lista.length) return { texto: 'Ainda não tenho conta de retorno: falta venda sua ou preço na Tabela Semanal.', acoes }
+      const top = lista[0]!
+      return {
+        texto: `O que mais devolve por real investido é o ${top.modelo.nome} ${gb(top.capacidadeGb)}: cerca de ${pct(top.retornoMes)} ao mês.`,
+        grafico: { titulo: 'Retorno ao mês (já com o risco)', barras: lista.map((x, i) => ({ rotulo: `${x.modelo.nome.replace('iPhone ', '')} ${x.capacidadeGb}`, valor: Math.round(x.retornoAjustado * 1000) / 10, destaque: i === 0 })), dinheiro: false, sufixo: '%' },
+        linhas: [
+          ...lista.map((x) => `${x.modelo.nome} ${gb(x.capacidadeGb)} · pague até ${reais0(x.teto)} · lucro ${reais0(x.lucro)} · gira em ${x.dias} dias · ${pct(x.retornoMes)} ao mês`),
+          AVISO_INVESTIMENTO,
+        ],
+        acoes,
+      }
+    }
+
+    case 'investir': {
+      const e = entradaComprar(d)
+      const alvo = cmd.modelo ? { slug: cmd.modelo.slug, capacidadeGb: cmd.capacidadeGb } : undefined
+      const sim = simularInvestimento(e, cmd.valor ?? 0, alvo)
+      const acoes = [{ rotulo: 'O que comprar agora', para: '/estoque/o-que-comprar' }, { rotulo: 'Quanto dá para gastar', para: '/financeiro/resumo#previsao' }]
+      if (!sim.linhas.length) {
+        const nome = cmd.modelo ? `${cmd.modelo.nome}${cmd.capacidadeGb ? ` ${gb(cmd.capacidadeGb)}` : ''}` : null
+        return { texto: nome ? `Com ${reais0(cmd.valor ?? 0)} não dá para comprar o ${nome} com lucro pela conta.` : `Com ${reais0(cmd.valor ?? 0)} não dá para comprar nenhum modelo com conta de lucro.`, linhas: [AVISO_INVESTIMENTO], acoes }
+      }
+      const partes = sim.linhas.map((l) => `${l.unidades}× ${l.sugestao.modelo.nome} ${gb(l.sugestao.capacidadeGb)}`)
+      const linhas = sim.linhas.map((l) => `${l.unidades}× ${l.sugestao.modelo.nome} ${gb(l.sugestao.capacidadeGb)} · ${reais0(l.investido)} · lucro ${reais0(l.lucroPorGiro)} · gira em ${l.sugestao.dias} dias`)
+      if (sim.limitePorAparelho !== null) linhas.push(`Sua regra: no máximo ${reais0(sim.limitePorAparelho)} num aparelho só (30% do caixa).`)
+      const caixa = e.caixa
+      if (caixa !== null && (cmd.valor ?? 0) > caixa) linhas.push(`Atenção: o caixa hoje é ${reais0(caixa)}, menos que isso.`)
+      linhas.push(AVISO_INVESTIMENTO)
+      return {
+        texto: `Com ${reais0(cmd.valor ?? 0)}: ${partes.join(' e ')}. Lucro esperado de ${reais0(sim.lucroPorGiro)} por giro${sim.dias ? `, em uns ${sim.dias} dias` : ''}.`,
+        cartoes: [
+          { rotulo: 'Investido', valor: reais0(sim.investido) },
+          { rotulo: 'Lucro por giro', valor: reais0(sim.lucroPorGiro), tom: 'bom' },
+          { rotulo: 'Giro', valor: sim.dias ? `${sim.dias} dias` : '—' },
+          { rotulo: 'Sobra', valor: reais0(sim.sobra) },
+        ],
+        linhas,
+        acoes,
+      }
+    }
+
+    case 'dividir_lucro': {
+      const { filtro, nome } = periodoDe(cmd.periodo === 'hoje' || cmd.periodo === 'ontem' || cmd.periodo === 'semana' || cmd.periodo === 'semana_passada' ? 'mes' : cmd.periodo, d.hoje)
+      const resumo = resumoDoMes(d.entrada, filtro)
+      const div = divisaoDoLucro(resumo.lucroLiquido, d.entrada.config)
+      const acoes = [{ rotulo: 'Abrir o Resumo', para: '/financeiro/resumo' }]
+      if (!div) return { texto: `Lucro líquido ${nome}: ${reais(resumo.lucroLiquido.toNumber())}. Defina a divisão (reinvestir, bezerros e você) no Resumo do financeiro.`, acoes }
+      if (resumo.lucroLiquido.lessThanOrEqualTo(0)) return { texto: `Lucro líquido ${nome}: ${reais(resumo.lucroLiquido.toNumber())}. Sem lucro para dividir.`, acoes }
+      const cartoes: CartaoJarvis[] = [
+        { rotulo: 'Reinvestir na loja', valor: reais(div.reinvestir.toNumber()), detalhe: `${div.pcts.reinvestir}%` },
+        { rotulo: 'Bezerros', valor: reais(div.bezerros.toNumber()), detalhe: `${div.pcts.bezerros}%` },
+        { rotulo: 'Para você', valor: reais(div.pessoal.toNumber()), detalhe: `${div.pcts.pessoal}%` },
+      ]
+      return { texto: `Lucro líquido ${nome}: ${reais(resumo.lucroLiquido.toNumber())}. A divisão fica assim:`, cartoes, linhas: ['Lucro líquido é o lucro das vendas menos as despesas do mês.'], acoes }
+    }
+
+    case 'lancar_pagar': {
+      if (cmd.valor === null) return { texto: `Qual o valor de ${cmd.descricao.toLowerCase()}? Fale assim: lança conta de luz de 150 pra dia 10.` }
+      const venc = cmd.vencimento ? resolverData(cmd.vencimento, d.hoje) : d.hoje
+      const linhas = cmd.vencimento ? undefined : ['Sem data: coloquei para hoje. Se não for, cancele e fale o dia.']
+      return {
+        texto: `Confere antes de lançar em A pagar:`,
+        linhas,
+        confirmar: { titulo: 'Lançar conta a pagar', campos: [['Conta', cmd.descricao], ['Valor', reais(cmd.valor)], ['Vence', `${dataBr(venc)}/${venc.slice(0, 4)}`]], acao: { tipo: 'conta_pagar', descricao: cmd.descricao, valor: cmd.valor, vencimento: venc }, botao: 'Confirmar e lançar' },
+      }
+    }
+
+    case 'lancar_receber': {
+      if (!cmd.quem) return { texto: 'Quem vai pagar? Fale assim: o João vai me pagar 300 dia 15.' }
+      if (cmd.valor === null) return { texto: `Quanto ${cmd.quem} vai pagar? Fale assim: o ${cmd.quem} vai me pagar 300 dia 15.` }
+      const venc = cmd.vencimento ? resolverData(cmd.vencimento, d.hoje) : d.hoje
+      const descricao = cmd.descricao ?? 'Entrada avulsa'
+      return {
+        texto: 'Confere antes de lançar em A receber:',
+        linhas: cmd.vencimento ? undefined : ['Sem data: coloquei para hoje. Se não for, cancele e fale o dia.'],
+        confirmar: { titulo: 'Lançar a receber', campos: [['Quem paga', cmd.quem], ['Do quê', descricao], ['Valor', reais(cmd.valor)], ['Quando', `${dataBr(venc)}/${venc.slice(0, 4)}`]], acao: { tipo: 'conta_receber', quem: cmd.quem, descricao, valor: cmd.valor, vencimento: venc }, botao: 'Confirmar e lançar' },
+      }
+    }
+
+    case 'marcar_paga':
+    case 'marcar_recebida': {
+      const pagar = cmd.tipo === 'marcar_paga'
+      const achadas = pagar ? acharContas(d.entrada.contasPagar, cmd.termo) : acharContas(d.entrada.contasReceber, cmd.termo)
+      const abrir = { rotulo: pagar ? 'Abrir contas a pagar' : 'Abrir contas a receber', para: pagar ? '/financeiro/pagar' : '/financeiro/receber' }
+      if (!achadas.length) return { texto: `Não achei ${pagar ? 'conta pendente' : 'entrada pendente'} com "${cmd.termo}".`, acoes: [abrir] }
+      const c = achadas[0]!
+      const nomeConta = `${c.descricao}${'cliente_nome' in c && c.cliente_nome ? ` (${c.cliente_nome})` : ''}`
+      return {
+        texto: `Confere antes de marcar como ${pagar ? 'paga' : 'recebida'}:`,
+        linhas: achadas.length > 1 ? [`Tem mais ${plural(achadas.length - 1, 'pendente', 'pendentes')} com esse nome; esta é a que vence primeiro.`] : undefined,
+        confirmar: {
+          titulo: pagar ? 'Marcar como paga' : 'Marcar como recebida',
+          campos: [[pagar ? 'Conta' : 'Entrada', nomeConta], ['Valor', reais(Number(c.valor))], ['Vencimento', dataBr(c.data_vencimento)], [pagar ? 'Pago em' : 'Recebido em', dataBr(d.hoje)]],
+          acao: pagar ? { tipo: 'marcar_paga', id: (c as { id: string }).id, descricao: c.descricao } : { tipo: 'marcar_recebida', id: (c as { id: string }).id, descricao: nomeConta },
+          botao: pagar ? 'Confirmar: paguei' : 'Confirmar: recebi',
+        },
+        acoes: [abrir],
+      }
+    }
+
+    case 'retirada': {
+      if (cmd.valor === null) return { texto: 'Quanto vai tirar? Fale assim: tira 500 pra mim.' }
+      const caixa = caixaAtual(d.entrada, d.hoje)
+      const linhas: string[] = []
+      if (caixa) {
+        const depois = caixa.saldo.toNumber() - cmd.valor
+        linhas.push(`O caixa fica em ${reais(depois)}.`)
+        if (depois < 0) linhas.push('Atenção: o caixa fica negativo.')
+      }
+      return {
+        texto: 'Confere antes de registrar a retirada (sai do caixa, não é despesa da loja):',
+        linhas: linhas.length ? linhas : undefined,
+        confirmar: { titulo: 'Registrar retirada', campos: [['Valor', reais(cmd.valor)], ['Motivo', cmd.motivo ?? 'Retirada'], ['Data', dataBr(d.hoje)]], acao: { tipo: 'retirada', valor: cmd.valor, descricao: cmd.motivo }, botao: 'Confirmar retirada' },
+      }
+    }
+
+    case 'mudar_preco': {
+      const a = (d.anuncios ?? []).find((x) => x.codigo === cmd.codigo && x.status !== 'vendido')
+      const acoes = [{ rotulo: 'Abrir a Loja', para: '/estoque/vitrine' }]
+      if (!a) return { texto: `Não achei o anúncio ${cmd.codigo} à venda.`, acoes }
+      if (cmd.preco === null) return { texto: `Por quanto? Fale assim: muda o preço do ${cmd.codigo} para 5.290.`, acoes }
+      const aparelho = d.entrada.aparelhos.find((x) => x.id === a.aparelho_id)
+      const linhas: string[] = []
+      const campos: [string, string][] = [['Anúncio', `${a.codigo} · ${nomeDoAnuncio(a)}`], ['Preço atual', a.preco_centavos ? reais(a.preco_centavos / 100) : 'sem preço'], ['Preço novo', reais(cmd.preco)]]
+      if (aparelho && !custoTotalAparelho(aparelho).isZero()) {
+        const lucro = cmd.preco * 0.97 - custoTotalAparelho(aparelho).toNumber()
+        campos.push(['Lucro no preço novo', reais(Math.round(lucro * 100) / 100)])
+        if (lucro < (d.lucroMinimo ?? 250)) linhas.push(`Fica abaixo do seu lucro mínimo de ${reais0(d.lucroMinimo ?? 250)}.`)
+      }
+      return { texto: 'Confere antes de mudar o preço na Loja:', linhas: linhas.length ? linhas : undefined, confirmar: { titulo: 'Mudar o preço do anúncio', campos, acao: { tipo: 'preco', id: a.id, codigo: a.codigo, centavos: Math.round(cmd.preco * 100) }, botao: 'Confirmar preço' }, acoes }
+    }
+
+    case 'mensagem_anuncio': {
+      const { anuncio, varios } = acharAnuncio(d, cmd.termo)
+      if (!anuncio) {
+        if (varios || !cmd.termo) return { texto: 'De qual anúncio? Fale o código, por exemplo: escreve uma mensagem do A10.', acoes: [{ rotulo: 'Abrir a Loja', para: '/estoque/vitrine' }] }
+        const [slug, cap] = cmd.termo.split('|')
+        const nome = /^[A-Z]\d/.test(cmd.termo) ? cmd.termo : `${MODELOS_APPLE.find((m) => m.slug === slug)?.nome ?? slug}${cap ? ` ${gb(Number(cap))}` : ''}`
+        return { texto: `Não achei anúncio do ${nome} na Loja.`, acoes: [{ rotulo: 'Abrir a Loja', para: '/estoque/vitrine' }] }
+      }
+      const texto = mensagemAnuncio(anuncio, cmd.variacao ?? 0)
+      return {
+        texto: `Mensagem do ${anuncio.codigo}, no seu jeito:`,
+        mensagem: { texto, whatsapp: linkWhatsapp(texto) },
+        linhas: [anuncio.preco_centavos ? 'Se quiser outra versão, fale "outra".' : 'Esse anúncio ainda está sem preço.'],
+        falar: 'Mensagem pronta. Toque em copiar ou abrir no WhatsApp.',
+      }
+    }
+
+    case 'mensagem_cobranca': {
+      const achadas = acharContas(d.entrada.contasReceber, cmd.termo)
+      if (!achadas.length) return { texto: `Não achei nada pendente de "${cmd.termo}" em A receber.`, acoes: [{ rotulo: 'Abrir contas a receber', para: '/financeiro/receber' }] }
+      const atrasada = achadas.find((c) => c.data_vencimento < d.hoje) ?? achadas[0]!
+      const texto = mensagemCobranca(atrasada, d.hoje, cmd.variacao ?? 0)
+      return {
+        texto: `Lembrete para ${atrasada.cliente_nome ?? 'o cliente'}:`,
+        mensagem: { texto, whatsapp: linkWhatsapp(texto, atrasada.cliente_contato) },
+        linhas: ['Se quiser outra versão, fale "outra".'],
+        falar: 'Lembrete pronto. Toque em copiar ou abrir no WhatsApp.',
       }
     }
 
