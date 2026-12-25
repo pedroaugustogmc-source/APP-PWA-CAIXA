@@ -5,7 +5,7 @@ import { useCategorias } from '../hooks/useCategorias'
 import { useFornecedores } from '../hooks/useFornecedores'
 import { useConfiguracoes } from '../hooks/useConfiguracoes'
 import { AparelhoCard } from '../components/AparelhoCard'
-import { AparelhoFormModal } from '../components/AparelhoFormModal'
+import { AparelhoFormModal, type PreenchimentoAparelho } from '../components/AparelhoFormModal'
 import { useAbrirPeloEstado } from '../hooks/useAbrirPeloEstado'
 import { ImportarCsvModal } from '../components/ImportarCsvModal'
 import { EstoqueSubNav } from '../components/EstoqueSubNav'
@@ -101,6 +101,15 @@ export function EstoqueAparelhosPage({ aba = 'todos' }: { aba?: 'todos' | 'lacra
   const [condicaoFiltro, setCondicaoFiltro] = useState<CondicaoAparelho | 'todas'>('todas')
   // "Cadastrar aparelho" da Vitrine abre o formulário direto.
   const [showForm, setShowForm] = useState(() => !!(location.state as { novo?: boolean } | null)?.novo)
+  // JARVIS: "cadastra iPhone 13 128 azul bateria 89 por 2100" abre o formulário já preenchido.
+  const [preenchimento, setPreenchimento] = useState(() => (location.state as { preenchimento?: PreenchimentoAparelho } | null)?.preenchimento ?? null)
+  // Já usado: tira do histórico, para recarregar a página ou voltar não reabrir o formulário preenchido.
+  useEffect(() => {
+    const estado = location.state as { novo?: boolean; preenchimento?: unknown } | null
+    if (estado && (estado.novo || estado.preenchimento)) navigate(`${location.pathname}${location.search}`, { replace: true, state: null })
+    // Só ao abrir a tela.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
   const [showImportar, setShowImportar] = useState(false)
   const [aparelhoEditandoId, setAparelhoEditandoId] = useState<string | null>(null)
   // Busca universal: abre a ficha do aparelho escolhido.
@@ -130,6 +139,7 @@ export function EstoqueAparelhosPage({ aba = 'todos' }: { aba?: 'todos' | 'lacra
   function fecharFormulario() {
     setShowForm(false)
     setAparelhoEditandoId(null)
+    setPreenchimento(null)
   }
 
   return (
@@ -218,6 +228,7 @@ export function EstoqueAparelhosPage({ aba = 'todos' }: { aba?: 'todos' | 'lacra
           categorias={categorias}
           fornecedores={fornecedores}
           aparelhoInicial={aparelhoEditando}
+          preenchimento={aparelhoEditando ? null : preenchimento}
           conhecidos={aparelhos}
           onClose={fecharFormulario}
           onSubmit={(input, categoria, fornecedor) =>
