@@ -9,6 +9,7 @@ import { linkInstagram } from '../lib/contato'
 import { CONFIG_VAZIA } from '../lib/tipos'
 import { LojaContexto } from '../contexto'
 import { Marca } from '../components/Marca'
+import { sincronizarIdentidade } from '../../lib/identidadeVisual'
 import { INTERVALO_LOJA, useAtualizacaoAutomatica } from '../../lib/sincronia'
 
 export const TITULO_LOJA = 'PhoneItz · iPhones seminovos e lacrados em Imperatriz'
@@ -69,6 +70,8 @@ export function LojaLayout() {
         lojaDoAviso.previa = d.previa
         lojaDoAviso.equipe = d.equipe
         setDados(d)
+        // Cores e logo da loja (as que o lojista enviou em Ajustes › Identidade visual).
+        if (d.loja?.loja_id) void sincronizarIdentidade(d.loja.loja_id)
       })
       .catch(() => vivo && setErro(true))
     return () => {
@@ -98,7 +101,7 @@ export function LojaLayout() {
   useEffect(() => {
     definirTitulo()
     const anterior = document.documentElement.style.background
-    document.documentElement.style.background = '#f9f7f2'
+    document.documentElement.style.background = 'var(--color-creme)'
     return () => {
       document.documentElement.style.background = anterior
     }
