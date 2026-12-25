@@ -9,6 +9,7 @@ import { EtiquetaRepeticao } from '../components/TipoRepeticao'
 import { totalFixasPorMes } from '../lib/resumoFinanceiro'
 import { StatusContaBadge } from '../components/StatusContaBadge'
 import { ContaPagarFormModal } from '../components/ContaPagarFormModal'
+import { CalendarioContas } from '../components/CalendarioContas'
 import { useAbrirPeloEstado } from '../hooks/useAbrirPeloEstado'
 import { Card } from '../components/Card'
 import { Button } from '../components/Button'
@@ -65,6 +66,9 @@ export function ContasPagarPage() {
           </p>
         </Card>
       </div>
+
+      {/* Calendário do mês (pedido do Pedro, 25/12/2026): bolinha verde paga, âmbar pendente, vermelha atrasada. */}
+      {!loading && <CalendarioContas contas={contas} onEditar={setEditandoId} />}
 
       <div className="mb-4 flex items-center justify-between">
         <label className="flex items-center gap-2 text-sm text-slate-600">

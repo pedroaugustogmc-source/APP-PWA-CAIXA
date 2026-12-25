@@ -5,6 +5,7 @@ import { todayISO } from '../lib/calculations'
 import { formatBRL, formatDate } from '../lib/format'
 import { FinanceiroSubNav } from '../components/FinanceiroSubNav'
 import { EtiquetaRepeticao } from '../components/TipoRepeticao'
+import { semSufixoParcela } from '../lib/receberForm'
 import { totalFixasPorMes } from '../lib/resumoFinanceiro'
 import { StatusContaBadge } from '../components/StatusContaBadge'
 import { ContaReceberFormModal } from '../components/ContaReceberFormModal'
@@ -110,9 +111,20 @@ export function ContasReceberPage() {
           <li key={conta.id} className="rounded-3xl border border-linha bg-papel p-5">
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <p className="flex min-w-0 items-center gap-2">
-                  <span className="truncate font-semibold text-slate-900">{conta.descricao}</span>
-                  <EtiquetaRepeticao fixa={!!conta.recorrente} />
+                <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                  <span className="truncate font-semibold text-slate-900">{conta.parcelas ? semSufixoParcela(conta.descricao) || 'Parcelado' : conta.descricao}</span>
+                  {conta.parcelas ? (
+                    <span className="inline-flex items-center rounded-full border border-linha-forte px-2 py-0.5 text-[11.5px] font-medium text-grafite" data-etiqueta-parcela>
+                      Parcela {conta.parcela} de {conta.parcelas}
+                    </span>
+                  ) : (
+                    <EtiquetaRepeticao fixa={!!conta.recorrente} />
+                  )}
+                  {conta.valor_variavel && conta.status === 'pendente' && (
+                    <span className="inline-flex items-center rounded-full bg-stale/10 px-2 py-0.5 text-[11.5px] font-medium text-stale" data-etiqueta-variavel>
+                      Valor muda · confira
+                    </span>
+                  )}
                 </p>
                 <p className="text-xs text-slate-500">
                   {conta.cliente_nome ? `${conta.cliente_nome} · ` : ''}
@@ -158,7 +170,13 @@ export function ContasReceberPage() {
         ))}
       </ul>
 
-      {(showForm || editando) && <ContaReceberFormModal contaInicial={editando} onClose={fechar} onSubmit={(input) => (editando ? editar(editando.id, input) : criar(input))} />}
+      {(showForm || editando) && (
+        <ContaReceberFormModal
+          contaInicial={editando}
+          onClose={fechar}
+          onSubmit={(input) => (editando ? (Array.isArray(input) ? Promise.resolve({ error: 'Edite uma parcela por vez.' }) : editar(editando.id, input)) : criar(input))}
+        />
+      )}
     </div>
   )
 }

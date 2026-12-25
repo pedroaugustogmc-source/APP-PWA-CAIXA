@@ -8,6 +8,7 @@ import { Button } from '../components/Button'
 import { CampoSenha } from '../components/CampoSenha'
 import { enviarLinkNovaSenha, entrarComGoogle, googleLigado } from '../lib/contaSegura'
 import { esconderDosBuscadores, marcarAparelhoDoLojista } from '../lib/acessoPainel'
+import { guardarPersonalizarApp, querPersonalizarApp } from '../lib/personalizarApp'
 
 // Sem "Criar conta": só o Pedro entra no painel (pedido dele, 24/12/2026). O cadastro também
 // está fechado no servidor (Supabase), então nem pela internet dá para criar conta nova.
@@ -30,6 +31,7 @@ export function LoginPage() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [manterConectado, setManterConectado] = useState(true)
+  const [personalizar, setPersonalizar] = useState(querPersonalizarApp)
   const [error, setError] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
@@ -71,12 +73,16 @@ export function LoginPage() {
     setSubmitting(true)
     const { error } = await signIn(email, password, manterConectado)
     if (error) setError(error)
-    else marcarAparelhoDoLojista()
+    else {
+      marcarAparelhoDoLojista()
+      guardarPersonalizarApp(personalizar)
+    }
     setSubmitting(false)
   }
 
   async function google() {
     setError(null)
+    guardarPersonalizarApp(personalizar)
     const { error } = await entrarComGoogle()
     if (error) setError(error)
   }
@@ -136,6 +142,17 @@ export function LoginPage() {
                 className="h-4 w-4 rounded border-slate-300 accent-brand focus:ring-2 focus:ring-brand/30"
               />
               Manter conectado neste dispositivo
+            </label>
+          )}
+          {modo === 'entrar' && (
+            <label className="flex items-start gap-2 text-sm leading-snug text-slate-600" data-personalizar-app>
+              <input
+                type="checkbox"
+                checked={personalizar}
+                onChange={(e) => setPersonalizar(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 rounded border-slate-300 accent-brand focus:ring-2 focus:ring-brand/30"
+              />
+              Quero personalizar o app com a logo e as cores da minha loja
             </label>
           )}
 

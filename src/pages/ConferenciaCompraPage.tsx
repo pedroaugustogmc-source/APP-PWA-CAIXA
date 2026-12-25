@@ -283,7 +283,7 @@ export default function ConferenciaCompraPage() {
 
       {!concluida && (
         // Barra fixa igual à da ficha da Loja (a área do app rola por dentro, então "sticky" não flutuaria).
-        <div className="fixed inset-x-0 bottom-[calc(4.35rem+env(safe-area-inset-bottom))] z-30 border-t border-linha bg-papel/95 px-4 py-3 backdrop-blur-sm" data-barra-conferencia>
+        <div className="fixed inset-x-0 bottom-[calc(4.35rem+env(safe-area-inset-bottom))] z-30 border-t border-linha bg-papel/95 px-4 py-3 backdrop-blur-sm" data-barra-conferencia data-barra-inferior>
           <div className="mx-auto flex max-w-2xl flex-wrap items-center justify-between gap-2">
             <p className="min-w-0 flex-1 text-[13px] leading-snug text-suave" role="status">
               {falta.length ? `Falta: ${falta.map((k) => TITULO_ITEM[k]).join(', ')}.` : 'Tudo pronto. Concluir trava a conferência como prova.'}

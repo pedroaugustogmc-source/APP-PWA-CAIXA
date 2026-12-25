@@ -878,7 +878,7 @@ function Formulario({
         <p className="rounded-2xl border border-stale/30 bg-stale/10 px-3 py-2 text-xs text-stale">Para publicar ainda falta: {faltando.join(', ')}.</p>
       )}
 
-      <div className="fixed inset-x-0 bottom-[calc(4.35rem+env(safe-area-inset-bottom))] z-30 border-t border-linha bg-papel/95 px-4 py-3 backdrop-blur-sm">
+      <div className="fixed inset-x-0 bottom-[calc(4.35rem+env(safe-area-inset-bottom))] z-30 border-t border-linha bg-papel/95 px-4 py-3 backdrop-blur-sm" data-barra-inferior>
         <div className="mx-auto max-w-md space-y-2">
           {msg && (
             <div
