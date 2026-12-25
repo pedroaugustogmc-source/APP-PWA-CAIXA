@@ -1,11 +1,15 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
+import { codigoConsignacao } from '../lib/consignacao'
 import { INTERVALO_PAINEL, useAtualizacaoAutomatica } from '../lib/sincronia'
 import { mensagemErroAmigavel } from '../lib/erros'
 import { avisosDeDesfecho, avisosNaTela } from '../lib/avisosChegaram'
 import { rotuloCapacidade } from '../lib/vitrine'
 import { sugestaoParaParado } from '../loja/lib/parados'
 import { custoTotalAparelho } from '../lib/calculations'
+import type { PontoHistorico } from '../lib/mercadoHistorico'
+import { lerAlertaCaixa } from '../lib/previsaoDados'
 import {
   contarImportantes,
   hojeNaLoja,
@@ -69,22 +73,33 @@ async function lerDados(): Promise<{ dados: Dados | null; erro: string | null }>
   const agora = Date.now()
   const { data: lojaId } = await supabase.rpc('phoneitz_current_loja_id')
 
-  const [pagar, receber, estoque, config, programados, enviadas] = await Promise.all([
+  const db = supabase as unknown as SupabaseClient
+  const [pagar, receber, estoque, config, programados, enviadas, consignadosRpc, consignacoes, caixaNegativo] = await Promise.all([
     supabase.from('contas_pagar').select('id, descricao, valor, data_vencimento, status').eq('status', 'pendente'),
     supabase.from('contas_receber').select('id, descricao, cliente_nome, valor, data_vencimento, status').eq('status', 'pendente'),
     supabase.from('aparelhos').select('id, nome, modelo, data_compra').eq('status', 'em_estoque'),
     supabase.from('configuracoes').select('dias_estoque_parado_alerta').maybeSingle(),
     supabase.from('avisos_programados').select('id, titulo, detalhe, area, quando, repetir, concluido_em').is('concluido_em', null).order('quando'),
     supabase.from('notificacoes_log').select('id, tipo, titulo, corpo, enviado_em').order('enviado_em', { ascending: false }).limit(15),
+    // Consignação (0052): quais aparelhos são de terceiros (todos da loja leem) e as consignações abertas (só o dono lê).
+    db.rpc('phoneitz_consignados_na_loja'),
+    db
+      .from('consignacoes')
+      .select('id, numero, dono_nome, status, vence_em, repasse, repasse_ate, aparelho:aparelhos(nome)')
+      .in('status', ['na_loja', 'vendido']),
+    // Previsão de caixa (30 dias, sem vender nada): só avisa se ficar negativo.
+    lerAlertaCaixa(hojeNaLoja(agora), agora),
   ])
+  const idsConsignados = new Set(((consignadosRpc.data ?? []) as { aparelho_id: string }[]).map((c) => c.aparelho_id))
 
   let loja: EntradaAvisos['loja'] = null
+  let mercado: EntradaAvisos['mercado']
   if (lojaId) {
-    const [vl, va, vpend, vav, vmod, vpriv, custos] = await Promise.all([
+    const [vl, va, vpend, vav, vmod, vpriv, custos, historico] = await Promise.all([
       supabase.from('vitrine_lojas').select('loja_id, whatsapp, taxas_bp').eq('loja_id', lojaId).maybeSingle(),
       supabase
         .from('vitrine_aparelhos')
-        .select('id, aparelho_id, codigo, slug, status, modelo_slug, capacidade_gb, cor, excluido_em, publicado_em, reservado_em, vendido_em, preco_centavos, preco_mudou_em')
+        .select('id, aparelho_id, codigo, slug, status, condicao, modelo_slug, capacidade_gb, cor, excluido_em, publicado_em, reservado_em, vendido_em, preco_centavos, preco_mudou_em')
         .eq('loja_id', lojaId)
         .is('excluido_em', null),
       supabase.from('vitrine_pendencias').select('aparelho_id, nome, motivo').eq('loja_id', lojaId),
@@ -92,7 +107,29 @@ async function lerDados(): Promise<{ dados: Dados | null; erro: string | null }>
       supabase.from('vitrine_modelos').select('slug, nome, linha'),
       supabase.from('vitrine_lojas_privado').select('lucro_minimo_centavos').eq('loja_id', lojaId).maybeSingle(),
       supabase.from('aparelhos').select('id, custo_compra, custos_extras').in('status', ['em_estoque', 'reservado']),
+      // Histórico da Tabela Semanal (0055). Antes da migração a tabela não existe: sem alerta de mercado, o resto segue.
+      db
+        .from('precos_mercado_historico')
+        .select('modelo_slug, capacidade_gb, mediana_centavos, lido_em')
+        .eq('loja_id', lojaId)
+        .gte('lido_em', new Date(agora - 120 * 86_400_000).toISOString().slice(0, 10))
+        .order('lido_em', { ascending: false })
+        .limit(2000),
     ])
+    if (!historico.error && va.data) {
+      mercado = {
+        historico: (historico.data ?? []) as PontoHistorico[],
+        anuncios: va.data.map((a) => ({
+          id: a.id,
+          codigo: a.codigo,
+          modelo_slug: a.modelo_slug,
+          capacidade_gb: a.capacidade_gb,
+          preco_centavos: a.preco_centavos,
+          status: a.status,
+          condicao: a.condicao,
+        })),
+      }
+    }
     if (vl.data) {
       const modelos = new Map((vmod.data ?? []).map((m) => [m.slug, m]))
       const nomeModelo = (slug: string) => modelos.get(slug)?.nome ?? slug
@@ -116,7 +153,7 @@ async function lerDados(): Promise<{ dados: Dados | null; erro: string | null }>
         paradosNoSite: (() => {
           const custoPor = new Map((custos.data ?? []).map((c) => [c.id, Math.round(custoTotalAparelho(c).toNumber() * 100)]))
           const lm = vpriv.data?.lucro_minimo_centavos ?? 25_000
-          return aparelhos.flatMap((a) => {
+          return aparelhos.filter((a) => !idsConsignados.has(a.aparelho_id)).flatMap((a) => {
             const sug = sugestaoParaParado({ ...a, custo_centavos: custoPor.get(a.aparelho_id) ?? null }, lm, new Date(agora))
             return sug
               ? [{ id: a.id, codigo: a.codigo, publicado_em: a.publicado_em, nome: `${nomeModelo(a.modelo_slug)} ${rotuloCapacidade(a.capacidade_gb)} ${a.cor}`, dias: sug.dias, atual: sug.atual, sugerido: sug.sugerido, lucro: sug.lucro }]
@@ -138,10 +175,22 @@ async function lerDados(): Promise<{ dados: Dados | null; erro: string | null }>
         agora,
         contasPagar: pagar.data ?? [],
         contasReceber: receber.data ?? [],
-        aparelhosEmEstoque: estoque.data ?? [],
+        aparelhosEmEstoque: (estoque.data ?? []).filter((a) => !idsConsignados.has(a.id)),
         diasParado: config.data?.dias_estoque_parado_alerta ?? 30,
         loja,
+        mercado,
+        caixaNegativo,
         programados: lista,
+        consignacoes: ((consignacoes.data ?? []) as unknown as { id: string; numero: number; dono_nome: string; status: string; vence_em: string; repasse: number | string | null; repasse_ate: string | null; aparelho: { nome: string } | null }[]).map((c) => ({
+          id: c.id,
+          codigo: codigoConsignacao(c.numero),
+          dono: c.dono_nome,
+          aparelho: c.aparelho?.nome ?? 'aparelho',
+          status: c.status,
+          vence_em: c.vence_em,
+          repasse: c.repasse === null ? null : Number(c.repasse),
+          repasse_ate: c.repasse_ate,
+        })),
       },
       programados: lista,
       enviadas: enviadas.data ?? [],
