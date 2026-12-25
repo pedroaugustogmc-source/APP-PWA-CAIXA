@@ -250,6 +250,13 @@ export interface ContaReceber {
   /** true = Mensal (fixa): o recebimento do mês seguinte é criado sozinho. false = Avulso (só uma vez). */
   recorrente?: boolean
   serie_id?: string | null
+  /** Mensal em que o valor muda todo mês: o próximo vem com o último valor e o aviso pede para conferir. */
+  valor_variavel?: boolean
+  /** Parcelada: número desta parcela e o total de parcelas (ex.: 2 de 6). */
+  parcela?: number | null
+  parcelas?: number | null
+  /** Quando avisar no celular: '7_dias', '1_dia', 'no_dia', 'atrasado'. */
+  avisar?: string[]
   observacoes: string | null
   created_at: string
   updated_at: string

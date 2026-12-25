@@ -997,6 +997,10 @@ export type Database = {
           venda_id: string | null
           recorrente: boolean
           serie_id: string | null
+          valor_variavel: boolean
+          parcela: number | null
+          parcelas: number | null
+          avisar: string[]
         }
         Insert: {
           cliente_contato?: string | null
@@ -1015,6 +1019,10 @@ export type Database = {
           venda_id?: string | null
           recorrente?: boolean
           serie_id?: string | null
+          valor_variavel?: boolean
+          parcela?: number | null
+          parcelas?: number | null
+          avisar?: string[]
         }
         Update: {
           cliente_contato?: string | null
@@ -1033,6 +1041,10 @@ export type Database = {
           venda_id?: string | null
           recorrente?: boolean
           serie_id?: string | null
+          valor_variavel?: boolean
+          parcela?: number | null
+          parcelas?: number | null
+          avisar?: string[]
         }
         Relationships: [
           {
