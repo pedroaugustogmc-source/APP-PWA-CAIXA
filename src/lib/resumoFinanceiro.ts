@@ -22,7 +22,8 @@ export const CATEGORIA_GARANTIA = /garantia/i
 export interface ResumoMes {
   periodo: PeriodoFiltro
   entradas: { vendas: Decimal; recebimentos: Decimal; total: Decimal }
-  saidas: { compras: Decimal; contasPagas: Decimal; comissoes: Decimal; total: Decimal }
+  /** repasses: o que foi pago aos donos de aparelhos consignados (sai do caixa, mas não é despesa: o repasse já é o custo da venda). */
+  saidas: { compras: Decimal; contasPagas: Decimal; comissoes: Decimal; repasses: Decimal; total: Decimal }
   retiradas: Decimal
   /** Entrou − saiu − retiradas, só deste mês. */
   saldoMes: Decimal
@@ -43,6 +44,12 @@ export interface EntradaFinanceiro {
   aparelhos: Aparelho[]
   retiradas: Retirada[]
   config: Partial<Configuracoes>
+  /** Repasses pagos a donos de aparelhos consignados (0052): valor e data do Pix. */
+  repasses?: { valor: number; data: string }[]
+}
+
+function repassesNo(e: EntradaFinanceiro, periodo: PeriodoFiltro): Decimal {
+  return somar((e.repasses ?? []).filter((r) => dentroDoPeriodo(r.data, periodo)).map((r) => r.valor))
 }
 
 function retiradasNo(retiradas: Retirada[], periodo: PeriodoFiltro): Decimal {
@@ -56,6 +63,7 @@ function aparelhosVendidosNo(vendas: VendaCompleta[], periodo: PeriodoFiltro): n
 export function resumoDoMes(e: EntradaFinanceiro, periodo: PeriodoFiltro): ResumoMes {
   const fluxo = kpiFluxoCaixa(e.vendas, e.contasReceber, e.contasPagar, periodo, e.aparelhos)
   const retiradas = retiradasNo(e.retiradas, periodo)
+  const repasses = repassesNo(e, periodo)
   const lucroVendas = kpiLucro(e.vendas, periodo)
   const despesas = somar(
     e.contasPagar
@@ -67,9 +75,9 @@ export function resumoDoMes(e: EntradaFinanceiro, periodo: PeriodoFiltro): Resum
   return {
     periodo,
     entradas: { vendas: fluxo.detalhe.vendas, recebimentos: fluxo.detalhe.recebimentos, total: fluxo.entrou },
-    saidas: { compras: fluxo.detalhe.compras, contasPagas: fluxo.detalhe.contasPagas, comissoes: fluxo.detalhe.comissoes, total: fluxo.saiu },
+    saidas: { compras: fluxo.detalhe.compras, contasPagas: fluxo.detalhe.contasPagas, comissoes: fluxo.detalhe.comissoes, repasses, total: fluxo.saiu.plus(repasses) },
     retiradas,
-    saldoMes: fluxo.saldo.minus(retiradas),
+    saldoMes: fluxo.saldo.minus(repasses).minus(retiradas),
     lucroVendas,
     despesas,
     lucroLiquido,
@@ -97,8 +105,9 @@ export function caixaAtual(e: EntradaFinanceiro, hoje = todayISO()): CaixaAtual 
   const periodo = { inicio: desde, fim: hoje }
   const fluxo = kpiFluxoCaixa(e.vendas, e.contasReceber, e.contasPagar, periodo, e.aparelhos)
   const retiradas = retiradasNo(e.retiradas, periodo)
+  const repasses = repassesNo(e, periodo)
   const ini = toMoney(inicial)
-  return { inicial: ini, desde, entrou: fluxo.entrou, saiu: fluxo.saiu, retiradas, saldo: ini.plus(fluxo.saldo).minus(retiradas) }
+  return { inicial: ini, desde, entrou: fluxo.entrou, saiu: fluxo.saiu.plus(repasses), retiradas, saldo: ini.plus(fluxo.saldo).minus(repasses).minus(retiradas) }
 }
 
 /** Primeiro dia do mês de uma data (YYYY-MM-DD → YYYY-MM-01). O caixa sempre parte do dia 1º (pedido do Pedro, 24/12/2026). */
@@ -125,7 +134,7 @@ export function caixaNoComecoDoDia(e: EntradaFinanceiro, dia: string): Decimal |
   if (dia === desde) return ini
   const periodo = { inicio: desde, fim: diaAnterior(dia) }
   const fluxo = kpiFluxoCaixa(e.vendas, e.contasReceber, e.contasPagar, periodo, e.aparelhos)
-  return ini.plus(fluxo.saldo).minus(retiradasNo(e.retiradas, periodo))
+  return ini.plus(fluxo.saldo).minus(repassesNo(e, periodo)).minus(retiradasNo(e.retiradas, periodo))
 }
 
 export interface DivisaoLucro {
@@ -217,7 +226,8 @@ export interface DinheiroParado {
 export const LIMITE_POR_APARELHO_PCT = 30
 
 export function dinheiroParado(aparelhos: Aparelho[], caixa: CaixaAtual | null, hoje = todayISO()): DinheiroParado {
-  const emEstoque = aparelhos.filter((a) => a.status === 'em_estoque' || a.status === 'reservado')
+  // Custo zero (aparelho consignado, de terceiro) não é dinheiro seu parado.
+  const emEstoque = aparelhos.filter((a) => (a.status === 'em_estoque' || a.status === 'reservado') && custoTotalAparelho(a).greaterThan(0))
   const total = somar(emEstoque.map((a) => custoTotalAparelho(a)))
   const capital = caixa ? caixa.saldo.plus(total) : null
   const itens = emEstoque

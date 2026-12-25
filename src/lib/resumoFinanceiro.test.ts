@@ -155,3 +155,38 @@ describe('contas fixas e meses', () => {
     expect(mesVizinho('2026-01-01', -1)).toBe('2025-12-01')
   })
 })
+
+describe('consignação no financeiro', () => {
+  // Aparelho de terceiro: entra com custo zero; vende por 1.850; o banco grava 1.650 (repasse) como custo da venda.
+  const comConsignado: EntradaFinanceiro = {
+    ...base,
+    vendas: [...base.vendas, venda('c', '2026-12-18', 1850, 1650)],
+    aparelhos: [...base.aparelhos, aparelho('cons', 0, '2026-12-02', 'vendido'), aparelho('cons2', 0, '2026-12-03')],
+    repasses: [{ valor: 1650, data: '2026-12-19' }],
+    config: { ...base.config, caixa_inicial: 10000, caixa_inicial_data: '2026-12-01' },
+  }
+  it('lucro do mês sobe só a comissão (200) e o repasse não vira despesa', () => {
+    const r = resumoDoMes(comConsignado, periodo)
+    expect(r.lucroVendas.toNumber()).toBe(1100 + 200)
+    expect(r.despesas.toNumber()).toBe(550)
+  })
+  it('caixa: a venda entra inteira e o repasse ao dono sai (sobra a comissão)', () => {
+    const r = resumoDoMes(comConsignado, periodo)
+    expect(r.saidas.repasses.toNumber()).toBe(1650)
+    expect(r.saidas.compras.toNumber()).toBe(4500)
+    expect(r.saldoMes.toNumber()).toBe(5800 + 1850 - 4500 - 550 - 1650 - 300)
+    const c = caixaAtual(comConsignado, '2026-12-31')!
+    expect(c.saldo.toNumber()).toBe(10000 + 5800 + 1850 - 4500 - 550 - 1650 - 300)
+    // até o dia 19: o aparelho de R$ 2.500 só foi comprado no dia 20
+    expect(caixaNoComecoDoDia(comConsignado, '2026-12-20')!.toNumber()).toBe(10000 + 5800 + 1850 - 2000 - 550 - 1650 - 300)
+  })
+  it('repasse de outro mês não entra neste', () => {
+    const r = resumoDoMes({ ...comConsignado, repasses: [{ valor: 1650, data: '2027-01-02' }] }, periodo)
+    expect(r.saidas.repasses.toNumber()).toBe(0)
+  })
+  it('aparelho consignado (custo zero) não conta como dinheiro parado', () => {
+    const d = dinheiroParado(comConsignado.aparelhos, null, '2026-12-24')
+    expect(d.itens.map((i) => i.id)).toEqual(['13', '14'])
+    expect(d.total.toNumber()).toBe(4500)
+  })
+})

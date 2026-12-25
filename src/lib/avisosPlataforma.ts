@@ -1,4 +1,5 @@
 import type { AvisoDeDesfecho, AvisoNaTela } from './avisosChegaram'
+import { avisoLancamento, avisosDeMercado, seriesDeMercado, type AnuncioParaMercado, type PontoHistorico } from './mercadoHistorico'
 
 /**
  * Aba "Avisos" (pedido do Pedro, 24/12/2026): junta num lugar só o que pede
@@ -88,6 +89,21 @@ export interface EntradaAvisos {
     taxasFaltando?: boolean
   } | null
   programados: AvisoProgramado[]
+  /** Consignações (só o dono recebe): repasse ao dono e prazo vencendo. */
+  consignacoes?: {
+    id: string
+    codigo: string
+    dono: string
+    aparelho: string
+    status: string
+    vence_em: string
+    repasse: number | null
+    repasse_ate: string | null
+  }[]
+  /** Histórico da Tabela Semanal (0055) e os anúncios da Loja: alerta quando o mercado de um modelo seu muda. */
+  mercado?: { historico: PontoHistorico[]; anuncios: AnuncioParaMercado[] }
+  /** Previsão de caixa: o menor saldo dos próximos 30 dias sem vender nada, quando fica negativo. */
+  caixaNegativo?: { dia: string; saldo: number } | null
 }
 
 const PESO_NIVEL: Record<NivelAviso, number> = { urgente: 0, atencao: 1, info: 2 }
@@ -163,6 +179,53 @@ export function montarAvisos(e: EntradaAvisos): AvisoPlataforma[] {
       link: '/financeiro/receber',
       rotuloLink: 'Abrir contas a receber',
     })
+  }
+
+  /* ---------- Previsão de caixa ---------- */
+  if (e.caixaNegativo) {
+    const faltam = diasEntre(e.hoje, e.caixaNegativo.dia)
+    if (faltam >= 0 && faltam <= 30) {
+      saida.push({
+        chave: `caixa-negativo:${e.caixaNegativo.dia}`,
+        area: 'financeiro',
+        nivel: faltam <= 7 ? 'urgente' : 'atencao',
+        titulo: faltam === 0 ? 'Caixa fica negativo hoje' : `Caixa fica negativo em ${dataCurta(e.caixaNegativo.dia)}`,
+        texto: `Sem vender nada, o caixa chega a ${reais(e.caixaNegativo.saldo)} com as contas marcadas. Venda antes dessa data ou adie uma conta.`,
+        quando: e.caixaNegativo.dia,
+        link: '/financeiro/resumo#previsao',
+        rotuloLink: 'Ver previsão',
+      })
+    }
+  }
+
+  /* ---------- Consignação (só o dono) ---------- */
+  for (const c of e.consignacoes ?? []) {
+    if (c.status === 'vendido' && c.repasse_ate) {
+      const faltam = diasEntre(e.hoje, c.repasse_ate)
+      saida.push({
+        chave: `repasse:${c.id}`,
+        area: 'financeiro',
+        nivel: faltam <= 0 ? 'urgente' : 'atencao',
+        titulo: faltam < 0 ? 'Repasse ao dono atrasado' : faltam === 0 ? 'Repassar ao dono hoje' : 'Repasse ao dono',
+        texto: `${c.codigo} · ${c.dono} · ${c.aparelho} · ${reais(c.repasse ?? 0)} · ${faltam < 0 ? `era até ${dataCurta(c.repasse_ate)}` : `até ${dataCurta(c.repasse_ate)}`}`,
+        quando: c.repasse_ate,
+        link: '/estoque/consignados',
+        rotuloLink: 'Abrir consignados',
+      })
+    } else if (c.status === 'na_loja') {
+      const faltam = diasEntre(e.hoje, c.vence_em)
+      if (faltam > 3) continue
+      saida.push({
+        chave: `consignacao:${c.id}`,
+        area: 'loja',
+        nivel: faltam < 0 ? 'urgente' : 'atencao',
+        titulo: faltam < 0 ? 'Prazo da consignação venceu' : faltam === 0 ? 'Prazo da consignação vence hoje' : `Prazo da consignação vence em ${faltam} ${plural(faltam, 'dia', 'dias')}`,
+        texto: `${c.codigo} · ${c.aparelho} de ${c.dono}: renove o prazo com o dono ou devolva o aparelho`,
+        quando: c.vence_em,
+        link: '/estoque/consignados',
+        rotuloLink: 'Abrir consignados',
+      })
+    }
   }
 
   /* ---------- Loja ---------- */
@@ -309,6 +372,11 @@ export function montarAvisos(e: EntradaAvisos): AvisoPlataforma[] {
       })
     }
   }
+
+  /* ---------- Mercado (Tabela Semanal) e época de lançamento ---------- */
+  if (e.mercado) saida.push(...avisosDeMercado({ hoje: e.hoje, series: seriesDeMercado(e.mercado.historico), anuncios: e.mercado.anuncios }))
+  const lancamento = avisoLancamento({ hoje: e.hoje, estoque: e.aparelhosEmEstoque })
+  if (lancamento) saida.push(lancamento)
 
   /* ---------- Programados que já chegaram na hora ---------- */
   for (const p of e.programados) {

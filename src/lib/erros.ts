@@ -8,7 +8,9 @@ const FALLBACK = 'Não foi possível concluir a operação. Tente novamente em i
 
 export function mensagemErroAmigavel(error: { message: string; code?: string } | null | undefined): string | null {
   if (!error) return null
-  if (error.code === 'P0001') return error.message
+  // Consignação (0052) e conferência de compra (0053): o banco manda "CONSIGNADO_...: texto" ou
+  // "CONFERENCIA_...: texto"; na tela vai só o texto. (PUBLICAR_FALTANDO fica: a Loja lê esse prefixo.)
+  if (error.code === 'P0001') return error.message.replace(/^(?:CONSIGNA(?:DO|CAO)|CONFERENCIA)_[A-Z_]+:\s*/, '')
   // 23505/23514 são erro de dado (duplicado ou fora do formato esperado), não
   // falha transitória — "tente novamente" seria enganoso e a pessoa ficaria
   // tentando de novo sem nunca funcionar.

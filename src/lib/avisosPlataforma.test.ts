@@ -18,6 +18,28 @@ function entrada(extra: Partial<EntradaAvisos> = {}): EntradaAvisos {
 }
 
 describe('montarAvisos', () => {
+  it('consignação: repasse ao dono (atrasado é urgente) e prazo vencendo; longe do prazo não aparece', () => {
+    const base = { dono: 'José da Silva', aparelho: 'IPHONE 13 128 GB AZUL', repasse: null, repasse_ate: null }
+    const r = montarAvisos(
+      entrada({
+        consignacoes: [
+          { ...base, id: 'v1', codigo: 'CS-0001', status: 'vendido', vence_em: '2027-01-10', repasse: 1650, repasse_ate: '2026-12-23' },
+          { ...base, id: 'v2', codigo: 'CS-0002', status: 'vendido', vence_em: '2027-01-10', repasse: 2025, repasse_ate: '2026-12-28' },
+          { ...base, id: 'n1', codigo: 'CS-0003', status: 'na_loja', vence_em: '2026-12-26' },
+          { ...base, id: 'n2', codigo: 'CS-0004', status: 'na_loja', vence_em: '2026-12-20' },
+          { ...base, id: 'n3', codigo: 'CS-0005', status: 'na_loja', vence_em: '2027-01-10' },
+        ],
+      }),
+    )
+    const porChave = new Map(r.map((a) => [a.chave, a]))
+    expect(porChave.get('repasse:v1')).toMatchObject({ nivel: 'urgente', titulo: 'Repasse ao dono atrasado', area: 'financeiro', link: '/estoque/consignados' })
+    expect(porChave.get('repasse:v1')!.texto.replace(/\u00a0/g, ' ')).toBe('CS-0001 · José da Silva · IPHONE 13 128 GB AZUL · R$ 1.650,00 · era até 23/12')
+    expect(porChave.get('repasse:v2')).toMatchObject({ nivel: 'atencao', titulo: 'Repasse ao dono' })
+    expect(porChave.get('consignacao:n1')).toMatchObject({ nivel: 'atencao', titulo: 'Prazo da consignação vence em 2 dias', area: 'loja' })
+    expect(porChave.get('consignacao:n2')).toMatchObject({ nivel: 'urgente', titulo: 'Prazo da consignação venceu' })
+    expect(porChave.has('consignacao:n3')).toBe(false)
+  })
+
   it('financeiro: atrasada e hoje são urgentes, até 3 dias é atenção, depois disso não aparece, paga não aparece', () => {
     const r = montarAvisos(
       entrada({
@@ -129,5 +151,27 @@ describe('apoio', () => {
     expect(tempoRelativo('2026-12-24T11:30:00-03:00', AGORA)).toBe('há 30 min')
     expect(tempoRelativo('2026-12-22T12:00:00-03:00', AGORA)).toBe('há 2 dias')
     expect(tempoRelativo('2026-12-26T12:00:00-03:00', AGORA)).toBe('em 2 dias')
+  })
+})
+
+describe('previsão de caixa nos avisos', () => {
+  it('caixa negativo nos próximos 7 dias é urgente, com o link da previsão', () => {
+    const [a] = montarAvisos(entrada({ caixaNegativo: { dia: '2026-12-28', saldo: -700 } }))
+    expect(a).toMatchObject({
+      chave: 'caixa-negativo:2026-12-28',
+      area: 'financeiro',
+      nivel: 'urgente',
+      titulo: 'Caixa fica negativo em 28/12',
+      link: '/financeiro/resumo#previsao',
+      rotuloLink: 'Ver previsão',
+    })
+    expect(a!.texto.replace(/\u00a0/g, ' ')).toBe('Sem vender nada, o caixa chega a -R$ 700,00 com as contas marcadas. Venda antes dessa data ou adie uma conta.')
+  })
+
+  it('mais longe é atenção; hoje tem título próprio; sem previsão, nada', () => {
+    expect(montarAvisos(entrada({ caixaNegativo: { dia: '2027-01-10', saldo: -50 } }))[0]).toMatchObject({ nivel: 'atencao', titulo: 'Caixa fica negativo em 10/01' })
+    expect(montarAvisos(entrada({ caixaNegativo: { dia: '2026-12-24', saldo: -50 } }))[0]!.titulo).toBe('Caixa fica negativo hoje')
+    expect(montarAvisos(entrada({ caixaNegativo: null }))).toEqual([])
+    expect(montarAvisos(entrada({ caixaNegativo: { dia: '2027-03-01', saldo: -50 } }))).toEqual([])
   })
 })

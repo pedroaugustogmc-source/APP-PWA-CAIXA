@@ -167,6 +167,7 @@ export async function gerarRelatorioFinanceiro(dados: { entrada: EntradaFinancei
           <Linha a="Compra de aparelhos" b={menos(mes.saidas.compras)} />
           <Linha a="Contas pagas" b={menos(mes.saidas.contasPagas)} />
           {!mes.saidas.comissoes.isZero() && <Linha a="Comissões" b={menos(mes.saidas.comissoes)} />}
+          {!mes.saidas.repasses.isZero() && <Linha a="Repasses a donos (consignação)" b={menos(mes.saidas.repasses)} />}
           <Linha a="Retiradas pessoais" b={menos(mes.retiradas)} />
           <View style={s.total}><Text>Saldo do mês</Text><Text>{r$(mes.saldoMes)}</Text></View>
         </View>

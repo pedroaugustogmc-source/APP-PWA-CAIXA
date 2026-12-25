@@ -287,3 +287,64 @@ export async function prepararFoto(arquivo: File, marca: Marca | null): Promise<
     img.close();
   }
 }
+
+// ---------------------------------------------------------------------------
+// Conferência de compra (pedido do Pedro, 24/12/2026): foto de prova e print para leitura.
+// ---------------------------------------------------------------------------
+
+/**
+ * Foto de prova: inteira (sem recorte), até 2000 px, sem marca e sem os metadados
+ * (o canvas não copia a localização do GPS nem nada do arquivo original).
+ */
+export async function prepararFotoProva(arquivo: File): Promise<{ blob: Blob; tipo: "image/webp" | "image/jpeg"; extensao: "webp" | "jpg" }> {
+  if (arquivo.size > 40 * 1024 * 1024) throw new Error("Foto grande demais (mais de 40 MB).");
+  const img = await abrir(arquivo);
+  try {
+    const formato = await descobrirFormato();
+    const tela = redimensionar(img, 2000);
+    const blob = await gravar(tela, formato);
+    return { blob, tipo: formato === "webp" ? "image/webp" : "image/jpeg", extensao: formato };
+  } finally {
+    img.close();
+  }
+}
+
+/**
+ * Print pronto para a leitura de texto: tamanho bom para ler (nem miúdo nem enorme), em tons de cinza,
+ * só preto e branco (com as cores invertidas quando o print está no modo escuro).
+ */
+export async function prepararPrintParaLeitura(arquivo: File): Promise<HTMLCanvasElement> {
+  if (arquivo.size > 40 * 1024 * 1024) throw new Error("Imagem grande demais (mais de 40 MB).");
+  const img = await abrir(arquivo);
+  try {
+    const maior = Math.max(img.width, img.height);
+    const alvo = maior < 1200 ? Math.min(2400, maior * 2) : Math.min(2400, maior);
+    const tela = document.createElement("canvas");
+    const escala = alvo / maior;
+    tela.width = Math.round(img.width * escala);
+    tela.height = Math.round(img.height * escala);
+    const ctx = tela.getContext("2d", { alpha: false, willReadFrequently: true })!;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
+    ctx.drawImage(img, 0, 0, tela.width, tela.height);
+    const dados = ctx.getImageData(0, 0, tela.width, tela.height);
+    const p = dados.data;
+    let soma = 0;
+    for (let i = 0; i < p.length; i += 4) {
+      const y = 0.299 * p[i]! + 0.587 * p[i + 1]! + 0.114 * p[i + 2]!;
+      p[i] = p[i + 1] = p[i + 2] = y;
+      soma += y;
+    }
+    const escuro = soma / (p.length / 4) < 110;
+    // Separa texto e fundo com um corte fixo: o iPhone escreve o valor em cinza-claro sobre fundo claro,
+    // e o leitor pulava esse texto (ex.: "88%" da Saúde da Bateria). No modo escuro, inverte antes.
+    for (let i = 0; i < p.length; i += 4) {
+      const y = escuro ? 255 - p[i]! : p[i]!;
+      p[i] = p[i + 1] = p[i + 2] = y < 200 ? 0 : 255;
+    }
+    ctx.putImageData(dados, 0, 0);
+    return tela;
+  } finally {
+    img.close();
+  }
+}
