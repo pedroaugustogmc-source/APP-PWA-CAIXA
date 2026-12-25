@@ -1,4 +1,3 @@
-import { Link as RouterLink } from "react-router-dom";
 import Link from "../../nav";
 import { linkContato, linkInstagram } from "../../lib/contato";
 import type { Configuracoes } from "../../lib/tipos";
@@ -78,13 +77,7 @@ export function Rodape({ config }: { config: Configuracoes }) {
           <p>Pagamento no Pix ou no cartão de crédito. Preço e disponibilidade podem mudar: confirme na conversa antes de fechar.</p>
           <p className="mt-1">© {ano} PhoneItz · Imperatriz, Maranhão</p>
           {vendedor.length > 0 && <p className="mt-1">{vendedor.join(" · ")}</p>}
-          {/* Pedido do Pedro (23/12/2026). O painel só abre com login: o cliente não vê nada sem e-mail e senha. */}
-          <p className="mt-3">
-            <RouterLink to="/login" className="underline decoration-linha-forte underline-offset-4 hover:text-grafite">
-              Painel admin · somente com login
-            </RouterLink>
-          </p>
-
+          {/* Sem link para o painel: o login só abre digitando /paineladmin (pedido do Pedro, 24/12/2026). */}
         </div>
       </div>
     </footer>

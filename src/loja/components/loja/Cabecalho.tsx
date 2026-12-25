@@ -7,11 +7,12 @@ import { BotaoWhatsapp } from "./BotaoWhatsapp";
 
 export function Cabecalho({ config }: { config: Configuracoes }) {
   return (
-    <>
+    // A área do relógio/bateria (app instalado no iPhone) fica acima de tudo, sem espremer a barra.
+    <div className="pt-[env(safe-area-inset-top)]">
       {config.aviso_topo && (
         <div className="bg-grafite px-5 py-2 text-center text-[13px] leading-snug text-creme">{config.aviso_topo}</div>
       )}
-      <header className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-5 pt-[env(safe-area-inset-top)]">
+      <header className="mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-5">
         <Marca />
         <div className="flex items-center gap-1.5">
           <a
@@ -30,6 +31,6 @@ export function Cabecalho({ config }: { config: Configuracoes }) {
           )}
         </div>
       </header>
-    </>
+    </div>
   );
 }
