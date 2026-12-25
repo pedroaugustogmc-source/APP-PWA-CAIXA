@@ -13,6 +13,12 @@ export interface ContaReceberInput {
   /** Mensal (fixa) ou avulsa. */
   recorrente?: boolean
   observacoes: string | null
+  valor_variavel?: boolean
+  avisar?: ('7_dias' | '1_dia' | 'no_dia' | 'atrasado')[]
+  /** Parcelada: as parcelas da mesma venda dividem a série. */
+  serie_id?: string | null
+  parcela?: number | null
+  parcelas?: number | null
 }
 
 export function useContasReceber() {
@@ -20,7 +26,8 @@ export function useContasReceber() {
     supabase.from('contas_receber').select('*').order('data_vencimento'),
   )
 
-  async function criar(input: ContaReceberInput) {
+  /** Uma entrada ou várias de uma vez (as parcelas de uma parcelada entram juntas ou nenhuma entra). */
+  async function criar(input: ContaReceberInput | ContaReceberInput[]) {
     const { error } = await supabase.from('contas_receber').insert(input)
     if (!error) await refetch()
     return { error: mensagemErroAmigavel(error) }
