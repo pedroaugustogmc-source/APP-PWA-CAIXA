@@ -57,37 +57,46 @@ export function esquecerAlertaCaixa() {
 }
 
 /**
+ * Tudo que o Financeiro usa para as contas (vendas, estoque, contas, retiradas, ajustes, repasses pagos)
+ * e os extras da previsão. Usado pelo alerta de caixa e pelo JARVIS, com os mesmos números das telas.
+ */
+export async function lerEntradaFinanceira(): Promise<{ entrada: EntradaFinanceiro; extras: Awaited<ReturnType<typeof lerExtrasPrevisao>> }> {
+  const [vendas, aparelhos, pagar, receber, retiradas, config, repassados, extras] = await Promise.all([
+    supabase
+      .from('vendas')
+      .select('*, itens:venda_itens(*, aparelho:aparelhos(*), acessorio:acessorios(*)), pagamentos:venda_pagamentos(*), trade_in:venda_trade_ins(*, aparelho_recebido:aparelhos(*))'),
+    supabase.from('aparelhos').select('*'),
+    supabase.from('contas_pagar').select('*'),
+    supabase.from('contas_receber').select('*'),
+    supabase.from('retiradas').select('*'),
+    supabase.from('configuracoes').select('*').maybeSingle(),
+    db().from('consignacoes').select('repasse, repassado_em').eq('status', 'repassado'),
+    lerExtrasPrevisao(),
+  ])
+  if (vendas.error || aparelhos.error || pagar.error || receber.error || config.error) throw new Error('leitura')
+  const entrada: EntradaFinanceiro = {
+    vendas: ((vendas.data ?? []) as unknown as (VendaCompleta & { trade_in?: unknown })[]).map(({ trade_in, ...v }) => ({
+      ...v,
+      tradeIn: (Array.isArray(trade_in) ? (trade_in[0] ?? null) : (trade_in ?? null)) as VendaCompleta['tradeIn'],
+    })),
+    aparelhos: (aparelhos.data ?? []) as unknown as Aparelho[],
+    contasPagar: (pagar.data ?? []) as unknown as ContaPagar[],
+    contasReceber: (receber.data ?? []) as unknown as ContaReceber[],
+    retiradas: (retiradas.data ?? []) as unknown as Retirada[],
+    config: (config.data ?? {}) as Partial<Configuracoes>,
+    repasses: ((repassados.data ?? []) as { repasse: number | string; repassado_em: string }[]).map((r) => ({ valor: Number(r.repasse), data: r.repassado_em })),
+  }
+  return { entrada, extras }
+}
+
+/**
  * Menor saldo dos próximos 30 dias sem vender nada, quando fica negativo; null quando não fica
  * (ou quando o caixa não foi informado). Guarda por 2 minutos: os Avisos releem a cada 30 segundos.
  */
 export async function lerAlertaCaixa(hoje: string, agora = Date.now()): Promise<PontoSaldo | null> {
   if (cache && cache.hoje === hoje && agora - cache.em < CACHE_MS) return cache.valor
   try {
-    const [vendas, aparelhos, pagar, receber, retiradas, config, repassados, extras] = await Promise.all([
-      supabase
-        .from('vendas')
-        .select('*, itens:venda_itens(*, aparelho:aparelhos(*), acessorio:acessorios(*)), pagamentos:venda_pagamentos(*), trade_in:venda_trade_ins(*, aparelho_recebido:aparelhos(*))'),
-      supabase.from('aparelhos').select('*'),
-      supabase.from('contas_pagar').select('*'),
-      supabase.from('contas_receber').select('*'),
-      supabase.from('retiradas').select('*'),
-      supabase.from('configuracoes').select('*').maybeSingle(),
-      db().from('consignacoes').select('repasse, repassado_em').eq('status', 'repassado'),
-      lerExtrasPrevisao(),
-    ])
-    if (vendas.error || aparelhos.error || pagar.error || receber.error || config.error) throw new Error('leitura')
-    const entrada: EntradaFinanceiro = {
-      vendas: ((vendas.data ?? []) as unknown as (VendaCompleta & { trade_in?: unknown })[]).map(({ trade_in, ...v }) => ({
-        ...v,
-        tradeIn: (Array.isArray(trade_in) ? (trade_in[0] ?? null) : (trade_in ?? null)) as VendaCompleta['tradeIn'],
-      })),
-      aparelhos: (aparelhos.data ?? []) as unknown as Aparelho[],
-      contasPagar: (pagar.data ?? []) as unknown as ContaPagar[],
-      contasReceber: (receber.data ?? []) as unknown as ContaReceber[],
-      retiradas: (retiradas.data ?? []) as unknown as Retirada[],
-      config: (config.data ?? {}) as Partial<Configuracoes>,
-      repasses: ((repassados.data ?? []) as { repasse: number | string; repassado_em: string }[]).map((r) => ({ valor: Number(r.repasse), data: r.repassado_em })),
-    }
+    const { entrada, extras } = await lerEntradaFinanceira()
     const caixa = caixaAtual(entrada, hoje)
     let valor: PontoSaldo | null = null
     if (caixa) {
