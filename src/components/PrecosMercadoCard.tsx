@@ -8,6 +8,7 @@ import { MODELOS_APPLE } from '../loja/lib/catalogo-apple'
 import { DIAS_LEITURA_ANTIGA } from '../lib/precoInteligente'
 import { centavosParaCampo, hojeNoBrasil, lerReais } from '../lib/vitrine'
 import { usePrecosMercado, type LinhaPrecoMercado } from '../hooks/usePrecosMercado'
+import { textoVariacao, type SerieMercado } from '../lib/mercadoHistorico'
 
 const reais = (c: number) => (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 })
 const dataBr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
@@ -22,9 +23,26 @@ const dias = (de: string, ate: string) => Math.round((Date.parse(`${ate}T12:00:0
 export function PrecosMercadoCard() {
   const m = usePrecosMercado()
   const [editando, setEditando] = useState<LinhaPrecoMercado | 'novo' | null>(null)
+  const [aberto, setAberto] = useState<string | null>(null)
   const { hash } = useLocation()
   useEffect(() => {
-    if (hash === '#precos-mercado' && !m.carregando) document.getElementById('precos-mercado')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    if (hash !== '#precos-mercado' || m.carregando) return
+    const ir = (suave: boolean) => document.getElementById('precos-mercado')?.scrollIntoView({ behavior: suave ? 'smooth' : 'auto', block: 'start' })
+    ir(true)
+    // O resto de Ajustes pode terminar de carregar depois e empurrar o cartão para baixo:
+    // confere de novo e, se saiu da vista, volta a rolar.
+    const conferir = () => {
+      const el = document.getElementById('precos-mercado')
+      if (!el) return
+      const r = el.getBoundingClientRect()
+      if (r.top < 0 || r.top > window.innerHeight * 0.6) ir(false)
+    }
+    const t1 = window.setTimeout(conferir, 700)
+    const t2 = window.setTimeout(conferir, 1600)
+    return () => {
+      window.clearTimeout(t1)
+      window.clearTimeout(t2)
+    }
   }, [hash, m.carregando])
   const hoje = hojeNoBrasil()
   const ordenados = [...m.precos].sort(
@@ -36,31 +54,48 @@ export function PrecosMercadoCard() {
       <div id="precos-mercado" className="scroll-mt-24">
         <CardLabel>Preços de mercado</CardLabel>
         <p className="-mt-1 mb-3 text-[13px] leading-snug text-suave">
-          Mediana dos anúncios de Imperatriz, da Tabela Semanal de Preços. É a base do preço inteligente. Só você vê.
+          Mediana dos anúncios de Imperatriz, da Tabela Semanal de Preços. É a base do preço inteligente. O cliente não vê. Toque no modelo para ver semana a semana.
         </p>
         {m.erro && <ErrorMessage message={m.erro} />}
         {!m.carregando && ordenados.length === 0 && <p className="text-[14px] text-suave">Nenhum preço de mercado ainda.</p>}
         <ul className="divide-y divide-linha" data-precos-mercado>
           {ordenados.map((p) => {
             const idade = dias(p.lido_em, hoje)
+            const serie = m.series.get(`${p.modelo_slug}|${p.capacidade_gb}`)
+            const variacao = serie ? textoVariacao(serie) : null
+            const estaAberto = aberto === p.id
             return (
-              <li key={p.id} className="flex items-center gap-3 py-2.5 text-[14px]">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-grafite">
-                    {nomeDo(p.modelo_slug)} · {cap(p.capacidade_gb)}
-                  </p>
-                  <p className={`text-[12.5px] ${idade > DIAS_LEITURA_ANTIGA ? 'text-alerta' : 'text-suave'}`}>
-                    {p.amostras ? `${p.amostras} anúncios · ` : ''}
-                    {dataBr(p.lido_em)}
-                    {idade > DIAS_LEITURA_ANTIGA ? ` · ${idade} dias` : ''}
-                  </p>
-                </div>
-                <span className="shrink-0 font-medium tabular-nums text-grafite">{reais(p.mediana_centavos)}</span>
-                {m.dono && (
-                  <button type="button" onClick={() => setEditando(p)} className="shrink-0 rounded-full px-2 py-1 text-[13px] font-medium text-suave hover:bg-vitrine hover:text-grafite">
-                    Editar
+              <li key={p.id} className="py-2.5 text-[14px]" data-preco-modelo={`${p.modelo_slug}|${p.capacidade_gb}`}>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setAberto(estaAberto ? null : p.id)}
+                    aria-expanded={estaAberto}
+                    className="min-w-0 flex-1 text-left"
+                  >
+                    <p className="truncate text-grafite">
+                      {nomeDo(p.modelo_slug)} · {cap(p.capacidade_gb)}
+                    </p>
+                    <p className={`text-[12.5px] ${idade > DIAS_LEITURA_ANTIGA ? 'text-alerta' : 'text-suave'}`}>
+                      {p.amostras ? `${p.amostras} anúncios · ` : ''}
+                      {dataBr(p.lido_em)}
+                      {idade > DIAS_LEITURA_ANTIGA ? ` · ${idade} dias` : ''}
+                    </p>
+                    {variacao && (
+                      <p data-variacao className={`text-[12.5px] ${serie!.delta! < 0 ? 'text-loss' : serie!.delta! > 0 ? 'text-profit' : 'text-suave'}`}>
+                        {variacao}
+                      </p>
+                    )}
                   </button>
-                )}
+                  {serie && serie.pontos.length >= 2 && <Linha serie={serie} largura={52} altura={18} className="hidden shrink-0 sm:block" />}
+                  <span className="shrink-0 font-medium tabular-nums text-grafite">{reais(p.mediana_centavos)}</span>
+                  {m.dono && (
+                    <button type="button" onClick={() => setEditando(p)} className="shrink-0 rounded-full px-2 py-1 text-[13px] font-medium text-suave hover:bg-vitrine hover:text-grafite">
+                      Editar
+                    </button>
+                  )}
+                </div>
+                {estaAberto && <Semanas serie={serie} />}
               </li>
             )
           })}
@@ -80,6 +115,63 @@ export function PrecosMercadoCard() {
         )}
       </div>
     </Card>
+  )
+}
+
+/** Linha das últimas 12 leituras (só o desenho; os números estão em "semana a semana"). */
+function Linha({ serie, largura, altura, className, esticar = false }: { serie: SerieMercado; largura: number; altura: number; className: string; esticar?: boolean }) {
+  const pts = serie.pontos.slice(-12)
+  const valores = pts.map((x) => x.mediana)
+  const min = Math.min(...valores)
+  const max = Math.max(...valores)
+  const W = largura
+  const H = altura
+  const xy = pts.map((x, i) => {
+    const px = pts.length === 1 ? W / 2 : (i / (pts.length - 1)) * (W - 4) + 2
+    const py = max === min ? H / 2 : H - 2 - ((x.mediana - min) / (max - min)) * (H - 4)
+    return [Math.round(px * 10) / 10, Math.round(py * 10) / 10] as const
+  })
+  const ultimo = xy[xy.length - 1]!
+  const cor = (serie.delta ?? 0) < 0 ? 'var(--color-loss)' : (serie.delta ?? 0) > 0 ? 'var(--color-profit)' : 'var(--color-suave)'
+  return (
+    <svg width={W} height={H} viewBox={`0 0 ${W} ${H}`} preserveAspectRatio={esticar ? 'none' : undefined} aria-hidden="true" className={className} data-linha-preco>
+      <polyline points={xy.map(([x, y]) => `${x},${y}`).join(' ')} fill="none" stroke={cor} strokeWidth={esticar ? 2 : 1.5} vectorEffect="non-scaling-stroke" strokeLinejoin="round" strokeLinecap="round" />
+      {!esticar && <circle cx={ultimo[0]} cy={ultimo[1]} r={2} fill={cor} />}
+    </svg>
+  )
+}
+
+/** Semana a semana, da mais nova para a mais antiga, com a diferença para a leitura anterior. */
+function Semanas({ serie }: { serie: SerieMercado | undefined }) {
+  if (!serie || serie.pontos.length === 0) {
+    return <p className="mt-2 rounded-xl bg-vitrine/60 px-3 py-2 text-[13px] text-suave">Ainda sem histórico. Cada nova Tabela Semanal fica guardada aqui.</p>
+  }
+  const linhas = [...serie.pontos].reverse().slice(0, 12)
+  return (
+    <div className="mt-2 rounded-xl bg-vitrine/60 px-3 py-2 sm:max-w-sm" data-semanas>
+      <p className="mb-1 text-[12px] font-medium uppercase tracking-[0.08em] text-suave">Semana a semana</p>
+      {serie.pontos.length >= 2 && <Linha serie={serie} largura={240} altura={44} esticar className="mb-1.5 block h-11 w-full sm:hidden" />}
+      <ul className="space-y-0.5 text-[13px]">
+        {linhas.map((x, i) => {
+          const anterior = linhas[i + 1]
+          const dif = anterior ? x.mediana - anterior.mediana : null
+          return (
+            <li key={x.lidoEm} className="flex items-center justify-between gap-3 tabular-nums">
+              <span className="text-suave">{dataBr(x.lidoEm)}</span>
+              <span className="flex items-center gap-2">
+                {dif !== null && dif !== 0 && (
+                  <span className={dif < 0 ? 'text-loss' : 'text-profit'}>
+                    {dif < 0 ? '↓' : '↑'} {reais(Math.abs(dif))}
+                  </span>
+                )}
+                <span className="font-medium text-grafite">{reais(x.mediana)}</span>
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+      {serie.pontos.length > 12 && <p className="mt-1 text-[12px] text-suave">Mostrando as 12 leituras mais recentes.</p>}
+    </div>
   )
 }
 

@@ -8,6 +8,9 @@ import { SyncStatusBadge } from './SyncStatusBadge'
 import { esconderDosBuscadores } from '../lib/acessoPainel'
 import { sincronizarIdentidade } from '../lib/identidadeVisual'
 import { lerLojaAtual } from '../lib/vitrineApi'
+import { BotaoBusca } from './BuscaUniversal'
+import { limparCacheDaBusca } from '../lib/buscaDados'
+import { esquecerDonoDaLoja } from '../lib/donoDaLoja'
 
 const TABS = [
   { to: '/', label: 'Início', Icon: IconHome },
@@ -73,8 +76,9 @@ function LayoutComAvisos() {
             <Marca />
           </h1>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
           <SyncStatusBadge />
+          <BotaoBusca />
           <Link
             to="/loja"
             className="inline-flex min-h-9 items-center rounded-full border border-slate-300 px-3 text-xs font-semibold text-slate-700 transition-colors hover:border-slate-400 hover:bg-slate-50"
@@ -83,7 +87,11 @@ function LayoutComAvisos() {
           </Link>
           <button
             type="button"
-            onClick={signOut}
+            onClick={() => {
+              limparCacheDaBusca()
+              esquecerDonoDaLoja()
+              void signOut()
+            }}
             className="rounded-full text-sm text-slate-500 transition-colors hover:text-slate-900"
           >
             Sair

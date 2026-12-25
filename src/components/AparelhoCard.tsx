@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { StatusBadge } from './StatusBadge'
 import { Button } from './Button'
 import { IconCloudOff, IconEdit, IconTrash } from './icons'
@@ -22,9 +23,11 @@ interface Props {
   onVender: () => void
   onEditar: () => void
   onExcluir: () => void
+  /** Conferência de compra (só o dono recebe; null esconde). */
+  conferencia?: 'concluida' | 'aberta' | 'nenhuma' | null
 }
 
-export function AparelhoCard({ aparelho, diasAlerta, naLoja, onAlterarStatus, onVender, onEditar, onExcluir }: Props) {
+export function AparelhoCard({ aparelho, diasAlerta, naLoja, onAlterarStatus, onVender, onEditar, onExcluir, conferencia = null }: Props) {
   const emEstoqueOuReservado = aparelho.status === 'em_estoque' || aparelho.status === 'reservado'
   const dias = emEstoqueOuReservado ? diasEmEstoque(aparelho.data_compra, todayISO()) : null
   const prazo = aparelho.dias_planejados
@@ -74,6 +77,21 @@ export function AparelhoCard({ aparelho, diasAlerta, naLoja, onAlterarStatus, on
           <span className="rounded-full bg-stale/10 px-2.5 py-0.5 text-[11.5px] font-medium whitespace-nowrap text-stale">
             Parado{prazo ? `, passou do prazo de ${prazo} dias` : ` há mais de ${diasAlerta} dias`}
           </span>
+        )}
+        {conferencia && !aparelho.pendenteSync && (conferencia !== 'nenhuma' || emEstoqueOuReservado) && (
+          <Link
+            to={`/estoque/aparelhos/${aparelho.id}/conferencia`}
+            data-etiqueta-conferencia={conferencia}
+            className={`rounded-full px-2.5 py-0.5 text-[11.5px] font-medium whitespace-nowrap transition-colors ${
+              conferencia === 'concluida'
+                ? 'bg-ok/10 text-ok hover:bg-ok/15'
+                : conferencia === 'aberta'
+                  ? 'border border-alerta/30 text-alerta hover:border-alerta'
+                  : 'border border-linha-forte text-grafite hover:border-grafite'
+            }`}
+          >
+            {conferencia === 'concluida' ? 'Conferido ✓' : conferencia === 'aberta' ? 'Conferência em aberto' : 'Conferir compra'}
+          </Link>
         )}
         {aparelho.pendenteSync && (
           <span className="flex items-center gap-1 text-[11.5px] font-medium text-stale">

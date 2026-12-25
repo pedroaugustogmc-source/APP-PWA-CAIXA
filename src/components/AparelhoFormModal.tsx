@@ -12,6 +12,7 @@ import type { Aparelho, Categoria, CondicaoAparelho, CustoExtra, Fornecedor } fr
 import type { AparelhoInput } from '../hooks/useAparelhos'
 import type { FornecedorInput } from '../hooks/useFornecedores'
 import { BotaoLerImei } from './BotaoLerImei'
+import { BotaoLerPrint } from './BotaoLerPrint'
 import { imeiRepetido, modeloDoCatalogo, sugerirModeloPeloImei, type AparelhoConhecido } from '../lib/imeiCamera'
 import { PrecoInteligenteCard } from './PrecoInteligenteCard'
 import { usePrecosMercado } from '../hooks/usePrecosMercado'
@@ -194,6 +195,20 @@ export function AparelhoFormModal({
       <form onSubmit={handleSubmit} className="space-y-4" data-form-aparelho>
         {/* Organizado em blocos (pedido do Pedro, 24/12/2026: o formulário estava desorganizado). */}
         <Bloco titulo="Aparelho">
+          {/* Leitura por print (pedido do Pedro, 24/12/2026): só o dono vê o botão. */}
+          <BotaoLerPrint
+            aoLer={(l) => {
+              if (l.modelo) {
+                setModelo(l.modelo.nome)
+                if (!nome.trim()) setNome(l.modelo.nome.toUpperCase())
+                setSugestao(null)
+              }
+              if (l.capacidadeGb) setCapacidadeGb(String(l.capacidadeGb))
+              if (l.bateria !== null) setBateriaSaude(String(l.bateria))
+              if (l.imei) setImei(l.imei)
+              if (l.imei2 && l.imei2 !== l.imei) setImei2(l.imei2)
+            }}
+          />
           <Field label="Nome no estoque">
             <input
               type="text"
