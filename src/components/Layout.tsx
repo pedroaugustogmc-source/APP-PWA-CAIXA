@@ -9,6 +9,7 @@ import { esconderDosBuscadores } from '../lib/acessoPainel'
 import { sincronizarIdentidade } from '../lib/identidadeVisual'
 import { lerLojaAtual } from '../lib/vitrineApi'
 import { BotaoBusca } from './BuscaUniversal'
+import { BotaoJarvis } from './Jarvis'
 import { limparCacheDaBusca } from '../lib/buscaDados'
 import { esquecerDonoDaLoja } from '../lib/donoDaLoja'
 
@@ -78,6 +79,7 @@ function LayoutComAvisos() {
         </div>
         <div className="flex items-center gap-2.5">
           <SyncStatusBadge />
+          <BotaoJarvis />
           <BotaoBusca />
           <Link
             to="/loja"

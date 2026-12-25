@@ -1,4 +1,4 @@
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { buscar, type Destino, type ItemBusca, type Resultado } from '../lib/buscaUniversal'
@@ -54,7 +54,8 @@ export function BotaoBusca() {
 
 export function BuscaUniversal({ aoFechar }: { aoFechar: () => void }) {
   const navigate = useNavigate()
-  const { pathname } = useLocation()
+  const location = useLocation()
+  const { pathname } = location
   const [texto, setTexto] = useState('')
   const consulta = useDeferredValue(texto)
   const [itens, setItens] = useState<ItemBusca[] | null>(null)
@@ -62,7 +63,9 @@ export function BuscaUniversal({ aoFechar }: { aoFechar: () => void }) {
   const [erro, setErro] = useState(false)
   const [ativo, setAtivo] = useState(0)
   const campo = useRef<HTMLInputElement>(null)
-  const caminhoInicial = useRef(pathname)
+  // O endereço de verdade na hora de abrir (não o da tela ainda na frente): a tela nova pode estar
+  // carregando, e quando ela aparece a busca não pode fechar sozinha. Só fecha se o endereço mudar depois.
+  const caminhoInicial = useRef(typeof window !== 'undefined' ? window.location.pathname : pathname)
 
   useEffect(() => {
     let vivo = true
@@ -90,10 +93,17 @@ export function BuscaUniversal({ aoFechar }: { aoFechar: () => void }) {
     }
   }, [])
 
-  // Trocou de tela (voltar do celular, por exemplo): fecha.
+  // Trocou de endereço depois de abrir (voltar do celular, por exemplo): fecha. Confere o endereço de
+  // verdade do navegador, não o da tela: a tela que já estava carregando quando a busca abriu não conta.
   useEffect(() => {
-    if (pathname !== caminhoInicial.current) aoFechar()
-  }, [pathname, aoFechar])
+    if (window.location.pathname !== caminhoInicial.current) aoFechar()
+  }, [location.key, aoFechar])
+  // Voltar ou avançar do navegador sempre fecha, mesmo com a tela ainda carregando.
+  useLayoutEffect(() => {
+    const fechar = () => aoFechar()
+    window.addEventListener('popstate', fechar)
+    return () => window.removeEventListener('popstate', fechar)
+  }, [aoFechar])
 
   const grupos = useMemo(() => (itens ? buscar(itens, consulta) : []), [itens, consulta])
   const planos = useMemo(() => grupos.flatMap((g) => g.resultados), [grupos])

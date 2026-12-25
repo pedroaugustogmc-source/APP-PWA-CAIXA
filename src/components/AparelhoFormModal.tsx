@@ -21,6 +21,8 @@ interface Props {
   categorias: Categoria[]
   fornecedores: Fornecedor[]
   aparelhoInicial?: Aparelho | null
+  /** Aparelho novo já preenchido (JARVIS: "cadastra iPhone 13 128 azul bateria 89 por 2100"). Só vale sem aparelhoInicial. */
+  preenchimento?: PreenchimentoAparelho | null
   onClose: () => void
   onSubmit: (
     input: AparelhoInput,
@@ -40,38 +42,53 @@ const CONDICAO_LABELS: Record<CondicaoAparelho, string> = {
   defeito: 'Com defeito',
 }
 
+export interface PreenchimentoAparelho {
+  nome?: string | null
+  modelo?: string | null
+  cor?: string | null
+  capacidade_gb?: number | null
+  bateria_saude?: number | null
+  condicao?: CondicaoAparelho | null
+  custo_compra?: number | null
+  preco_sugerido?: number | null
+}
+
 export function AparelhoFormModal({
   categorias,
   fornecedores,
   aparelhoInicial,
+  preenchimento: preenchimentoBruto,
   onClose,
   onSubmit,
   onCriarCategoria,
   onCriarFornecedor,
   conhecidos = [],
 }: Props) {
-  const [nome, setNome] = useState(aparelhoInicial?.nome ?? '')
-  const [modelo, setModelo] = useState(aparelhoInicial?.modelo ?? '')
-  const [cor, setCor] = useState(aparelhoInicial?.cor ?? '')
-  const [capacidadeGb, setCapacidadeGb] = useState(aparelhoInicial?.capacidade_gb ? String(aparelhoInicial.capacidade_gb) : '')
+  const pre = aparelhoInicial ? null : (preenchimentoBruto ?? null)
+  const [nome, setNome] = useState(aparelhoInicial?.nome ?? pre?.nome ?? '')
+  const [modelo, setModelo] = useState(aparelhoInicial?.modelo ?? pre?.modelo ?? '')
+  const [cor, setCor] = useState(aparelhoInicial?.cor ?? pre?.cor ?? '')
+  const [capacidadeGb, setCapacidadeGb] = useState(
+    aparelhoInicial?.capacidade_gb ? String(aparelhoInicial.capacidade_gb) : pre?.capacidade_gb ? String(pre.capacidade_gb) : '',
+  )
   const [bateriaSaude, setBateriaSaude] = useState(
-    aparelhoInicial?.bateria_saude != null ? String(aparelhoInicial.bateria_saude) : '',
+    aparelhoInicial?.bateria_saude != null ? String(aparelhoInicial.bateria_saude) : pre?.bateria_saude != null ? String(pre.bateria_saude) : '',
   )
   const [imei, setImei] = useState(aparelhoInicial?.imei ?? '')
   const [imei2, setImei2] = useState(aparelhoInicial?.imei2 ?? '')
   const [sugestao, setSugestao] = useState<ReturnType<typeof sugerirModeloPeloImei>>(null)
   const [categoriaId, setCategoriaId] = useState(aparelhoInicial?.categoria_id ?? '')
   const [fornecedorId, setFornecedorId] = useState(aparelhoInicial?.fornecedor_id ?? '')
-  const [condicao, setCondicao] = useState<CondicaoAparelho>(aparelhoInicial?.condicao ?? 'novo')
+  const [condicao, setCondicao] = useState<CondicaoAparelho>(aparelhoInicial?.condicao ?? pre?.condicao ?? 'novo')
   const [dataCompra, setDataCompra] = useState(aparelhoInicial?.data_compra ?? todayISO())
-  const [custoCompra, setCustoCompra] = useState(aparelhoInicial?.custo_compra ?? 0)
+  const [custoCompra, setCustoCompra] = useState(aparelhoInicial?.custo_compra ?? pre?.custo_compra ?? 0)
   const [custosExtras, setCustosExtras] = useState<CustoExtra[]>(aparelhoInicial?.custos_extras ?? [])
   const [diasPlanejados, setDiasPlanejados] = useState(
     aparelhoInicial?.dias_planejados ? String(aparelhoInicial.dias_planejados) : '',
   )
   const [observacoes, setObservacoes] = useState(aparelhoInicial?.observacoes ?? '')
   const [precoSugerido, setPrecoSugerido] = useState(
-    aparelhoInicial?.preco_sugerido != null ? String(aparelhoInicial.preco_sugerido) : '',
+    aparelhoInicial?.preco_sugerido != null ? String(aparelhoInicial.preco_sugerido) : pre?.preco_sugerido != null ? String(pre.preco_sugerido) : '',
   )
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
