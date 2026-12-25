@@ -31,6 +31,12 @@ const VitrineAjustesPage = lazy(() =>
 const VitrineSistemaPage = lazy(() => import('./pages/VitrineSistemaPage').then((m) => ({ default: m.VitrineSistemaPage })))
 const VitrineNovoAparelhoPage = lazy(() => import('./pages/VitrineNovoAparelhoPage').then((m) => ({ default: m.VitrineNovoAparelhoPage })))
 const VitrineFerramentaPage = lazy(() => import('./pages/VitrineFerramentaPage').then((m) => ({ default: m.VitrineFerramentaPage })))
+const ConsignacoesPage = lazy(() => import('./pages/ConsignacoesPage').then((m) => ({ default: m.ConsignacoesPage })))
+const ConsignacaoNovaPage = lazy(() => import('./pages/ConsignacaoNovaPage').then((m) => ({ default: m.ConsignacaoNovaPage })))
+const ConferenciaCompraPage = lazy(() => import('./pages/ConferenciaCompraPage'))
+const OQueComprarPage = lazy(() => import('./pages/OQueComprarPage'))
+const ConferirPixPage = lazy(() => import('./pages/ConferirPixPage'))
+const OrigemVendasPage = lazy(() => import('./pages/OrigemVendasPage'))
 const AvisosPage = lazy(() => import('./pages/AvisosPage').then((m) => ({ default: m.AvisosPage })))
 const VendasPage = lazy(() => import('./pages/VendasPage').then((m) => ({ default: m.VendasPage })))
 const NovaVendaPage = lazy(() => import('./pages/NovaVendaPage').then((m) => ({ default: m.NovaVendaPage })))
@@ -88,6 +94,12 @@ function App() {
                 <Route path="/estoque/lacrados" element={<EstoqueAparelhosPage aba="lacrados" />} />
                 <Route path="/estoque/seminovos" element={<EstoqueAparelhosPage aba="seminovos" />} />
                 <Route path="/estoque/acessorios" element={<EstoqueAcessoriosPage />} />
+                <Route path="/estoque/consignados" element={<ConsignacoesPage />} />
+                <Route path="/estoque/consignados/nova" element={<ConsignacaoNovaPage />} />
+                <Route path="/estoque/aparelhos/:id/conferencia" element={<ConferenciaCompraPage />} />
+                <Route path="/estoque/o-que-comprar" element={<OQueComprarPage />} />
+                <Route path="/vendas/conferir-pix" element={<ConferirPixPage />} />
+                <Route path="/vendas/origem" element={<OrigemVendasPage />} />
                 <Route path="/estoque/vitrine" element={<VitrinePage />} />
                 <Route path="/estoque/vitrine/ajustes" element={<VitrineAjustesPage />} />
                 <Route path="/estoque/vitrine/numeros" element={<VitrineNumerosPage />} />
