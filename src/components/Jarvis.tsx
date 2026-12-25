@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { souDonoDaLoja } from '../lib/donoDaLoja'
 import { useAvisos } from '../hooks/useAvisos'
 import { EXEMPLOS_JARVIS, interpretarComando } from '../lib/jarvisFala'
@@ -79,10 +79,8 @@ function falarEmVoz(texto: string) {
 
 function IconeJarvis({ className = 'h-[18px] w-[18px]' }: { className?: string }) {
   return (
-    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <circle cx="12" cy="12" r="8.5" />
-      <circle cx="12" cy="12" r="3.2" />
-      <path d="M12 3.5v2.3M12 18.2v2.3M3.5 12h2.3M18.2 12h2.3" />
+    <svg viewBox="0 0 24 24" className={className} fill="currentColor" aria-hidden="true">
+      <path d="M12 3c.7 5.6 3.4 8.3 9 9-5.6.7-8.3 3.4-9 9-.7-5.6-3.4-8.3-9-9 5.6-.7 8.3-3.4 9-9Z" />
     </svg>
   )
 }
@@ -96,10 +94,15 @@ function IconeMicrofone({ className = 'h-5 w-5' }: { className?: string }) {
   )
 }
 
-/** Botão do topo (só o dono vê). Abre com um toque ou com Ctrl+J / Cmd+J. */
+/**
+ * A bolinha do JARVIS (só o dono vê), no canto de baixo, acima do menu. Do lado, o resumo
+ * "Jarvis · 4 coisas para hoje" com os avisos que pedem atenção. Abre com um toque ou com Ctrl+J / Cmd+J.
+ */
 export function BotaoJarvis() {
   const [dono, setDono] = useState(false)
-  const [aberto, setAberto] = useState(false)
+  const [aberto, setAberto] = useState<null | { pergunta?: string }>(null)
+  const { importantes } = useAvisos()
+  const { pathname } = useLocation()
   useEffect(() => {
     let vivo = true
     void souDonoDaLoja().then((d) => vivo && setDono(d))
@@ -107,36 +110,90 @@ export function BotaoJarvis() {
       vivo = false
     }
   }, [])
+  // Tela com barra fixa embaixo (conferência, ficha do anúncio): a bolinha fica logo acima dela.
+  const [acimaDaBarra, setAcimaDaBarra] = useState<number | null>(null)
+  // Com um formulário ou janela aberta, a bolinha some para não cobrir o botão Salvar (pedido do Pedro, 25/12/2026).
+  const [janelaAberta, setJanelaAberta] = useState(false)
+  useEffect(() => {
+    if (!dono) return
+    const medir = () => {
+      const barras = [...document.querySelectorAll<HTMLElement>('[data-barra-inferior]')].map((b) => b.getBoundingClientRect()).filter((r) => r.height > 0)
+      const v = barras.length ? Math.round(window.innerHeight - Math.min(...barras.map((r) => r.top)) + 14) : null
+      setAcimaDaBarra((antes) => (antes === v ? antes : v))
+      const janela = !!document.querySelector('[role="dialog"]:not([data-jarvis-janela]), dialog[open]')
+      setJanelaAberta((antes) => (antes === janela ? antes : janela))
+    }
+    medir()
+    const vigia = new MutationObserver(medir)
+    vigia.observe(document.body, { childList: true, subtree: true })
+    window.addEventListener('resize', medir)
+    return () => {
+      vigia.disconnect()
+      window.removeEventListener('resize', medir)
+    }
+  }, [dono, pathname])
   useEffect(() => {
     if (!dono) return
     function atalho(e: globalThis.KeyboardEvent) {
       if ((e.key === 'j' || e.key === 'J') && (e.ctrlKey || e.metaKey)) {
         e.preventDefault()
-        setAberto(true)
+        setAberto({})
       }
     }
     window.addEventListener('keydown', atalho)
     return () => window.removeEventListener('keydown', atalho)
   }, [dono])
   if (!dono) return null
-  return (
+  const contagem = importantes > 9 ? '9+' : String(importantes)
+  return createPortal(
     <>
-      <button
-        type="button"
-        onClick={() => setAberto(true)}
-        aria-label="JARVIS, assistente da loja"
-        title="JARVIS (Ctrl+J)"
-        data-botao-jarvis
-        className="grid h-9 w-9 place-items-center rounded-full bg-grafite text-creme transition-opacity hover:opacity-90"
-      >
-        <IconeJarvis />
-      </button>
-      {aberto && createPortal(<Jarvis aoFechar={() => setAberto(false)} />, document.body)}
-    </>
+      {!aberto && !janelaAberta && (
+        <div
+          data-jarvis-flutuante
+          className="fixed right-4 z-[45] flex items-center gap-2.5"
+          style={{ bottom: acimaDaBarra !== null ? `${acimaDaBarra}px` : 'calc(5.25rem + env(safe-area-inset-bottom))' }}
+        >
+          {importantes > 0 && (
+            <button
+              type="button"
+              onClick={() => setAberto({ pergunta: 'o que eu tenho que fazer hoje' })}
+              data-jarvis-resumo
+              className="min-h-10 rounded-full border border-linha bg-papel/95 px-4 text-[14px] font-medium text-grafite shadow-[0_8px_24px_-10px_rgba(44,45,43,0.45)] backdrop-blur-sm transition-colors hover:bg-creme"
+            >
+              Jarvis · {importantes} {importantes === 1 ? 'coisa' : 'coisas'} para hoje
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setAberto({})}
+            aria-label={importantes > 0 ? `JARVIS, assistente da loja. ${importantes} ${importantes === 1 ? 'aviso pede' : 'avisos pedem'} atenção` : 'JARVIS, assistente da loja'}
+            title="JARVIS (Ctrl+J)"
+            data-botao-jarvis
+            className="relative grid h-14 w-14 shrink-0 place-items-center rounded-full text-creme transition-transform hover:scale-[1.04] active:scale-95"
+            style={{
+              background: 'radial-gradient(circle at 32% 26%, #5a5b55 0%, #2c2d2b 58%, #1d1e1c 100%)',
+              boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.14), 0 0 0 2px #fffefb, 0 0 0 4.5px #ad5c30, 0 12px 26px -10px rgba(44,45,43,0.6)',
+            }}
+          >
+            <IconeJarvis className="h-[26px] w-[26px] drop-shadow-[0_0_6px_rgba(249,247,242,0.35)]" />
+            {importantes > 0 && (
+              <span
+                data-jarvis-contagem={importantes}
+                className="absolute -right-1.5 -top-1.5 grid h-[22px] min-w-[22px] place-items-center rounded-full bg-terracota px-1 text-[11.5px] font-semibold leading-none text-white tabular-nums ring-2 ring-papel"
+              >
+                {contagem}
+              </span>
+            )}
+          </button>
+        </div>
+      )}
+      {aberto && <Jarvis aoFechar={() => setAberto(null)} perguntaInicial={aberto.pergunta} />}
+    </>,
+    document.body,
   )
 }
 
-export function Jarvis({ aoFechar }: { aoFechar: () => void }) {
+export function Jarvis({ aoFechar, perguntaInicial }: { aoFechar: () => void; perguntaInicial?: string }) {
   const navigate = useNavigate()
   const { avisos } = useAvisos()
   const [mensagens, setMensagens] = useState<Mensagem[]>([])
@@ -204,6 +261,14 @@ export function Jarvis({ aoFechar }: { aoFechar: () => void }) {
     },
     [avisos, falar, irPara, pensando],
   )
+
+  // Tocou no "Jarvis · 4 coisas para hoje": já abre respondendo o que pede atenção.
+  const jaPerguntou = useRef(false)
+  useEffect(() => {
+    if (!perguntaInicial || jaPerguntou.current) return
+    jaPerguntou.current = true
+    void perguntar(perguntaInicial, false)
+  }, [perguntaInicial, perguntar])
 
   function enviar(e: FormEvent) {
     e.preventDefault()
@@ -274,6 +339,7 @@ export function Jarvis({ aoFechar }: { aoFechar: () => void }) {
     <div className="fixed inset-0 z-[60] flex justify-center bg-grafite/40 backdrop-blur-[2px] sm:items-start sm:p-6 sm:pt-[10vh]" onMouseDown={(e) => e.target === e.currentTarget && aoFechar()}>
       <div
         role="dialog"
+        data-jarvis-janela
         aria-modal="true"
         aria-label="JARVIS, assistente da loja"
         data-jarvis

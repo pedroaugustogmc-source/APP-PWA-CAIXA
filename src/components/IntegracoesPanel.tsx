@@ -18,7 +18,8 @@ import {
   LINK_CONVERSA_COMPROVANTE,
   soDigitos,
 } from '../lib/integracoes'
-import { formatarReais, formatarReaisCurto, lerReais, tabelaParcelas } from '../loja/lib/dinheiro'
+import { formatarReais, lerReais, tabelaParcelas } from '../loja/lib/dinheiro'
+import { imagemTabelaCliente, linhasParaCliente, nomeArquivoTabela, textoParaCliente } from '../lib/tabelaCliente'
 
 async function copiar(texto: string): Promise<boolean> {
   try {
@@ -104,7 +105,7 @@ export function SimuladorParcelas() {
   const { config, carregando, dono } = useVitrine(false)
   const [precoTexto, setPrecoTexto] = useState('')
   const [aparelho, setAparelho] = useState('')
-  const [copiado, setCopiado] = useState<null | 'ok' | 'erro'>(null)
+  const [copiado, setCopiado] = useState<null | { tipo: 'ok' | 'erro'; texto: string }>(null)
   const taxas = useMemo(() => {
     const lista = Array.isArray(config?.taxas_bp) ? (config.taxas_bp as unknown[]) : []
     return Array.from({ length: 12 }, (_, i) => {
@@ -117,16 +118,57 @@ export function SimuladorParcelas() {
   const precoInvalido = precoTexto.trim() !== '' && (preco === null || preco <= 0)
   const tabela = preco && preco > 0 && temTaxa ? tabelaParcelas(preco, taxas) : []
 
+  const titulo = aparelho.trim() || null
+  const rodape = (config?.nome_publico as string | undefined)?.trim() || 'PhoneItz'
+  const linhasCliente = preco && tabela.length ? linhasParaCliente(preco, tabela) : []
+
+  function avisar(tipo: 'ok' | 'erro', texto: string) {
+    setCopiado({ tipo, texto })
+    window.setTimeout(() => setCopiado(null), 4000)
+  }
+
+  function baixar(imagem: Blob) {
+    const url = URL.createObjectURL(imagem)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = nomeArquivoTabela(titulo)
+    a.click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 5000)
+  }
+
+  // Imagem no mesmo modelo da tabela, só com o que o cliente paga. A imagem vai pronta para colar no WhatsApp.
   async function copiarTabela() {
-    if (!preco || tabela.length === 0) return
-    const linhas = [
-      aparelho.trim() || null,
-      `À vista no Pix: ${formatarReaisCurto(preco)}`,
-      'No cartão:',
-      ...tabela.map((p) => (p.vezes === 1 ? `1x de ${formatarReais(p.parcela)}` : `${p.vezes}x de ${formatarReais(p.parcela)}`)),
-    ].filter(Boolean)
-    setCopiado((await copiar(linhas.join('\n'))) ? 'ok' : 'erro')
-    window.setTimeout(() => setCopiado(null), 3000)
+    if (!linhasCliente.length) return
+    const gerar = imagemTabelaCliente(titulo, linhasCliente, rodape)
+    const podeCopiarImagem = typeof ClipboardItem !== 'undefined' && !!navigator.clipboard?.write
+    if (podeCopiarImagem) {
+      try {
+        // O Safari do iPhone só aceita a imagem se ela for entregue ainda dentro do toque (por isso a promessa).
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': gerar })])
+        return avisar('ok', 'Tabela copiada. No WhatsApp, cole na conversa do cliente e envie.')
+      } catch {
+        /* segue para compartilhar ou baixar */
+      }
+    }
+    try {
+      const imagem = await gerar
+      const arquivo = new File([imagem], nomeArquivoTabela(titulo), { type: 'image/png' })
+      if (navigator.canShare?.({ files: [arquivo] })) {
+        await navigator.share({ files: [arquivo] })
+        return avisar('ok', 'Escolha o WhatsApp e a conversa do cliente.')
+      }
+      baixar(imagem)
+      avisar('ok', 'Este navegador não copia imagem: a tabela foi baixada. Mande a imagem no WhatsApp.')
+    } catch (e) {
+      if (e instanceof DOMException && e.name === 'AbortError') return
+      avisar('erro', 'Não deu para copiar a tabela. Use "Copiar como texto".')
+    }
+  }
+
+  async function copiarTexto() {
+    if (!linhasCliente.length) return
+    const ok = await copiar(textoParaCliente(titulo, linhasCliente))
+    avisar(ok ? 'ok' : 'erro', ok ? 'Texto copiado. É só colar no WhatsApp.' : 'Não deu para copiar. Selecione a tabela e copie na mão.')
   }
 
   if (carregando) return <p className="text-xs text-slate-500">Carregando as taxas…</p>
@@ -164,45 +206,57 @@ export function SimuladorParcelas() {
 
       {tabela.length > 0 && preco && (
         <>
-          <div className="overflow-hidden rounded-2xl border border-linha">
+          <div className="overflow-hidden rounded-2xl border border-linha" data-tabela-parcelas>
             <table className="w-full text-sm tabular-nums">
               <thead className="bg-slate-50 text-left text-xs text-slate-500">
                 <tr>
-                  <th className="px-3 py-2 font-medium">Parcelas</th>
-                  <th className="px-3 py-2 text-right font-medium">Cliente paga</th>
-                  <th className="hidden px-3 py-2 text-right font-medium sm:table-cell">Total</th>
-                  <th className="px-3 py-2 text-right font-medium">Você recebe</th>
+                  <th className="px-2 py-2 font-medium sm:px-3">Parcelas</th>
+                  <th className="px-2 py-2 text-right font-medium sm:px-3">
+                    <span className="sm:hidden">Cliente paga</span>
+                    <span className="hidden sm:inline">Parcela</span>
+                  </th>
+                  <th className="hidden px-2 py-2 text-right font-medium sm:table-cell sm:px-3">Cliente paga no total</th>
+                  <th className="px-2 py-2 text-right font-medium sm:px-3">Você recebe</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                <tr>
-                  <td className="px-3 py-2 text-slate-700">Pix</td>
-                  <td className="px-3 py-2 text-right font-semibold text-slate-900">{formatarReais(preco)}</td>
-                  <td className="hidden px-3 py-2 text-right text-slate-500 sm:table-cell">{formatarReais(preco)}</td>
-                  <td className="px-3 py-2 text-right text-profit">{formatarReais(preco)}</td>
-                </tr>
-                {tabela.map((p) => (
-                  <tr key={p.vezes}>
-                    <td className="px-3 py-2 text-slate-700">{p.vezes}x</td>
-                    <td className="px-3 py-2 text-right font-semibold text-slate-900">{formatarReais(p.parcela)}</td>
-                    <td className="hidden px-3 py-2 text-right text-slate-500 sm:table-cell">{formatarReais(p.total)}</td>
-                    <td className="px-3 py-2 text-right text-profit">{formatarReais(p.recebido)}</td>
+                {linhasCliente.map((l, i) => (
+                  <tr key={l.rotulo} data-linha-parcela={l.rotulo}>
+                    <td className="px-2 py-2 text-slate-700 sm:px-3">{l.rotulo}</td>
+                    <td className="whitespace-nowrap px-2 py-2 text-right font-semibold text-slate-900 sm:px-3">
+                      {formatarReais(l.parcela)}
+                      {/* No celular o total vai embaixo da parcela; no computador tem coluna própria. */}
+                      <span className="block text-[12px] font-normal text-slate-500 sm:hidden">total {formatarReais(l.total)}</span>
+                    </td>
+                    <td className="hidden whitespace-nowrap px-2 py-2 text-right text-slate-700 sm:table-cell sm:px-3">{formatarReais(l.total)}</td>
+                    <td className="whitespace-nowrap px-2 py-2 text-right text-profit sm:px-3">{formatarReais(i === 0 ? preco : (tabela[i - 1]?.recebido ?? preco))}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <p className="text-xs text-slate-500">
-            A taxa da maquininha já está dentro da parcela: no cartão você recebe o mesmo que no Pix. Total no cartão em 12x:{' '}
-            {formatarReais(tabela[tabela.length - 1]?.total ?? preco)}.
+          <p className="text-xs leading-relaxed text-slate-500">
+            A taxa da maquininha vai para o cliente: no cartão você recebe o mesmo que no Pix (os centavos a mais vêm da parcela arredondada para
+            cima). Para o cliente vai só a parcela e o total que ele paga; a coluna "Você recebe" fica só aqui.
           </p>
           <div className="flex flex-wrap items-center gap-3">
-            <button type="button" className={botaoPrincipal} onClick={() => void copiarTabela()}>
-              Copiar para mandar ao cliente
+            <button type="button" className={botaoPrincipal} onClick={() => void copiarTabela()} data-copiar-tabela>
+              Copiar tabela para o cliente
             </button>
-            {copiado === 'ok' && <span className="text-xs font-medium text-profit">Copiado. É só colar no WhatsApp.</span>}
-            {copiado === 'erro' && <span className="text-xs text-loss">Não deu para copiar. Selecione a tabela e copie na mão.</span>}
+            <button
+              type="button"
+              onClick={() => void copiarTexto()}
+              data-copiar-texto
+              className="min-h-11 rounded-full border border-linha-forte px-4 text-[14px] font-medium text-grafite hover:bg-creme"
+            >
+              Copiar como texto
+            </button>
           </div>
+          {copiado && (
+            <p className={`text-xs ${copiado.tipo === 'ok' ? 'font-medium text-profit' : 'text-loss'}`} role="status" data-aviso-copia>
+              {copiado.texto}
+            </p>
+          )}
         </>
       )}
     </>

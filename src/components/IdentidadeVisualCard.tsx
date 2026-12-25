@@ -4,11 +4,13 @@ import { ErrorMessage } from './ErrorMessage'
 import { lerLojaAtual } from '../lib/vitrineApi'
 import { aplicarIdentidadeSalva, ErroLogo, prepararLogo, salvarIdentidade, useIdentidade, voltarAoPadrao } from '../lib/identidadeVisual'
 import { aplicarTema, type Tema } from '../lib/temaDaLogo'
+import { querPersonalizarApp } from '../lib/personalizarApp'
 
 /**
  * Identidade visual (pedido do Pedro, 24/12/2026): o dono envia a logo, o app tira as cores dela
  * e mostra a prévia no app inteiro antes de salvar. Salvo, vale no painel e na loja dos clientes.
- * compacto: versão do Início, que só aparece enquanto a loja não tem logo.
+ * compacto: versão do Início, que só aparece enquanto a loja não tem logo e só para quem marcou,
+ * na tela de entrar, que quer personalizar o app.
  */
 export function IdentidadeVisualCard({ compacto = false }: { compacto?: boolean }) {
   const identidade = useIdentidade()
@@ -31,7 +33,8 @@ export function IdentidadeVisualCard({ compacto = false }: { compacto?: boolean 
   // Saiu da tela com uma prévia aberta: volta às cores salvas (as do momento em que sair).
   useEffect(() => () => aplicarIdentidadeSalva(), [])
 
-  if (compacto && (identidade?.logo || !loja?.dono)) return null
+  // No Início, só para quem marcou na tela de entrar que quer personalizar o app (em Ajustes aparece sempre).
+  if (compacto && (identidade?.logo || !loja?.dono || !querPersonalizarApp())) return null
 
   async function escolher(arquivo: File | undefined) {
     if (!arquivo) return
