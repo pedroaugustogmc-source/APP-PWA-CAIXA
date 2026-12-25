@@ -505,7 +505,7 @@ export function Jarvis({ aoFechar, perguntaInicial }: { aoFechar: () => void; pe
           </span>
           <div className="min-w-0 flex-1">
             <p className="text-[15px] font-semibold leading-tight text-grafite">JARVIS</p>
-            <p className="truncate text-[12.5px] text-suave">{ocultos ? 'Valores escondidos (olho fechado no Início)' : 'Fale ou digite. Responde com os números da loja.'}</p>
+            <p className="truncate text-[12.5px] text-suave">{ocultos ? 'Valores escondidos' : 'Fale ou digite'}</p>
           </div>
           {!vazio && (
             <button type="button" onClick={novaConversa} data-jarvis-nova className="min-h-9 shrink-0 rounded-full px-2 text-[12.5px] font-medium text-suave hover:text-grafite">
