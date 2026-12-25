@@ -1,6 +1,8 @@
-import { useMemo } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { souDonoDaLoja } from '../lib/donoDaLoja'
 import { useVendas } from '../hooks/useVendas'
+import { useAbrirPeloEstado } from '../hooks/useAbrirPeloEstado'
 import { VendaResumoCard } from '../components/vendas/VendaResumoCard'
 import { lucroDaVenda, totalDaVenda } from '../lib/vendaNumeros'
 import { LoadingSpinner } from '../components/LoadingSpinner'
@@ -44,6 +46,24 @@ export function VendasPage() {
   const { vendas, loading, error, cancelarVenda } = useVendas()
   const navigate = useNavigate()
   const grupos = useMemo(() => agruparPorMes(vendas), [vendas])
+  const [dono, setDono] = useState(false)
+  useEffect(() => {
+    let vivo = true
+    void souDonoDaLoja().then((d) => vivo && setDono(d))
+    return () => {
+      vivo = false
+    }
+  }, [])
+  // Busca universal: rola até a venda escolhida e deixa ela marcada por alguns segundos.
+  const [destacada, setDestacada] = useState<string | null>(null)
+  useAbrirPeloEstado('destacar', setDestacada)
+  const achouDestacada = destacada !== null && vendas.some((v) => v.id === destacada)
+  useEffect(() => {
+    if (!destacada || !achouDestacada) return
+    document.getElementById(`venda-${destacada}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    const t = window.setTimeout(() => setDestacada(null), 4000)
+    return () => window.clearTimeout(t)
+  }, [destacada, achouDestacada])
 
   return (
     <div className="space-y-5">
@@ -55,10 +75,22 @@ export function VendasPage() {
               {vendas.length} {vendas.length === 1 ? 'venda registrada' : 'vendas registradas'}
             </p>
           )}
+          {/* De onde vem a venda (pedido do Pedro, 24/12/2026): só o dono vê. */}
+          {dono && (
+            <Link to="/vendas/origem" className="mt-1 inline-block text-[13.5px] font-medium text-terracota underline underline-offset-2" data-link-origem>
+              De onde vem a venda
+            </Link>
+          )}
         </div>
-        <Button variant="primary" size="sm" className="shrink-0" onClick={() => navigate('/vendas/nova')}>
-          <IconPlus className="h-3.5 w-3.5" /> Nova venda
-        </Button>
+        <div className="flex shrink-0 flex-col items-end gap-1.5 sm:flex-row sm:items-center">
+          <Button variant="primary" size="sm" className="shrink-0" onClick={() => navigate('/vendas/nova')}>
+            <IconPlus className="h-3.5 w-3.5" /> Nova venda
+          </Button>
+          {/* Conferir comprovante Pix contra golpe (pedido do Pedro, 24/12/2026). */}
+          <Button size="sm" className="shrink-0" onClick={() => navigate('/vendas/conferir-pix')} data-botao-conferir-pix>
+            Conferir Pix
+          </Button>
+        </div>
       </div>
 
       {loading && <LoadingSpinner />}
@@ -82,7 +114,7 @@ export function VendasPage() {
           </div>
           <ul className="space-y-2.5">
             {g.vendas.map((venda) => (
-              <VendaResumoCard key={venda.id} venda={venda} onCancelar={cancelarVenda} />
+              <VendaResumoCard key={venda.id} venda={venda} onCancelar={cancelarVenda} destacada={venda.id === destacada} />
             ))}
           </ul>
         </section>

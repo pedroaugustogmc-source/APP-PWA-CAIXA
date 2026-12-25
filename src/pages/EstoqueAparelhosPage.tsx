@@ -6,6 +6,7 @@ import { useFornecedores } from '../hooks/useFornecedores'
 import { useConfiguracoes } from '../hooks/useConfiguracoes'
 import { AparelhoCard } from '../components/AparelhoCard'
 import { AparelhoFormModal } from '../components/AparelhoFormModal'
+import { useAbrirPeloEstado } from '../hooks/useAbrirPeloEstado'
 import { ImportarCsvModal } from '../components/ImportarCsvModal'
 import { EstoqueSubNav } from '../components/EstoqueSubNav'
 import { LoadingSpinner } from '../components/LoadingSpinner'
@@ -18,6 +19,8 @@ import type { CondicaoAparelho, StatusAparelho } from '../types/domain'
 import { supabase } from '../lib/supabase'
 import { INTERVALO_PAINEL, useAtualizacaoAutomatica } from '../lib/sincronia'
 import type { StatusVitrine } from '../lib/vitrine'
+import { souDonoDaLoja } from '../lib/donoDaLoja'
+import { lerSituacaoConferencias } from '../hooks/useConferenciaCompra'
 
 /** Filtro extra (pedido do Pedro, 24/12/2026): ver os aparelhos que já foram enviados para a Loja online. */
 type FiltroStatus = StatusAparelho | 'todos' | 'na_loja'
@@ -84,12 +87,24 @@ export function EstoqueAparelhosPage({ aba = 'todos' }: { aba?: 'todos' | 'lacra
     void lerNaLoja()
   }, [lerNaLoja])
   useAtualizacaoAutomatica(lerNaLoja, INTERVALO_PAINEL)
+  // Conferência de compra (0053): só o dono vê a etiqueta; para a equipe fica null (escondido).
+  const [conferencias, setConferencias] = useState<Map<string, 'concluida' | 'aberta'> | null>(null)
+  const lerConferencias = useCallback(async () => {
+    if (!(await souDonoDaLoja())) return
+    setConferencias(await lerSituacaoConferencias())
+  }, [])
+  useEffect(() => {
+    void lerConferencias()
+  }, [lerConferencias])
+  useAtualizacaoAutomatica(lerConferencias, INTERVALO_PAINEL)
   const [categoriaFiltro, setCategoriaFiltro] = useState('')
   const [condicaoFiltro, setCondicaoFiltro] = useState<CondicaoAparelho | 'todas'>('todas')
   // "Cadastrar aparelho" da Vitrine abre o formulário direto.
   const [showForm, setShowForm] = useState(() => !!(location.state as { novo?: boolean } | null)?.novo)
   const [showImportar, setShowImportar] = useState(false)
   const [aparelhoEditandoId, setAparelhoEditandoId] = useState<string | null>(null)
+  // Busca universal: abre a ficha do aparelho escolhido.
+  useAbrirPeloEstado('editar', setAparelhoEditandoId)
   const [erroExclusao, setErroExclusao] = useState<string | null>(null)
 
   async function handleExcluir(id: string, nome: string) {
@@ -193,6 +208,7 @@ export function EstoqueAparelhosPage({ aba = 'todos' }: { aba?: 'todos' | 'lacra
             onVender={() => navigate('/vendas/nova', { state: { aparelhoId: aparelho.id } })}
             onEditar={() => setAparelhoEditandoId(aparelho.id)}
             onExcluir={() => handleExcluir(aparelho.id, aparelho.nome)}
+            conferencia={conferencias ? (conferencias.get(aparelho.id) ?? 'nenhuma') : null}
           />
         ))}
       </ul>

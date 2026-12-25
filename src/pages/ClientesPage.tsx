@@ -5,6 +5,7 @@ import { somar, toMoney } from '../lib/money'
 import { formatBRL } from '../lib/format'
 import { FinanceiroSubNav } from '../components/FinanceiroSubNav'
 import { ClienteFormModal } from '../components/ClienteFormModal'
+import { useAbrirPeloEstado } from '../hooks/useAbrirPeloEstado'
 import { ImportarCsvModal } from '../components/ImportarCsvModal'
 import { Button } from '../components/Button'
 import { LoadingSpinner } from '../components/LoadingSpinner'
@@ -18,6 +19,8 @@ export function ClientesPage() {
   const [showForm, setShowForm] = useState(false)
   const [showImportar, setShowImportar] = useState(false)
   const [editandoId, setEditandoId] = useState<string | null>(null)
+  // Busca universal: abre o item escolhido.
+  useAbrirPeloEstado('editar', setEditandoId)
   const [erroExclusao, setErroExclusao] = useState<string | null>(null)
 
   const editando = clientes.find((c) => c.id === editandoId) ?? null

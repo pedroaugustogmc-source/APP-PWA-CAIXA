@@ -51,6 +51,11 @@ export function VitrineNumerosPage() {
       <div>
         <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-slate-900">Números da loja</h2>
         <p className="mt-1 text-[14px] text-suave">Quem entrou na loja, de onde veio e quem chamou no WhatsApp.</p>
+        {v.dono && (
+          <Link to="/vendas/origem" className="mt-1 inline-block text-[13.5px] font-medium text-terracota underline underline-offset-2" data-link-origem>
+            Ver quais canais viraram venda
+          </Link>
+        )}
       </div>
 
       <div className="flex rounded-full border border-linha bg-papel p-1" role="group" aria-label="Período">

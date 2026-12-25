@@ -1,7 +1,10 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { supabase } from '../lib/supabase'
 import type Decimal from 'decimal.js'
 import { Link } from 'react-router-dom'
 import { FinanceiroSubNav } from '../components/FinanceiroSubNav'
+import { PrevisaoCaixaCard } from '../components/PrevisaoCaixaCard'
 import { Modal } from '../components/Modal'
 import { Field, inputClass } from '../components/Field'
 import { DateInput } from '../components/DateInput'
@@ -54,9 +57,25 @@ export function FinanceiroResumoPage() {
   const [gerandoPdf, setGerandoPdf] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
 
+  // Repasses pagos a donos de aparelhos consignados (0052): saem do caixa, mas não são despesa.
+  const [repasses, setRepasses] = useState<{ valor: number; data: string }[]>([])
+  useEffect(() => {
+    let vivo = true
+    void (supabase as unknown as SupabaseClient)
+      .from('consignacoes')
+      .select('repasse, repassado_em')
+      .eq('status', 'repassado')
+      .then(({ data }) => {
+        if (!vivo || !data) return
+        setRepasses((data as { repasse: number | string; repassado_em: string }[]).map((r) => ({ valor: Number(r.repasse), data: r.repassado_em })))
+      })
+    return () => {
+      vivo = false
+    }
+  }, [])
   const entrada: EntradaFinanceiro = useMemo(
-    () => ({ vendas, contasPagar, contasReceber, aparelhos, retiradas, config }),
-    [vendas, contasPagar, contasReceber, aparelhos, retiradas, config],
+    () => ({ vendas, contasPagar, contasReceber, aparelhos, retiradas, config, repasses }),
+    [vendas, contasPagar, contasReceber, aparelhos, retiradas, config, repasses],
   )
   const mes = useMemo(() => resumoDoMes(entrada, periodo), [entrada, periodo])
   const caixa = useMemo(() => caixaAtual(entrada, hoje), [entrada, hoje])
@@ -141,6 +160,7 @@ export function FinanceiroResumoPage() {
               <Linha rotulo="Compra de aparelhos" valor={mes.saidas.compras} negativo />
               <Linha rotulo="Contas pagas" valor={mes.saidas.contasPagas} negativo />
               {!mes.saidas.comissoes.isZero() && <Linha rotulo="Comissões" valor={mes.saidas.comissoes} negativo />}
+              {!mes.saidas.repasses.isZero() && <Linha rotulo="Repasses a donos (consignação)" valor={mes.saidas.repasses} negativo />}
               <Linha rotulo="Retiradas pessoais" valor={mes.retiradas} negativo />
               <li className="flex justify-between border-t border-linha pt-1.5 font-medium text-grafite">
                 <span>Saldo do mês</span>
@@ -148,6 +168,9 @@ export function FinanceiroResumoPage() {
               </li>
             </ul>
           </Secao>
+
+          {/* Previsão dos próximos 30 dias (sempre a partir de hoje, qualquer que seja o mês escolhido acima) */}
+          <PrevisaoCaixaCard entrada={entrada} caixa={caixa} reserva={garantia && garantia.saldo.greaterThan(0) ? garantia.saldo.toNumber() : 0} capital={parado.capital ? parado.capital.toNumber() : null} hoje={hoje} />
 
           {/* Lucro líquido */}
           <Secao titulo="Lucro líquido real">

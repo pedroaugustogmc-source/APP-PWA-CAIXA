@@ -5,7 +5,12 @@ import { ErrorMessage } from '../components/ErrorMessage'
 import { Button } from '../components/Button'
 import { Card, CardLabel } from '../components/Card'
 import { PrecoInteligenteCard } from '../components/PrecoInteligenteCard'
+import { AssistenteDescontoCard } from '../components/AssistenteDescontoCard'
 import { usePrecosMercado } from '../hooks/usePrecosMercado'
+import { useConsignadosNaLoja, type RegraDoConsignado } from '../hooks/useConsignacoes'
+import { lerSituacaoConferencias } from '../hooks/useConferenciaCompra'
+import { souDonoDaLoja } from '../lib/donoDaLoja'
+import { codigoConsignacao, comissaoConsignado, repasseConsignado } from '../lib/consignacao'
 import { Field, inputClass } from '../components/Field'
 import { useVitrine } from '../hooks/useVitrine'
 import {
@@ -139,6 +144,20 @@ export function VitrineAparelhoPage() {
   // Veio do "Cadastrar aparelho" da Loja: mostra que já está salvo como rascunho.
   const cadastrado = (useLocation().state as { cadastrado?: string } | null)?.cadastrado ?? null
   const v = useVitrine()
+  const consignados = useConsignadosNaLoja()
+  // Conferência da compra (0053): atalho só para o dono; para a equipe fica escondido.
+  const [conferencias, setConferencias] = useState<Map<string, 'concluida' | 'aberta'> | null>(null)
+  useEffect(() => {
+    let vivo = true
+    void (async () => {
+      if (!(await souDonoDaLoja())) return
+      const m = await lerSituacaoConferencias()
+      if (vivo) setConferencias(m)
+    })()
+    return () => {
+      vivo = false
+    }
+  }, [])
   const a = v.painel?.aparelhos.find((x) => x.id === id) ?? null
   const fotos = useMemo(() => (v.painel?.fotos ?? []).filter((f) => f.vitrine_aparelho_id === id), [v.painel, id])
   const [f, setF] = useState<Formulario | null>(null)
@@ -163,7 +182,8 @@ export function VitrineAparelhoPage() {
   }
 
   const estoque = v.painel.estoque.get(a.aparelho_id)
-  const custo = estoque ? custoTotalAparelho(estoque).toNumber() : null
+  const consignado = consignados.get(a.aparelho_id) ?? null
+  const custo = estoque && !consignado ? custoTotalAparelho(estoque).toNumber() : null
   const marca = v.config.marca_nas_fotos ? { texto: v.config.nome_publico, simbolo: v.config.slug === 'phoneitz' } : null
   const nomeModelo = v.painel.modelos.get(f.modelo_slug)?.nome ?? f.modelo_slug
 
@@ -182,6 +202,25 @@ export function VitrineAparelhoPage() {
             {nomeModelo} {rotuloCapacidade(f.capacidade_gb)} {f.cor}
           </h2>
           {estoque && <p className="text-xs text-slate-500">No estoque: {estoque.nome}</p>}
+          {estoque && conferencias && (
+            <Link
+              to={`/estoque/aparelhos/${a.aparelho_id}/conferencia`}
+              data-link-conferencia={conferencias.get(a.aparelho_id) ?? 'nenhuma'}
+              className={`mt-1 inline-flex min-h-8 items-center rounded-full border px-2.5 text-[12.5px] font-medium ${
+                conferencias.get(a.aparelho_id) === 'concluida'
+                  ? 'border-ok/30 bg-ok/5 text-ok'
+                  : conferencias.get(a.aparelho_id) === 'aberta'
+                    ? 'border-alerta/30 bg-alerta/5 text-alerta'
+                    : 'border-linha text-suave hover:text-grafite'
+              }`}
+            >
+              {conferencias.get(a.aparelho_id) === 'concluida'
+                ? 'Compra conferida ✓'
+                : conferencias.get(a.aparelho_id) === 'aberta'
+                  ? 'Conferência da compra em aberto'
+                  : 'Conferir a compra'}
+            </Link>
+          )}
         </div>
         <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">{ROTULO_STATUS[a.status]}</span>
       </div>
@@ -196,6 +235,7 @@ export function VitrineAparelhoPage() {
         setF={setF}
         qtdFotos={fotos.length}
         custo={custo}
+        consignado={consignado}
         precoSugerido={estoque?.preco_sugerido ?? null}
         lucroMinimo={v.privado?.lucro_minimo_centavos ?? null}
         nomeModelo={nomeModelo}
@@ -489,6 +529,7 @@ function Formulario({
   setF,
   qtdFotos,
   custo,
+  consignado,
   precoSugerido,
   lucroMinimo,
   nomeModelo,
@@ -500,6 +541,8 @@ function Formulario({
   setF: (f: Formulario) => void
   qtdFotos: number
   custo: number | null
+  /** Aparelho de terceiro (consignação): o lucro é a comissão e o preço não pode ficar abaixo do mínimo do dono. */
+  consignado: RegraDoConsignado | null
   precoSugerido: number | null
   lucroMinimo: number | null
   nomeModelo: string
@@ -515,7 +558,14 @@ function Formulario({
   const hoje = hojeNoBrasil()
 
   const precoC = f.preco.trim() ? lerReais(f.preco) : null
-  const lucro = precoC !== null && custo !== null ? precoC - Math.round(custo * 100) : null
+  const lucro = consignado
+    ? precoC !== null
+      ? Math.round(comissaoConsignado(precoC / 100, consignado) * 100)
+      : null
+    : precoC !== null && custo !== null
+      ? precoC - Math.round(custo * 100)
+      : null
+  const abaixoDoDono = consignado !== null && precoC !== null && precoC < Math.round(consignado.preco_minimo * 100)
   const convertido = paraBanco(f)
   const faltando = convertido.erro ? [] : faltaParaPublicar({ ...a, ...convertido.dados } as VitrineAparelho, qtdFotos)
 
@@ -743,7 +793,25 @@ function Formulario({
           <Field label="Preço à vista no site (R$)">
             <input className={inputClass} inputMode="decimal" placeholder="2.390" value={f.preco} onChange={(e) => mudar({ preco: e.target.value })} />
           </Field>
+          {consignado && (
+            <div className="space-y-1 rounded-2xl border border-linha bg-vitrine/50 p-3.5 text-[13.5px]" data-ficha-consignado>
+              <p className="text-[12.5px] font-semibold uppercase tracking-[0.08em] text-suave">Consignado · {codigoConsignacao(consignado.numero)} · só você vê</p>
+              <p className="text-grafite">
+                Mínimo combinado com o dono: <strong>{formatarCentavos(Math.round(consignado.preco_minimo * 100))}</strong>
+              </p>
+              {precoC !== null && !abaixoDoDono && (
+                <p className="text-suave">
+                  Com este preço, o dono recebe {formatarCentavos(Math.round(repasseConsignado(precoC / 100, consignado) * 100))} e você fica com a comissão.
+                </p>
+              )}
+              {abaixoDoDono && <p className="font-medium text-loss">Abaixo do mínimo do dono: a venda vai ser bloqueada. Combine com ele antes de baixar.</p>}
+              <Link to="/estoque/consignados" className="inline-block font-medium text-terracota underline underline-offset-2">
+                Abrir consignados
+              </Link>
+            </div>
+          )}
           {/* Preço inteligente: mercado de Imperatriz + custo → lucro saudável (pedido do Pedro, 24/12/2026). */}
+          {!consignado && (
           <PrecoInteligenteCard
             modeloSlug={f.modelo_slug}
             nomeModelo={nomeModelo}
@@ -755,7 +823,8 @@ function Formulario({
             precoAtualCentavos={precoC}
             aoUsar={(c) => mudar({ preco: centavosParaCampo(c) })}
           />
-          {precoSugerido !== null && precoC === null && mercado.precos.length === 0 && (
+          )}
+          {!consignado && precoSugerido !== null && precoC === null && mercado.precos.length === 0 && (
             <button type="button" onClick={() => mudar({ preco: centavosParaCampo(Math.round(precoSugerido * 100)) })} className="text-xs font-semibold text-brand">
               Usar o preço sugerido do estoque ({formatarCentavos(Math.round(precoSugerido * 100))})
             </button>
@@ -767,10 +836,14 @@ function Formulario({
           {lucro !== null && (
             <p
               className={`rounded-2xl px-3.5 py-2.5 text-sm ${
-                lucro < 0 || (lucroMinimo !== null && lucro < lucroMinimo) ? 'bg-loss/5 text-loss' : 'bg-ok/10 text-ok'
+                abaixoDoDono || lucro < 0 || (!consignado && lucroMinimo !== null && lucro < lucroMinimo) ? 'bg-loss/5 text-loss' : 'bg-ok/10 text-ok'
               }`}
             >
-              {lucro < 0 ? (
+              {consignado ? (
+                <>
+                  Sua comissão: <strong>{formatarCentavos(lucro)}</strong>
+                </>
+              ) : lucro < 0 ? (
                 <>Preço {formatarCentavos(-lucro)} abaixo do que você pagou.</>
               ) : (
                 <>
@@ -779,6 +852,24 @@ function Formulario({
                 </>
               )}
             </p>
+          )}
+          {/* Assistente de desconto (pedido do Pedro, 24/12/2026): só no painel. */}
+          {precoC !== null && a.status !== 'vendido' && (
+            <AssistenteDescontoCard
+              precoCentavos={precoC}
+              custoCentavos={custo !== null ? Math.round(custo * 100) : null}
+              lucroMinimoCentavos={lucroMinimo ?? mercado.lucroMinimo}
+              consignado={
+                consignado
+                  ? { precoMinimoCentavos: Math.round(consignado.preco_minimo * 100), lucroCentavos: (p) => Math.round(comissaoConsignado(p / 100, consignado) * 100) }
+                  : null
+              }
+              fatos={{
+                bateria: seminovo ? Number(f.bateria_saude) || null : null,
+                todoOriginal: seminovo && f.pecas.length === 0,
+                anatel: f.imei_consultado,
+              }}
+            />
           )}
         </div>
       </Card>

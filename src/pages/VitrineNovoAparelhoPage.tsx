@@ -12,6 +12,8 @@ import { proximoCodigo } from '../loja/lib/aparelho'
 import { Etapa, Opcao } from '../loja/components/comum/Opcao'
 import { lerReais } from '../loja/lib/dinheiro'
 import { BotaoLerImei } from '../components/BotaoLerImei'
+import { BotaoLerPrint } from '../components/BotaoLerPrint'
+import type { LeituraPrint } from '../lib/conferenciaCompra'
 import { imeiValido, soDigitos } from '../lib/integracoes'
 import { imeiRepetido, sugerirModeloPeloImei, type AparelhoConhecido } from '../lib/imeiCamera'
 
@@ -86,6 +88,8 @@ export function VitrineNovoAparelhoPage() {
   const [salvando, setSalvando] = useState(false)
   const [imei, setImei] = useState('')
   const [notaImei, setNotaImei] = useState<string | null>(null)
+  // Leitura por print (pedido do Pedro, 24/12/2026): a bateria lida vai junto no cadastro.
+  const [bateriaLida, setBateriaLida] = useState<number | null>(null)
   const imeiDigitos = soDigitos(imei)
   const imeiInvalido = imeiDigitos.length > 0 && !imeiValido(imeiDigitos)
   const repetido = imeiDigitos.length === 15 && !imeiInvalido ? imeiRepetido(imeiDigitos, conhecidos) : null
@@ -100,6 +104,22 @@ export function VitrineNovoAparelhoPage() {
       setNotaImei(`Escolhi ${s.modelo.nome} pelo começo do IMEI (igual ao ${s.igualA}). Confira.`)
     } else {
       setNotaImei(null)
+    }
+  }
+
+  function aoLerPrint(l: LeituraPrint) {
+    if (l.imei) setImei(l.imei)
+    if (l.bateria !== null) setBateriaLida(l.bateria)
+    if (l.modelo) {
+      const gen = geracoes.find((x) => x.modelos.some((mm) => mm.slug === l.modelo!.slug))
+      if (gen) {
+        setGeracao(gen.slug)
+        escolherModelo(l.modelo.slug)
+        if (l.capacidadeGb && l.modelo.capacidades.includes(l.capacidadeGb)) setCapacidade(String(l.capacidadeGb))
+        setNotaImei(null)
+      } else {
+        setNotaImei(`O print mostra ${l.modelo.nome}, que não está entre os modelos da Loja. Escolha o modelo abaixo.`)
+      }
     }
   }
 
@@ -159,6 +179,7 @@ export function VitrineNovoAparelhoPage() {
       custo_compra: (custoCentavos ?? 0) / 100,
       custos_extras: [],
       imei: imeiDigitos.length === 15 && !imeiInvalido ? imeiDigitos : null,
+      ...(bateriaLida !== null && condicao === 'seminovo' ? { bateria_saude: bateriaLida } : {}),
     })
     if (error) {
       setSalvando(false)
@@ -220,6 +241,14 @@ export function VitrineNovoAparelhoPage() {
               />
               <BotaoLerImei aoLer={aoLerImei} />
             </div>
+            <div className="mt-3">
+              <BotaoLerPrint aoLer={aoLerPrint} />
+            </div>
+            {bateriaLida !== null && condicao === 'seminovo' && (
+              <p className="mt-2 text-[13px] text-suave" data-bateria-lida>
+                Bateria {bateriaLida}% (do print) vai junto no cadastro.
+              </p>
+            )}
             {imeiInvalido && <p className="mt-2 text-[13px] text-loss">Esse IMEI tem algum número errado. Confira de novo.</p>}
             {repetido && (
               <p className="mt-2 rounded-2xl border border-alerta/30 bg-alerta/5 px-3 py-2 text-[13px] text-alerta" data-imei-repetido>

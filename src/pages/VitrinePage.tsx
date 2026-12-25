@@ -19,6 +19,8 @@ import {
 } from '../lib/vitrineApi'
 import { compararCodigo, faltaParaPublicar, rotuloCapacidade, slugValido, type StatusVitrine } from '../lib/vitrine'
 import { custoTotalAparelho } from '../lib/calculations'
+import { useConsignadosNaLoja } from '../hooks/useConsignacoes'
+import { comissaoConsignado } from '../lib/consignacao'
 import { avisosDeDesfecho, avisosNaTela, type AvisoDeDesfecho, type AvisoNaTela } from '../lib/avisosChegaram'
 import { horasDesde, precisaConferir, tempoDesde, DIAS_PARA_CONFERIR } from '../loja/lib/datas'
 import { DIAS_SUGERIR_BAIXA, DIAS_SUGERIR_MINIMO, sugestaoParaParado, type SugestaoPreco } from '../loja/lib/parados'
@@ -58,6 +60,8 @@ interface ParaBaixar {
 
 export function VitrinePage() {
   const v = useVitrine(true, true)
+  // Aparelhos de terceiros (consignação): o lucro é a comissão, não preço − custo.
+  const consignados = useConsignadosNaLoja()
   const navigate = useNavigate()
   const [parametros] = useSearchParams()
   const [filtro, setFiltro] = useState<Filtro>(() => {
@@ -78,10 +82,10 @@ export function VitrinePage() {
     const m = new Map<string, number>()
     for (const a of p?.aparelhos ?? []) {
       const e = p?.estoque.get(a.aparelho_id)
-      if (e) m.set(a.id, Math.round(custoTotalAparelho(e).toNumber() * 100))
+      if (e && !consignados.has(a.aparelho_id)) m.set(a.id, Math.round(custoTotalAparelho(e).toNumber() * 100))
     }
     return m
-  }, [p])
+  }, [p, consignados])
 
   function vendaDe(a: VitrineAparelho): { preco: number; lucro: number | null } | null {
     const itens = p?.estoque.get(a.aparelho_id)?.venda_itens ?? []
@@ -133,6 +137,8 @@ export function VitrinePage() {
   const reservasEsquecidas = aparelhos.filter((a) => a.status === 'reservado' && horasDesde(a.reservado_em) > 24).sort(porCodigo)
   const paraConferir = aparelhos.filter((a) => precisaConferir(a)).sort(porCodigo)
   const parados = aparelhos
+    // Consignado tem prazo e mínimo do dono: o aviso dele é outro (Consignados e Avisos).
+    .filter((a) => !consignados.has(a.aparelho_id))
     .flatMap((a) => {
       const s = sugestaoParaParado({ ...a, custo_centavos: custoCentavos.get(a.id) ?? null }, lucroMinimo)
       return s ? [{ a, s }] : []
@@ -392,7 +398,14 @@ export function VitrinePage() {
         <ul className="divide-y divide-linha overflow-hidden rounded-3xl border border-linha bg-papel">
           {lista.map((a) => {
             const custo = custoCentavos.get(a.id) ?? null
-            const lucro = a.preco_centavos !== null && custo !== null ? a.preco_centavos - custo : null
+            const regraConsignado = consignados.get(a.aparelho_id) ?? null
+            const lucro = regraConsignado
+              ? a.preco_centavos !== null
+                ? Math.round(comissaoConsignado(a.preco_centavos / 100, regraConsignado) * 100)
+                : null
+              : a.preco_centavos !== null && custo !== null
+                ? a.preco_centavos - custo
+                : null
             // Vendido: lucro de verdade, da venda registrada (preço cobrado menos o custo do momento da venda).
             const venda = a.status === 'vendido' ? vendaDe(a) : null
             const qtd = fotos.qtd.get(a.id) ?? 0
@@ -408,12 +421,13 @@ export function VitrinePage() {
                     <p className="flex flex-wrap items-center gap-2">
                       <span className={`rounded-full px-2 py-0.5 text-[12px] font-medium ${COR_STATUS[a.status]}`}>{ROTULO[a.status]}</span>
                       <span className="text-[13px] text-suave">{a.codigo}</span>
+                      {regraConsignado && <span className="rounded-full bg-vitrine px-2 py-0.5 text-[12px] font-medium text-suave">consignado</span>}
                     </p>
                     <p className="mt-1 truncate text-[15.5px] font-medium text-grafite">{nome(a)}</p>
                     <p className="text-[13.5px] text-suave">
                       {a.preco_centavos !== null ? formatarReaisCurto(a.preco_centavos) : 'sem preço'}
                       {lucro !== null && a.status !== 'vendido' && (
-                        <span className={lucro < 0 ? 'text-alerta' : ''}>{lucro < 0 ? ` · prejuízo ${formatarReaisCurto(-lucro)}` : ` · lucro ${formatarReaisCurto(lucro)}`}</span>
+                        <span className={lucro < 0 ? 'text-alerta' : ''}>{regraConsignado ? ` · comissão ${formatarReaisCurto(lucro)}` : lucro < 0 ? ` · prejuízo ${formatarReaisCurto(-lucro)}` : ` · lucro ${formatarReaisCurto(lucro)}`}</span>
                       )}
                       {venda && (
                         <span className={venda.lucro !== null && venda.lucro < 0 ? 'text-alerta' : ''}>
@@ -487,6 +501,7 @@ export function VitrinePage() {
           />
           <Atalho to="/estoque/vitrine/sistema" icone={<IconeTroca />} titulo="Sistema PHONEITZ" descricao="Estoque ligado direto: muda aqui na hora" />
           <Atalho to="/estoque/vitrine/numeros" icone={<IconeGrafico />} titulo="Números da loja" descricao="Visitas e toques em contato, por aparelho" />
+          <Atalho to="/estoque/vitrine/ajustes#precos-mercado" icone={<IconeGrafico />} titulo="Preços de mercado" descricao="Tabela Semanal, semana a semana, e o que mudou" />
           <Atalho to="/estoque/vitrine/ajustes" icone={<IconeAjustes />} titulo="Configurações" descricao="Contato, taxas do cartão e textos da loja" />
           <Atalho to="/estoque/vitrine/parcelas" icone={<IconeCartao />} titulo={FERRAMENTAS_LOJA.parcelas.titulo} descricao={FERRAMENTAS_LOJA.parcelas.descricao} />
           <Atalho to="/estoque/vitrine/imei" icone={<IconeEscudo />} titulo={FERRAMENTAS_LOJA.imei.titulo} descricao={FERRAMENTAS_LOJA.imei.descricao} />

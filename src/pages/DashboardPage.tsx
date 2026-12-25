@@ -22,6 +22,7 @@ import { RankedMargemList } from '../components/RankedMargemList'
 import { MetaMensalCard } from '../components/dashboard/MetaMensalCard'
 import { MetaSemanalCard } from '../components/dashboard/MetaSemanalCard'
 import { AvisosClientesCard } from '../components/dashboard/AvisosClientesCard'
+import { OQueComprarAtalho } from '../components/dashboard/OQueComprarAtalho'
 import { IdentidadeVisualCard } from '../components/IdentidadeVisualCard'
 import { Card, CardLabel } from '../components/Card'
 import { LoadingSpinner } from '../components/LoadingSpinner'
@@ -70,6 +71,7 @@ export function DashboardPage() {
         variacaoMesAnterior={variacaoMesAnterior}
       />
       <MetaSemanalCard lucroSemana={lucroSemana.toNumber()} metaSemanal={metaSemana.valor} calculada={metaSemana.calculada} />
+      <OQueComprarAtalho />
 
       <div className="grid grid-cols-2 gap-3">
         <KpiCard label="Lucro total" value={formatBRL(lucroTotal)} tone="auto" />

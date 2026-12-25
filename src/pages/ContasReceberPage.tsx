@@ -8,6 +8,7 @@ import { EtiquetaRepeticao } from '../components/TipoRepeticao'
 import { totalFixasPorMes } from '../lib/resumoFinanceiro'
 import { StatusContaBadge } from '../components/StatusContaBadge'
 import { ContaReceberFormModal } from '../components/ContaReceberFormModal'
+import { useAbrirPeloEstado } from '../hooks/useAbrirPeloEstado'
 import { Card } from '../components/Card'
 import { Button } from '../components/Button'
 import { LoadingSpinner } from '../components/LoadingSpinner'
@@ -20,6 +21,8 @@ export function ContasReceberPage() {
   const [filtroTipo, setFiltroTipo] = useState<'todas' | 'fixas' | 'avulsas'>('todas')
   const [showForm, setShowForm] = useState(false)
   const [editandoId, setEditandoId] = useState<string | null>(null)
+  // Busca universal: abre o item escolhido.
+  useAbrirPeloEstado('editar', setEditandoId)
   const [erroAcao, setErroAcao] = useState<string | null>(null)
 
   const resumo = resumoContas(contas)
