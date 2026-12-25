@@ -19,9 +19,11 @@ const FORMA_PAGAMENTO_LABELS: Record<FormaPagamento, string> = {
 interface Props {
   venda: VendaCompleta
   onCancelar: (vendaId: string) => Promise<{ error: string | null }>
+  /** Marcada por alguns segundos quando chega pela busca universal. */
+  destacada?: boolean
 }
 
-export function VendaResumoCard({ venda, onCancelar }: Props) {
+export function VendaResumoCard({ venda, onCancelar, destacada = false }: Props) {
   const [cancelando, setCancelando] = useState(false)
   const [erroCancelar, setErroCancelar] = useState<string | null>(null)
 
@@ -42,7 +44,11 @@ export function VendaResumoCard({ venda, onCancelar }: Props) {
   const margemPositiva = !margem.margemVenda.isNegative()
 
   return (
-    <li className="rounded-3xl border border-linha bg-papel p-5">
+    <li
+      id={`venda-${venda.id}`}
+      data-venda-destacada={destacada ? '' : undefined}
+      className={`scroll-mt-24 rounded-3xl border bg-papel p-5 transition-shadow duration-500 ${destacada ? 'border-grafite shadow-[0_0_0_3px_var(--color-terracota)]' : 'border-linha'}`}
+    >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="truncate text-[16px] font-semibold text-grafite">{venda.cliente_nome || 'Cliente não informado'}</p>
