@@ -34,8 +34,7 @@ const VitrineFerramentaPage = lazy(() => import('./pages/VitrineFerramentaPage')
 const ConsignacoesPage = lazy(() => import('./pages/ConsignacoesPage').then((m) => ({ default: m.ConsignacoesPage })))
 const ConsignacaoNovaPage = lazy(() => import('./pages/ConsignacaoNovaPage').then((m) => ({ default: m.ConsignacaoNovaPage })))
 const ConferenciaCompraPage = lazy(() => import('./pages/ConferenciaCompraPage'))
-const OQueComprarPage = lazy(() => import('./pages/OQueComprarPage'))
-const ConferirPixPage = lazy(() => import('./pages/ConferirPixPage'))
+const InvestimentosLojaPage = lazy(() => import('./pages/InvestimentosLojaPage'))
 const OrigemVendasPage = lazy(() => import('./pages/OrigemVendasPage'))
 const AvisosPage = lazy(() => import('./pages/AvisosPage').then((m) => ({ default: m.AvisosPage })))
 const VendasPage = lazy(() => import('./pages/VendasPage').then((m) => ({ default: m.VendasPage })))
@@ -97,8 +96,10 @@ function App() {
                 <Route path="/estoque/consignados" element={<ConsignacoesPage />} />
                 <Route path="/estoque/consignados/nova" element={<ConsignacaoNovaPage />} />
                 <Route path="/estoque/aparelhos/:id/conferencia" element={<ConferenciaCompraPage />} />
-                <Route path="/estoque/o-que-comprar" element={<OQueComprarPage />} />
-                <Route path="/vendas/conferir-pix" element={<ConferirPixPage />} />
+                {/* "O que comprar agora" mora na aba Investimentos do Financeiro (pedido do Pedro, 25/12/2026). */}
+                <Route path="/estoque/o-que-comprar" element={<Navigate to="/financeiro/investimentos" replace />} />
+                {/* Conferir Pix saiu (pedido do Pedro, 25/12/2026). Link antigo volta para Vendas. */}
+                <Route path="/vendas/conferir-pix" element={<Navigate to="/vendas" replace />} />
                 <Route path="/vendas/origem" element={<OrigemVendasPage />} />
                 <Route path="/estoque/vitrine" element={<VitrinePage />} />
                 <Route path="/estoque/vitrine/ajustes" element={<VitrineAjustesPage />} />
@@ -124,6 +125,7 @@ function App() {
                 <Route path="/financeiro/receber" element={<ContasReceberPage />} />
                 <Route path="/financeiro/cashback" element={CASHBACK_LIGADO ? <CashbackPage /> : <Navigate to="/financeiro/resumo" replace />} />
                 <Route path="/financeiro/clientes" element={<ClientesPage />} />
+                <Route path="/financeiro/investimentos" element={<InvestimentosLojaPage />} />
                 <Route path="/config" element={<ConfiguracoesPage />} />
                 {/* "Minha vida financeira" saiu da plataforma (pedido do Pedro, 24/12/2026). Os dados continuam guardados. */}
                 <Route path="/pessoal/*" element={<Navigate to="/financeiro" replace />} />
