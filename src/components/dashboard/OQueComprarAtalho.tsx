@@ -15,7 +15,7 @@ export function OQueComprarAtalho() {
   if (!dono) return null
   return (
     <Link
-      to="/estoque/o-que-comprar"
+      to="/financeiro/investimentos"
       data-atalho-comprar
       className="flex items-center justify-between gap-3 rounded-3xl border border-linha bg-papel p-4 transition-colors hover:border-grafite"
     >
