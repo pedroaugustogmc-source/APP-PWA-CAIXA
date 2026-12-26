@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Card, CardLabel } from './Card'
 import { IconShare } from './icons'
+import { copiarTexto } from '../lib/copiar'
 
 export function CatalogoPublicoLink() {
   const [copiado, setCopiado] = useState(false)
@@ -9,13 +10,10 @@ export function CatalogoPublicoLink() {
   const link = `${window.location.origin}/loja?ref=bio`
 
   async function copiarLink() {
-    try {
-      await navigator.clipboard.writeText(link)
+    if (await copiarTexto(link)) {
       setCopiado(true)
       setTimeout(() => setCopiado(false), 2000)
-    } catch {
-      setCopiado(false)
-    }
+    } else setCopiado(false)
   }
 
   return (

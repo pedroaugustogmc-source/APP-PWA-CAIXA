@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { assistenteDesconto, reais, type FatosDoAparelho } from '../lib/desconto'
 import { lerReais } from '../lib/vitrine'
+import { copiarTexto } from '../lib/copiar'
 
 // Assistente de desconto (pedido do Pedro, 24/12/2026). Fica na ficha do aparelho, dentro do painel.
 // O cliente nunca vê. As respostas são para o Pedro copiar e mandar no WhatsApp (ele decide).
@@ -24,13 +25,10 @@ export function AssistenteDescontoCard({ precoCentavos, custoCentavos, lucroMini
   const lucroTxt = (l: number | null) => (l === null ? '' : l < 0 ? `prejuízo de ${reais(-l)}` : `${consignado ? 'comissão' : 'lucro'} ${reais(l)}`)
 
   async function copiar(texto: string) {
-    try {
-      await navigator.clipboard.writeText(texto)
+    if (await copiarTexto(texto)) {
       setCopiado(texto)
       window.setTimeout(() => setCopiado((c) => (c === texto ? null : c)), 2000)
-    } catch {
-      setCopiado(null)
-    }
+    } else setCopiado(null)
   }
 
   return (

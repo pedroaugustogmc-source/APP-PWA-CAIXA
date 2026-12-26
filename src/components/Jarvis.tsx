@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
+import { normalizar } from '../lib/buscaUniversal'
 import { souDonoDaLoja } from '../lib/donoDaLoja'
 import { useAvisos } from '../hooks/useAvisos'
 import { ABAS_JARVIS, interpretarComando, lerAnuncioDoPrint, type Comando } from '../lib/jarvisFala'
@@ -9,6 +10,7 @@ import { lerDadosJarvis } from '../lib/jarvisDados'
 import { executarAcao } from '../lib/jarvisAcoes'
 import { hojeNaLoja } from '../lib/avisosPlataforma'
 import { MASCARA_VALOR, useValoresOcultos } from '../hooks/useValoresOcultos'
+import { copiarTexto } from '../lib/copiar'
 
 // JARVIS (pedido do Pedro, 25/12/2026): assistente do painel, só do dono. Você fala ou digita e ele
 // responde com os números da loja ou abre a tela certa. Sem custo: a voz é a do próprio navegador
@@ -103,21 +105,89 @@ function vozesPt(): SpeechSynthesisVoice[] {
   }
 }
 
-function falarEmVoz(texto: string, ocultos: boolean) {
+// Voz do JARVIS (pedido do Pedro, 25/12/2026: "quero que o jarvis tenha uma voz para eu poder conversar com ele").
+// Usa a voz do próprio aparelho (sem custo). Prefere uma voz masculina natural em português do Brasil.
+const RE_VOZ_MASCULINA = /antonio|felipe|fabio|f[aá]bio|donato|julio|j[uú]lio|humberto|valerio|val[eé]rio|nicolau|daniel|thiago|ricardo|reed|eddy|rocko|luciano|male\b|masculin/i
+const RE_VOZ_NATURAL = /natural|neural|premium|enhanced|aprimorad|online|siri/i
+
+export function melhorVoz(lista: SpeechSynthesisVoice[], nome: string | null): SpeechSynthesisVoice | null {
+  if (nome) {
+    const escolhida = lista.find((v) => v.name === nome)
+    if (escolhida) return escolhida
+  }
+  const br = lista.filter((v) => v.lang?.toLowerCase().replace('_', '-').startsWith('pt-br'))
+  const base = br.length ? br : lista
+  return (
+    base.find((v) => RE_VOZ_MASCULINA.test(v.name) && RE_VOZ_NATURAL.test(v.name)) ??
+    base.find((v) => RE_VOZ_NATURAL.test(v.name)) ??
+    base.find((v) => RE_VOZ_MASCULINA.test(v.name)) ??
+    base[0] ??
+    null
+  )
+}
+
+let vozDestravada = false
+/** No iPhone a voz só sai se começar num toque: o toque no botão do JARVIS libera a voz para depois. */
+export function destravarVoz() {
   try {
-    if (!('speechSynthesis' in window)) return
-    window.speechSynthesis.cancel()
-    const limpo = (ocultos ? texto.replace(RE_DINHEIRO, 'valor escondido') : texto).replace(/R\$\s?/g, '').replace(/·/g, ',')
-    const u = new SpeechSynthesisUtterance(limpo)
-    u.lang = 'pt-BR'
-    const nome = ler(CHAVE_VOZ)
-    const lista = vozesPt()
-    const voz = (nome ? lista.find((v) => v.name === nome) : null) ?? lista.find((v) => v.lang?.toLowerCase().startsWith('pt-br')) ?? lista[0]
-    if (voz) u.voice = voz
-    u.rate = Number(ler(CHAVE_VELOCIDADE) ?? '1.05') || 1.05
+    if (vozDestravada || typeof window === 'undefined' || !('speechSynthesis' in window)) return
+    const u = new SpeechSynthesisUtterance(' ')
+    u.volume = 0
     window.speechSynthesis.speak(u)
+    vozDestravada = true
   } catch {
-    /* navegador sem voz: fica só o texto */
+    /* sem voz */
+  }
+}
+
+/** Divide em frases curtas: alguns navegadores cortam a fala longa no meio. */
+export function partesDaFala(texto: string, max = 180): string[] {
+  const frases = texto.split(/(?<=[.!?:;])\s+/).map((f) => f.trim()).filter(Boolean)
+  const partes: string[] = []
+  let atual = ''
+  for (const f of frases) {
+    if (atual && (atual + ' ' + f).length > max) {
+      partes.push(atual)
+      atual = f
+    } else atual = atual ? `${atual} ${f}` : f
+  }
+  if (atual) partes.push(atual)
+  return partes.length ? partes : [texto]
+}
+
+function falarEmVoz(texto: string, ocultos: boolean, aoTerminar?: () => void) {
+  let terminou = false
+  const fim = () => {
+    if (terminou) return
+    terminou = true
+    aoTerminar?.()
+  }
+  try {
+    if (!('speechSynthesis' in window)) {
+      fim()
+      return
+    }
+    window.speechSynthesis.cancel()
+    const limpo = (ocultos ? texto.replace(RE_DINHEIRO, 'valor escondido') : texto).replace(/R\$\s?/g, '').replace(/·/g, ',').replace(/→/g, 'para')
+    const voz = melhorVoz(vozesPt(), ler(CHAVE_VOZ))
+    const rate = Number(ler(CHAVE_VELOCIDADE) ?? '1.05') || 1.05
+    const partes = partesDaFala(limpo)
+    partes.forEach((parte, i) => {
+      const u = new SpeechSynthesisUtterance(parte)
+      u.lang = 'pt-BR'
+      if (voz) u.voice = voz
+      u.rate = rate
+      u.pitch = 0.95
+      if (i === partes.length - 1) {
+        u.onend = fim
+        u.onerror = fim
+      }
+      window.speechSynthesis.speak(u)
+    })
+    // Rede de segurança: tem navegador que não avisa quando termina de falar.
+    window.setTimeout(fim, 2500 + (limpo.length * 85) / rate)
+  } catch {
+    fim()
   }
 }
 
@@ -151,14 +221,12 @@ function IconeMicrofone({ className = 'h-5 w-5' }: { className?: string }) {
 }
 
 /**
- * A bolinha do JARVIS (só o dono vê), no canto de baixo, acima do menu. Do lado, o resumo
- * "Jarvis · 4 coisas para hoje" com os avisos que pedem atenção. Abre com um toque ou com Ctrl+J / Cmd+J.
+ * A bolinha do JARVIS (só o dono vê), no topo, ao lado da lupa. Sem número e sem "coisas para hoje"
+ * em volta (pedido do Pedro, 25/12/2026, noite): os avisos ficam no sino. Abre com um toque ou com Ctrl+J / Cmd+J.
  */
 export function BotaoJarvis() {
   const [dono, setDono] = useState(false)
-  const [aberto, setAberto] = useState<null | { pergunta?: string }>(null)
-  const { importantes } = useAvisos()
-  const { pathname } = useLocation()
+  const [aberto, setAberto] = useState<null | { pergunta?: string; conversar?: boolean }>(null)
   useEffect(() => {
     let vivo = true
     void souDonoDaLoja().then((d) => vivo && setDono(d))
@@ -166,28 +234,6 @@ export function BotaoJarvis() {
       vivo = false
     }
   }, [])
-  // Tela com barra fixa embaixo (conferência, ficha do anúncio): a bolinha fica logo acima dela.
-  const [acimaDaBarra, setAcimaDaBarra] = useState<number | null>(null)
-  // Com um formulário ou janela aberta, a bolinha some para não cobrir o botão Salvar (pedido do Pedro, 25/12/2026).
-  const [janelaAberta, setJanelaAberta] = useState(false)
-  useEffect(() => {
-    if (!dono) return
-    const medir = () => {
-      const barras = [...document.querySelectorAll<HTMLElement>('[data-barra-inferior]')].map((b) => b.getBoundingClientRect()).filter((r) => r.height > 0)
-      const v = barras.length ? Math.round(window.innerHeight - Math.min(...barras.map((r) => r.top)) + 14) : null
-      setAcimaDaBarra((antes) => (antes === v ? antes : v))
-      const janela = !!document.querySelector('[role="dialog"]:not([data-jarvis-janela]), dialog[open]')
-      setJanelaAberta((antes) => (antes === janela ? antes : janela))
-    }
-    medir()
-    const vigia = new MutationObserver(medir)
-    vigia.observe(document.body, { childList: true, subtree: true })
-    window.addEventListener('resize', medir)
-    return () => {
-      vigia.disconnect()
-      window.removeEventListener('resize', medir)
-    }
-  }, [dono, pathname])
   useEffect(() => {
     if (!dono) return
     function atalho(e: globalThis.KeyboardEvent) {
@@ -200,52 +246,24 @@ export function BotaoJarvis() {
     return () => window.removeEventListener('keydown', atalho)
   }, [dono])
   if (!dono) return null
-  const contagem = importantes > 9 ? '9+' : String(importantes)
-  return createPortal(
+  // No topo, ao lado da lupa, onde estava antes (pedido do Pedro, 25/12/2026).
+  return (
     <>
-      {!aberto && !janelaAberta && (
-        <div
-          data-jarvis-flutuante
-          className="fixed right-4 z-[45] flex items-center gap-2.5"
-          style={{ bottom: acimaDaBarra !== null ? `${acimaDaBarra}px` : 'calc(5.25rem + env(safe-area-inset-bottom))' }}
-        >
-          {importantes > 0 && (
-            <button
-              type="button"
-              onClick={() => setAberto({ pergunta: 'o que eu tenho que fazer hoje' })}
-              data-jarvis-resumo
-              className="min-h-10 rounded-full border border-linha bg-papel/95 px-4 text-[14px] font-medium text-grafite shadow-[0_8px_24px_-10px_rgba(44,45,43,0.45)] backdrop-blur-sm transition-colors hover:bg-creme"
-            >
-              Jarvis · {importantes} {importantes === 1 ? 'coisa' : 'coisas'} para hoje
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setAberto({})}
-            aria-label={importantes > 0 ? `JARVIS, assistente da loja. ${importantes} ${importantes === 1 ? 'aviso pede' : 'avisos pedem'} atenção` : 'JARVIS, assistente da loja'}
-            title="JARVIS (Ctrl+J)"
-            data-botao-jarvis
-            className="relative grid h-14 w-14 shrink-0 place-items-center rounded-full text-creme transition-transform hover:scale-[1.04] active:scale-95"
-            style={{
-              background: 'radial-gradient(circle at 32% 26%, #5a5b55 0%, #2c2d2b 58%, #1d1e1c 100%)',
-              boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.14), 0 0 0 2px #fffefb, 0 0 0 4.5px #ad5c30, 0 12px 26px -10px rgba(44,45,43,0.6)',
-            }}
-          >
-            <IconeJarvis className="h-[26px] w-[26px] drop-shadow-[0_0_6px_rgba(249,247,242,0.35)]" />
-            {importantes > 0 && (
-              <span
-                data-jarvis-contagem={importantes}
-                className="absolute -right-1.5 -top-1.5 grid h-[22px] min-w-[22px] place-items-center rounded-full bg-terracota px-1 text-[11.5px] font-semibold leading-none text-white tabular-nums ring-2 ring-papel"
-              >
-                {contagem}
-              </span>
-            )}
-          </button>
-        </div>
-      )}
-      {aberto && <Jarvis aoFechar={() => setAberto(null)} perguntaInicial={aberto.pergunta} />}
-    </>,
-    document.body,
+      <button
+        type="button"
+        onClick={() => {
+          destravarVoz()
+          setAberto({})
+        }}
+        aria-label="JARVIS, assistente da loja"
+        title="JARVIS (Ctrl+J)"
+        data-botao-jarvis
+        className="relative grid h-9 w-9 shrink-0 place-items-center rounded-full bg-grafite text-creme transition-opacity hover:opacity-90"
+      >
+        <IconeJarvis />
+      </button>
+      {aberto && createPortal(<Jarvis aoFechar={() => setAberto(null)} perguntaInicial={aberto.pergunta} />, document.body)}
+    </>
   )
 }
 
@@ -266,6 +284,12 @@ export function Jarvis({ aoFechar, perguntaInicial }: { aoFechar: () => void; pe
   const [velocidade, setVelocidade] = useState(() => Number(ler(CHAVE_VELOCIDADE) ?? '1.05') || 1.05)
   const [vozes, setVozes] = useState<SpeechSynthesisVoice[]>(vozesPt)
   const [copiado, setCopiado] = useState<number | null>(null)
+  // Modo conversa: ele ouve, responde em voz alta e volta a ouvir, até "tchau" ou um toque em Parar.
+  const [conversa, setConversa] = useState<null | 'ouvindo' | 'pensando' | 'falando'>(null)
+  const conversando = useRef(false)
+  const silencios = useRef(0)
+  const ouvirConversaRef = useRef<() => void>(() => {})
+  const mensagensRef = useRef<Mensagem[]>([])
   const campo = useRef<HTMLInputElement>(null)
   const lista = useRef<HTMLDivElement>(null)
   const arquivo = useRef<HTMLInputElement>(null)
@@ -298,6 +322,7 @@ export function Jarvis({ aoFechar, perguntaInicial }: { aoFechar: () => void; pe
   }, [])
 
   useEffect(() => {
+    mensagensRef.current = mensagens
     guardar(CHAVE_CONVERSA, JSON.stringify({ dia: hoje, itens: mensagens.slice(-40) }))
   }, [mensagens, hoje])
 
@@ -332,11 +357,20 @@ export function Jarvis({ aoFechar, perguntaInicial }: { aoFechar: () => void; pe
       }
       setPensando(null)
       setMensagens((m) => [...m, { id: proximoId.current++, de: 'jarvis', comando, estadoConfirmar: resposta.confirmar ? 'pendente' : undefined, ...resposta }])
-      if (porVoz && falar) falarEmVoz(resposta.falar ?? resposta.texto, ocultos)
       if (resposta.ir) {
         const destino = resposta.ir
+        conversando.current = false
+        setConversa(null)
+        if (porVoz && falar) falarEmVoz(resposta.falar ?? resposta.texto, ocultos)
         window.setTimeout(() => irPara(destino), porVoz && falar ? 900 : 450)
+        return
       }
+      if (conversando.current) {
+        // Na conversa ele sempre responde em voz alta e volta a ouvir quando termina de falar.
+        setConversa('falando')
+        const fala = resposta.confirmar ? `${resposta.falar ?? resposta.texto} Diga confirmar para gravar, ou cancelar.` : resposta.falar ?? resposta.texto
+        falarEmVoz(fala, ocultos, () => ouvirConversaRef.current())
+      } else if (porVoz && falar) falarEmVoz(resposta.falar ?? resposta.texto, ocultos)
     },
     [avisos, falar, irPara, ocultos, ultimoComando],
   )
@@ -350,7 +384,7 @@ export function Jarvis({ aoFechar, perguntaInicial }: { aoFechar: () => void; pe
     [pensando, responderComando],
   )
 
-  // Abre já respondendo: o "Jarvis · N coisas para hoje", ou o resumo do dia na primeira vez de cada dia.
+  // Abre já respondendo o resumo do dia na primeira vez de cada dia.
   const jaPerguntou = useRef(false)
   useEffect(() => {
     if (jaPerguntou.current) return
@@ -377,21 +411,153 @@ export function Jarvis({ aoFechar, perguntaInicial }: { aoFechar: () => void; pe
       ...lista.map((x) => (x.id === m.id ? { ...x, estadoConfirmar: (r.ok ? 'feito' : 'erro') as EstadoConfirmar } : x)),
       { id: proximoId.current++, de: 'jarvis', texto: r.texto },
     ])
-    if (falar) falarEmVoz(r.texto, ocultos)
+    if (conversando.current) {
+      setConversa('falando')
+      falarEmVoz(r.texto, ocultos, () => ouvirConversaRef.current())
+    } else if (falar) falarEmVoz(r.texto, ocultos)
   }
 
   function cancelar(m: Mensagem) {
     setMensagens((lista) => [...lista.map((x) => (x.id === m.id ? { ...x, estadoConfirmar: 'cancelado' as EstadoConfirmar } : x)), { id: proximoId.current++, de: 'jarvis', texto: 'Cancelado. Nada foi gravado.' }])
+    if (conversando.current) {
+      setConversa('falando')
+      falarEmVoz('Cancelado. Nada foi gravado.', ocultos, () => ouvirConversaRef.current())
+    }
   }
 
-  async function copiar(m: Mensagem, conteudo: string) {
+  function pararConversa(despedida?: string) {
+    conversando.current = false
+    setConversa(null)
     try {
-      await navigator.clipboard.writeText(conteudo)
+      reconhecedor.current?.abort()
+    } catch {
+      /* nada */
+    }
+    setOuvindo(false)
+    if (despedida) falarEmVoz(despedida, ocultos)
+    else
+      try {
+        window.speechSynthesis?.cancel()
+      } catch {
+        /* nada */
+      }
+  }
+
+  function iniciarConversa() {
+    if (conversando.current) {
+      pararConversa()
+      return
+    }
+    if (!vozDisponivel) {
+      setAvisoVoz('Este navegador não ouve voz. Use o Safari ou o Chrome atualizados.')
+      return
+    }
+    destravarVoz()
+    try {
+      reconhecedor.current?.abort()
+    } catch {
+      /* nada */
+    }
+    conversando.current = true
+    silencios.current = 0
+    setAvisoVoz(null)
+    setConversa('falando')
+    falarEmVoz('Pode falar, Pedro.', ocultos, () => ouvirConversaRef.current())
+  }
+
+  /** Uma rodada da conversa: ouve uma frase e responde (ou confirma, cancela, encerra). */
+  function ouvirConversa() {
+    if (!conversando.current) return
+    const r = criarReconhecedor()
+    if (!r) {
+      pararConversa()
+      setAvisoVoz('Este navegador não ouve voz. Use o Safari ou o Chrome atualizados.')
+      return
+    }
+    reconhecedor.current = r
+    r.lang = 'pt-BR'
+    r.interimResults = true
+    r.continuous = false
+    r.maxAlternatives = 1
+    let final = ''
+    let bloqueado = false
+    r.onresult = (ev) => {
+      let parcial = ''
+      for (let i = ev.resultIndex; i < ev.results.length; i++) {
+        const res = ev.results[i]
+        if (!res) continue
+        if (res.isFinal) final += res[0].transcript
+        else parcial += res[0].transcript
+      }
+      setTexto((final + parcial).trim())
+    }
+    r.onerror = (ev) => {
+      if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
+        bloqueado = true
+        setAvisoVoz('O microfone está bloqueado para este site. Libere nas permissões do navegador e toque em Conversar de novo.')
+      } else if (ev.error === 'network') {
+        bloqueado = true
+        setAvisoVoz('A conversa por voz precisa de internet. Confira a conexão.')
+      }
+    }
+    r.onend = () => {
+      setOuvindo(false)
+      if (!conversando.current) return
+      if (bloqueado) {
+        pararConversa()
+        return
+      }
+      const dito = final.trim()
+      if (!dito) {
+        silencios.current += 1
+        if (silencios.current >= 2) {
+          pararConversa()
+          setAvisoVoz('Parei a conversa porque não ouvi nada. Toque em Conversar para continuar.')
+          return
+        }
+        window.setTimeout(() => ouvirConversaRef.current(), 250)
+        return
+      }
+      silencios.current = 0
+      const t = normalizar(dito)
+      if (/^(tchau|ate mais|ate logo|ate depois|obrigad\w*|valeu|pode parar|parar|para de ouvir|encerra\w*|fim|so isso|era isso|chega)\b/.test(t)) {
+        setTexto('')
+        pararConversa('Até mais, Pedro.')
+        return
+      }
+      const pendente = [...mensagensRef.current].reverse().find((m) => m.estadoConfirmar === 'pendente')
+      if (pendente && /^(confirm\w*|pode (gravar|lancar|salvar|confirmar|mudar|fazer)|sim\b|grava|salva|isso mesmo|pode sim)/.test(t)) {
+        setTexto('')
+        setConversa('pensando')
+        void confirmar(pendente)
+        return
+      }
+      if (pendente && /^(cancel\w*|nao grava|nao|deixa|esquece)\b/.test(t)) {
+        setTexto('')
+        cancelar(pendente)
+        return
+      }
+      setConversa('pensando')
+      void responderComando(dito, null, true)
+    }
+    setTexto('')
+    setOuvindo(true)
+    setConversa('ouvindo')
+    try {
+      r.start()
+    } catch {
+      setOuvindo(false)
+      pararConversa()
+      setAvisoVoz('Não consegui ligar o microfone. Toque em Conversar de novo.')
+    }
+  }
+  ouvirConversaRef.current = ouvirConversa
+
+  async function copiar(m: Mensagem, conteudo: string) {
+    if (await copiarTexto(conteudo)) {
       setCopiado(m.id)
       window.setTimeout(() => setCopiado((c) => (c === m.id ? null : c)), 2000)
-    } catch {
-      setAvisoVoz('Não consegui copiar. Segure no texto para copiar.')
-    }
+    } else setAvisoVoz('Não consegui copiar. Segure no texto para copiar.')
   }
 
   async function lerPrint(arquivos: FileList | null) {
@@ -419,6 +585,10 @@ export function Jarvis({ aoFechar, perguntaInicial }: { aoFechar: () => void; pe
   }
 
   function ouvir() {
+    if (conversando.current) {
+      pararConversa()
+      return
+    }
     if (ouvindo) {
       reconhecedor.current?.stop()
       return
@@ -478,13 +648,40 @@ export function Jarvis({ aoFechar, perguntaInicial }: { aoFechar: () => void; pe
     }
   }
 
+  // Esc fecha mesmo quando o foco saiu da janela (ex.: o botão tocado sumiu ao fim da conversa por voz).
+  const escRef = useRef<() => void>(() => {})
+  escRef.current = () => (ajustesVoz ? setAjustesVoz(false) : aoFechar())
+  useEffect(() => {
+    const fora = (e: globalThis.KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      e.preventDefault()
+      escRef.current()
+    }
+    window.addEventListener('keydown', fora)
+    return () => window.removeEventListener('keydown', fora)
+  }, [])
+
+  // Quando a conversa por voz termina, o foco volta para o campo (o botão que estava focado deixa de existir).
+  const conversaAntes = useRef(conversa)
+  useEffect(() => {
+    const terminou = conversaAntes.current !== null && conversa === null
+    conversaAntes.current = conversa
+    if (!terminou) return
+    const ativo = document.activeElement
+    const janela = document.querySelector('[data-jarvis]')
+    if (!ativo || ativo === document.body || !janela?.contains(ativo)) campo.current?.focus({ preventScroll: true })
+  }, [conversa])
+
   function novaConversa() {
     setMensagens([])
     guardar(CHAVE_CONVERSA, null)
     campo.current?.focus()
   }
 
-  const textoParaCopiar = (m: Mensagem) => [m.urgentes?.map((u) => `Urgente: ${u}`).join('\n'), m.texto, m.cartoes?.map((c) => `${c.rotulo}: ${c.valor}${c.detalhe ? ` (${c.detalhe})` : ''}`).join('\n'), m.linhas?.join('\n')].filter(Boolean).join('\n')
+  const vozAuto = melhorVoz(vozes, null)
+  const rotuloVozAutomatica = vozAuto ? `Automática (${vozAuto.name})` : 'Automática'
+  const ultimaResposta = [...mensagens].reverse().find((m) => m.de === 'jarvis')?.id
+  const textoParaCopiar = (m: Mensagem) => [m.urgentes?.map((u) => `Urgente: ${u}`).join('\n'), m.texto, m.cartoes?.map((c) => `${c.rotulo}: ${c.valor}${c.detalhe ? ` (${c.detalhe})` : ''}`).join('\n'), m.linhas?.join('\n'), m.passos?.map((p, i) => `${i + 1}. ${p.titulo} (${p.porque})`).join('\n'), m.contexto?.join('\n')].filter(Boolean).join('\n')
 
   const vazio = mensagens.length === 0
   const abaAtual = ABAS_JARVIS.find((a) => a.id === aba) ?? ABAS_JARVIS[0]!
@@ -549,7 +746,7 @@ export function Jarvis({ aoFechar, perguntaInicial }: { aoFechar: () => void; pe
                 data-jarvis-voz
                 className="min-h-11 w-full rounded-xl border border-linha-forte bg-papel px-3 text-[15px]"
               >
-                <option value="">Padrão do aparelho</option>
+                <option value="">{rotuloVozAutomatica}</option>
                 {vozes.map((v) => (
                   <option key={v.name} value={v.name}>
                     {v.name}
@@ -654,6 +851,43 @@ export function Jarvis({ aoFechar, perguntaInicial }: { aoFechar: () => void; pe
                     ))}
                   </ul>
                 )}
+                {m.passos && m.passos.length > 0 && (
+                  <div className="mt-2.5" data-jarvis-passos>
+                    <p className="mb-1.5 text-[11.5px] font-semibold uppercase tracking-[0.08em] text-terracota">O que fazer agora</p>
+                    <ol className="space-y-2">
+                      {m.passos.map((pa, i) => (
+                        <li key={pa.id} className="flex gap-2.5 rounded-xl border border-linha bg-creme px-3 py-2.5" data-jarvis-passo={pa.id}>
+                          <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-grafite text-[12px] font-semibold text-creme">{i + 1}</span>
+                          <div className="min-w-0 flex-1">
+                            <p className="text-[14px] font-semibold leading-snug text-grafite">{ver(pa.titulo)}</p>
+                            <p className="mt-0.5 text-[12.5px] leading-snug text-suave">{ver(pa.porque)}</p>
+                            {(pa.acao || pa.pergunta) && (
+                              <button
+                                type="button"
+                                onClick={() => (pa.acao ? irPara(pa.acao) : void perguntar(pa.pergunta!, false))}
+                                data-jarvis-passo-botao={pa.acao?.para ?? pa.pergunta}
+                                className="mt-1.5 min-h-9 rounded-full bg-grafite px-3.5 text-[12.5px] font-medium text-creme hover:opacity-90"
+                              >
+                                {pa.acao ? pa.acao.rotulo : 'Fazer agora'}
+                              </button>
+                            )}
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+                    {!!m.depois && <p className="mt-1.5 text-[12px] text-suave">Deixei {m.depois === 1 ? '1 coisa' : `${m.depois} coisas`} para depois, para não passar de 3 por dia.</p>}
+                  </div>
+                )}
+                {m.contexto && m.contexto.length > 0 && (
+                  <div className="mt-2.5 rounded-xl bg-vitrine px-3 py-2" data-jarvis-contexto>
+                    <p className="text-[11.5px] font-semibold uppercase tracking-[0.08em] text-suave">Mercado e época</p>
+                    <ul className="mt-1 space-y-1 text-[12.5px] leading-snug text-grafite">
+                      {m.contexto.map((c, i) => (
+                        <li key={i}>{ver(c)}</li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
                 {m.mensagem && (
                   <div className="mt-2 rounded-xl border border-linha bg-creme px-3 py-2.5" data-jarvis-mensagem>
                     <p className="whitespace-pre-wrap text-[14px] leading-relaxed text-grafite">{m.mensagem.texto}</p>
@@ -706,6 +940,18 @@ export function Jarvis({ aoFechar, perguntaInicial }: { aoFechar: () => void; pe
                     </button>
                   )}
                 </div>
+                {m.proximos && m.proximos.length > 0 && m.id === ultimaResposta && !pensando && (
+                  <div className="mt-2.5 border-t border-linha pt-2" data-jarvis-proximos>
+                    <p className="mb-1.5 text-[11.5px] font-semibold uppercase tracking-[0.08em] text-suave">Próximo passo</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {m.proximos.map((q) => (
+                        <button key={q} type="button" onClick={() => void perguntar(q, false)} data-jarvis-proximo={q} className="min-h-9 rounded-full border border-linha-forte bg-papel px-3 text-[12.5px] font-medium text-grafite hover:border-grafite">
+                          {q}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             ),
           )}
@@ -717,6 +963,28 @@ export function Jarvis({ aoFechar, perguntaInicial }: { aoFechar: () => void; pe
         </div>
 
         <form onSubmit={enviar} className="border-t border-linha px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
+          {conversa && (
+            <div className="mb-2 flex items-center justify-between gap-3 rounded-2xl bg-grafite px-3.5 py-2.5 text-creme" role="status" data-jarvis-modo-conversa={conversa}>
+              <span className="flex min-w-0 items-center gap-2 text-[13.5px] font-medium">
+                <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${conversa === 'ouvindo' ? 'animate-pulse bg-terracota' : conversa === 'falando' ? 'bg-profit' : 'bg-creme/60'}`} aria-hidden="true" />
+                <span className="truncate">{conversa === 'ouvindo' ? (texto ? texto : 'Ouvindo… pode falar') : conversa === 'falando' ? 'JARVIS falando' : 'Pensando…'}</span>
+              </span>
+              <button type="button" onClick={() => pararConversa()} data-jarvis-parar-conversa className="min-h-9 shrink-0 rounded-full bg-creme px-3.5 text-[12.5px] font-semibold text-grafite">
+                Parar
+              </button>
+            </div>
+          )}
+          {vozDisponivel && !conversa && (
+            <button
+              type="button"
+              onClick={iniciarConversa}
+              data-jarvis-conversar
+              className="mb-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-linha-forte bg-papel text-[14px] font-semibold text-grafite hover:border-grafite"
+            >
+              <IconeMicrofone className="h-[18px] w-[18px]" />
+              Conversar por voz
+            </button>
+          )}
           {avisoVoz && (
             <p className="mb-2 px-1 text-[12.5px] text-loss" role="status" data-jarvis-aviso-voz>
               {avisoVoz}

@@ -1,48 +1,18 @@
 import { DepreciacaoModelosManager } from './DepreciacaoModelosManager'
 import { BotaoLerImei } from './BotaoLerImei'
 import { MembrosLojaManager } from './MembrosLojaManager'
+import { NotaFiscal } from './NotaFiscal'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Card, CardLabel } from './Card'
 import { inputClass } from './Field'
 import { useVitrine } from '../hooks/useVitrine'
-import { useVendas } from '../hooks/useVendas'
-import { useClientes } from '../hooks/useClientes'
-import {
-  camposDoComprovante,
-  faltaNoComprovante,
-  textoDoComprovante,
-  type CampoComprovante,
-  imeiValido,
-  LINK_CONSULTA_IMEI,
-  LINK_CONVERSA_COMPROVANTE,
-  soDigitos,
-} from '../lib/integracoes'
+import { imeiValido, LINK_CONSULTA_IMEI, soDigitos } from '../lib/integracoes'
 import { formatarReais, lerReais, tabelaParcelas } from '../loja/lib/dinheiro'
+import { copiarTexto } from '../lib/copiar'
 import { imagemTabelaCliente, linhasParaCliente, nomeArquivoTabela, textoParaCliente } from '../lib/tabelaCliente'
 
-async function copiar(texto: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(texto)
-    return true
-  } catch {
-    // navegador sem permissão de área de transferência: copia do jeito antigo
-    try {
-      const area = document.createElement('textarea')
-      area.value = texto
-      area.setAttribute('readonly', '')
-      area.style.position = 'fixed'
-      area.style.opacity = '0'
-      document.body.appendChild(area)
-      area.select()
-      const ok = document.execCommand('copy')
-      area.remove()
-      return ok
-    } catch {
-      return false
-    }
-  }
-}
+const copiar = copiarTexto
 
 type Situacao = 'funcionando'
 
@@ -317,152 +287,6 @@ export function ConsultaImei() {
   )
 }
 
-/* ---------- Comprovante de venda ---------- */
-
-function dataCurta(iso: string): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso)
-  return m ? `${m[3]}/${m[2]}` : iso
-}
-
-type Acrescimos = Partial<Record<CampoComprovante['chave'], string>>
-
-const GRUPOS: { id: CampoComprovante['grupo']; titulo: string }[] = [
-  { id: 'cliente', titulo: 'Cliente' },
-  { id: 'aparelho', titulo: 'Aparelho' },
-  { id: 'pagamento', titulo: 'Pagamento' },
-]
-
-/**
- * Uma linha do comprovante. O título é fixo (não é campo de texto).
- * O que veio do registro aparece travado: dá para completar ao lado, nunca apagar.
- */
-function LinhaComprovante({ campo, valor, onChange }: { campo: CampoComprovante; valor: string; onChange: (v: string) => void }) {
-  const id = `comprovante-${campo.chave}`
-  return (
-    <div className="grid grid-cols-1 gap-1 py-2.5 sm:grid-cols-[11rem_1fr] sm:items-center sm:gap-3">
-      <label htmlFor={campo.modo === 'fixo' ? undefined : id} className="text-[13px] font-medium text-slate-600 select-none">
-        {campo.titulo}
-      </label>
-      <div className="flex min-w-0 flex-wrap items-center gap-2">
-        {campo.original && (
-          <span
-            className="inline-flex min-h-10 max-w-full items-center rounded-xl bg-vitrine px-3 text-sm text-grafite break-all"
-            title="Veio do registro da venda. Não dá para apagar aqui."
-            data-campo-fixo={campo.chave}
-          >
-            {campo.original}
-          </span>
-        )}
-        {campo.modo !== 'fixo' && (
-          <input
-            id={id}
-            className={`${inputClass} min-w-0 flex-1 basis-40`}
-            value={valor}
-            placeholder={campo.modo === 'acrescentar' ? 'Completar (opcional)' : (campo.dica ?? 'Preencher')}
-            autoComplete="off"
-            inputMode={campo.chave === 'cpf' || campo.chave === 'imei1' || campo.chave === 'imei2' ? 'numeric' : campo.chave === 'telefone' ? 'tel' : undefined}
-            onChange={(e) => onChange(e.target.value)}
-          />
-        )}
-      </div>
-    </div>
-  )
-}
-
-/** Também usado na página Loja › Nota fiscal (pedido do Pedro, 24/12/2026). */
-export function ComprovanteVenda() {
-  const { vendas, loading } = useVendas()
-  const { clientes } = useClientes()
-  const [vendaId, setVendaId] = useState('')
-  const [acrescimos, setAcrescimos] = useState<Acrescimos>({})
-  const [aviso, setAviso] = useState<string | null>(null)
-  const comAparelho = useMemo(() => vendas.filter((v) => v.status === 'concluida' && v.itens.some((i) => i.aparelho)).slice(0, 60), [vendas])
-  const venda = comAparelho.find((v) => v.id === vendaId) ?? null
-  const cliente = venda?.cliente_id ? clientes.find((c) => c.id === venda.cliente_id) ?? null : null
-  const comprovante = useMemo(() => (venda ? camposDoComprovante(venda, cliente) : null), [venda, cliente])
-  const texto = comprovante ? textoDoComprovante(comprovante, acrescimos) : ''
-  const falta = comprovante ? faltaNoComprovante(comprovante, acrescimos) : []
-
-  async function mandar() {
-    const ok = await copiar(texto)
-    setAviso(ok ? 'Copiado. Na conversa do comprovante, cole e envie. O PDF assinado volta lá.' : 'Não deu para copiar. Tente de novo.')
-    window.open(LINK_CONVERSA_COMPROVANTE, '_blank', 'noopener,noreferrer')
-  }
-
-  if (loading) return <p className="text-xs text-slate-500">Carregando as vendas…</p>
-  if (comAparelho.length === 0) return <p className="text-sm text-slate-600">Ainda não tem venda de aparelho registrada no app.</p>
-
-  return (
-    <>
-      <Rotulo texto="Venda">
-        <select
-          className={inputClass}
-          value={vendaId}
-          onChange={(e) => {
-            setVendaId(e.target.value)
-            setAcrescimos({})
-            setAviso(null)
-          }}
-        >
-          <option value="">Escolha a venda</option>
-          {comAparelho.map((v) => {
-            const a = v.itens.find((i) => i.aparelho)?.aparelho
-            return (
-              <option key={v.id} value={v.id}>
-                {dataCurta(v.data_venda)} · {a?.nome ?? a?.modelo ?? 'Aparelho'} · {v.cliente_nome || 'cliente não informado'}
-              </option>
-            )
-          })}
-        </select>
-      </Rotulo>
-      {comprovante && (
-        <>
-          {falta.length > 0 ? (
-            <p className="rounded-2xl bg-stale/10 px-3 py-2 text-xs text-slate-700">Complete antes de mandar: {falta.join(', ')}.</p>
-          ) : (
-            <p className="rounded-2xl bg-profit/10 px-3 py-2 text-xs font-medium text-profit">Tudo preenchido. Pode mandar.</p>
-          )}
-          <div className="space-y-3" data-comprovante-campos>
-            {GRUPOS.map((g) => {
-              const doGrupo = comprovante.campos.filter((c) => c.grupo === g.id && !c.oculto)
-              if (doGrupo.length === 0) return null
-              return (
-                <div key={g.id} className="rounded-2xl border border-linha bg-papel px-3">
-                  <p className="pt-3 text-[11px] font-semibold uppercase tracking-wide text-slate-500">{g.titulo}</p>
-                  <div className="divide-y divide-linha">
-                    {doGrupo.map((c) => (
-                      <LinhaComprovante
-                        key={c.chave}
-                        campo={c}
-                        valor={acrescimos[c.chave] ?? ''}
-                        onChange={(v) => {
-                          setAcrescimos((atual) => ({ ...atual, [c.chave]: v }))
-                          setAviso(null)
-                        }}
-                      />
-                    ))}
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-          <p className="text-xs text-slate-500">
-            Os títulos e o que veio do registro da venda ficam travados. Você só preenche o que está em branco ou completa ao lado.
-          </p>
-          <button type="button" className={botaoPrincipal} onClick={() => void mandar()}>
-            Copiar e abrir a conversa do comprovante
-          </button>
-          {aviso && <p className="text-xs text-slate-600">{aviso}</p>}
-        </>
-      )}
-      <p className="text-xs text-slate-500">
-        O documento sai em PDF assinado, com a marca da loja, pela conversa &quot;NOTA FISCAL&quot; do projeto. O CPF do cliente é opcional. Enquanto a loja não tem
-        CNPJ, ele é um comprovante de venda, sem valor fiscal: nota fiscal oficial só depois de abrir o MEI. Consulte o IMEI na Anatel no dia da venda.
-      </p>
-    </>
-  )
-}
-
 /* ---------- Painel ---------- */
 
 export function IntegracoesPanel() {
@@ -484,10 +308,10 @@ export function IntegracoesPanel() {
         </Item>
         <Item
           titulo="Nota fiscal · comprovante de venda"
-          descricao="Puxa os dados da venda (CPF opcional) e manda para a conversa que gera o comprovante em PDF assinado."
+          descricao="Puxa os dados da venda (CPF opcional) e gera o comprovante em PDF aqui mesmo, com histórico."
           situacao="funcionando"
         >
-          <ComprovanteVenda />
+          <NotaFiscal />
         </Item>
         <Item
           titulo="Depreciação de modelos"

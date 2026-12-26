@@ -90,7 +90,7 @@ function Conteudo({ p, limitePorAparelho }: { p: PrevisaoCaixa; limitePorAparelh
           {p.reserva > 0 ? `, e sem mexer na reserva de garantia (${reais0(p.reserva)})` : ''}.
         </p>
         {p.podeGastar > 0 && (
-          <Link to="/estoque/o-que-comprar" className="mt-1.5 inline-block text-[13px] font-medium text-terracota underline underline-offset-2" data-link-comprar>
+          <Link to="/financeiro/investimentos" className="mt-1.5 inline-block text-[13px] font-medium text-terracota underline underline-offset-2" data-link-comprar>
             Ver o que comprar agora
           </Link>
         )}
