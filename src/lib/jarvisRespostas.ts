@@ -5,7 +5,7 @@ import { acharMercado, DIAS_LEITURA_ANTIGA, type PrecoMercado } from './precoInt
 import { buscar, type ItemBusca } from './buscaUniversal'
 import { modeloDoCatalogo } from './imeiCamera'
 import { custoTotalAparelho, diasEntre } from './calculations'
-import { EXEMPLOS_JARVIS, resolverData, type Comando, type Periodo, type QuandoConta, type RascunhoCadastro } from './jarvisFala'
+import { ABAS_JARVIS, EXEMPLOS_JARVIS, resolverData, type Comando, type Periodo, type QuandoConta, type RascunhoCadastro } from './jarvisFala'
 import { normalizar } from './buscaUniversal'
 import { semanasDoMes } from './dashboard'
 import { divisaoDoLucro, resumoDoMes } from './resumoFinanceiro'
@@ -13,6 +13,8 @@ import { AVISO_INVESTIMENTO, decidirCompra, retornoPorModelo, simularInvestiment
 import { linkWhatsapp, mensagemAnuncio, mensagemCobranca, nomeDoAnuncio, type AnuncioJarvis } from './jarvisMensagens'
 import type { AcaoGravar } from './jarvisAcoes'
 import type { EntradaComprar } from './oQueComprar'
+import type { PontoHistorico } from './mercadoHistorico'
+import { orientar, type PassoJarvis } from './jarvisOrientar'
 import { MODELOS_APPLE } from '../loja/lib/catalogo-apple'
 import type { ModeloApple } from '../loja/lib/catalogo-apple'
 import type { Aparelho } from '../types/domain'
@@ -33,6 +35,8 @@ export interface DadosJarvis {
   lucroMinimo?: number
   /** Anúncios da Loja (para preço e mensagens). */
   anuncios?: (AnuncioJarvis & { aparelho_id?: string | null })[]
+  /** Leituras da Tabela Semanal (precos_mercado_historico), da mais nova para a mais antiga. */
+  historico?: PontoHistorico[]
 }
 
 export interface CartaoJarvis {
@@ -82,6 +86,14 @@ export interface RespostaJarvis {
   mensagem?: { texto: string; whatsapp: string }
   /** Avisos urgentes, mostrados antes de tudo, em vermelho. */
   urgentes?: string[]
+  /** O que fazer agora: até 3 ações, na ordem do que mais mexe no lucro (com o porquê e o botão). */
+  passos?: PassoJarvis[]
+  /** Quantas ações ficaram para depois. */
+  depois?: number
+  /** Mercado atual (Tabela Semanal) e época do ano. */
+  contexto?: string[]
+  /** Próximo passo: perguntas que fazem sentido depois desta resposta (botões). */
+  proximos?: string[]
 }
 
 const reais = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -123,7 +135,8 @@ function nomeAparelho(a: Aparelho) {
   return (a.nome || a.modelo || 'Aparelho').trim()
 }
 
-function previsao(d: DadosJarvis) {
+/** Caixa, previsão de 30 dias e limite por aparelho, com as mesmas contas da Previsão de caixa. */
+export function previsao(d: DadosJarvis) {
   const caixa = caixaAtual(d.entrada, d.hoje)
   if (!caixa) return null
   const garantia = reservaGarantia(d.entrada, { inicio: `${d.hoje.slice(0, 7)}-01`, fim: d.hoje }, d.hoje)
@@ -195,7 +208,7 @@ function resultadosDaBusca(d: DadosJarvis, termo: string) {
   return buscar(d.itensBusca, termo, 4).flatMap((g) => g.resultados.map((r) => r.item))
 }
 
-function entradaComprar(d: DadosJarvis): EntradaComprar {
+export function entradaComprar(d: DadosJarvis): EntradaComprar {
   const caixa = caixaAtual(d.entrada, d.hoje)
   return {
     hoje: d.hoje,
@@ -305,13 +318,92 @@ function resumoDoDia(d: DadosJarvis): RespostaJarvis {
     : tudoEmDia
       ? 'Pedro, tudo em dia por aqui.'
       : `Pedro, o resumo de hoje: ${plural(linhas.length, 'ponto', 'pontos')} para olhar.`
-  const falar = urgentes.length ? `${plural(urgentes.length, 'coisa urgente', 'coisas urgentes')}: ${urgentes.slice(0, 2).join('. ')}.` : texto
-  return { texto, urgentes: urgentes.length ? urgentes : undefined, cartoes, linhas: linhas.length ? linhas : undefined, acoes: [{ rotulo: 'Abrir avisos', para: '/avisos' }], falar }
+  const o = orientar(d)
+  const falarPassos = o.passos.length ? ` O que eu faria primeiro: ${o.passos[0]!.titulo}.` : ''
+  const falar = (urgentes.length ? `${plural(urgentes.length, 'coisa urgente', 'coisas urgentes')}: ${urgentes.slice(0, 2).join('. ')}.` : texto) + falarPassos
+  return {
+    texto,
+    urgentes: urgentes.length ? urgentes : undefined,
+    cartoes,
+    linhas: linhas.length ? linhas : undefined,
+    passos: o.passos.length ? o.passos : undefined,
+    depois: o.depois || undefined,
+    contexto: o.contexto.length ? o.contexto : undefined,
+    acoes: [{ rotulo: 'Abrir avisos', para: '/avisos' }],
+    falar,
+  }
+}
+
+/** "O que eu faço agora?": até 3 ações na ordem do lucro, com o mercado e a época do ano. */
+function respostaOrientar(d: DadosJarvis): RespostaJarvis {
+  const o = orientar(d)
+  if (!o.passos.length) {
+    return {
+      texto: 'Pedro, está tudo em dia. Nada urgente para fazer agora.',
+      contexto: o.contexto.length ? o.contexto : undefined,
+      falar: 'Está tudo em dia. Nada urgente para fazer agora.',
+    }
+  }
+  const ordem = ['Primeiro', 'Depois', 'E por último']
+  return {
+    texto: o.passos.length === 1 ? 'Pedro, uma coisa para fazer agora:' : `Pedro, o que eu faria agora, na ordem do que mais mexe no seu lucro:`,
+    passos: o.passos,
+    depois: o.depois || undefined,
+    contexto: o.contexto.length ? o.contexto : undefined,
+    falar: o.passos.map((p, i) => `${ordem[i] ?? 'Depois'}: ${p.titulo}.`).join(' '),
+  }
+}
+
+/** Botões de próximo passo, para cada tipo de resposta (o JARVIS direciona como um consultor). */
+export const PROXIMOS_POR_TIPO: Partial<Record<Comando['tipo'], string[]>> = {
+  resumo_dia: ['O que eu faço agora?', 'Quanto dá para gastar hoje?', 'Quais aparelhos estão parados?'],
+  orientar: ['Qual modelo dá mais retorno?', 'Quais aparelhos estão parados?', 'Quanto dá para gastar hoje?'],
+  lucro: ['E no mês passado?', 'Qual modelo dá mais retorno?', 'O que eu faço agora?'],
+  vendas: ['Quanto lucrei esse mês?', 'Quais aparelhos estão parados?'],
+  caixa: ['Quanto dá para gastar hoje?', 'O que tenho para pagar essa semana?', 'O que eu faço agora?'],
+  pode_gastar: ['Qual modelo dá mais retorno?', 'Se eu investir 5 mil, quanto volta?'],
+  estoque: ['Quais aparelhos estão parados?', 'Qual modelo dá mais retorno?'],
+  parados: ['O que eu faço agora?', 'Qual modelo dá mais retorno?'],
+  pagar: ['Quanto tenho no caixa?', 'Quem está me devendo?'],
+  receber: ['O que tenho para pagar essa semana?', 'O que eu faço agora?'],
+  mercado: ['Qual modelo dá mais retorno?', 'Vale a pena comprar iPhone 13 128 por 2.000?'],
+  decidir_compra: ['Quanto dá para gastar hoje?', 'Qual modelo dá mais retorno?'],
+  retorno_modelos: ['Se eu investir 5 mil, quanto volta?', 'Quanto dá para gastar hoje?'],
+  investir: ['Qual modelo dá mais retorno?', 'Divide o lucro do mês'],
+  avisos: ['O que eu faço agora?', 'Resumo do dia'],
+}
+
+const PALAVRAS_VAZIAS = new Set(['o', 'a', 'os', 'as', 'de', 'do', 'da', 'dos', 'das', 'e', 'eu', 'me', 'um', 'uma', 'que', 'para', 'pra', 'pro', 'no', 'na', 'em', 'tem', 'quanto', 'qual', 'quais', 'esse', 'essa', 'este', 'esta'])
+
+/** Quando ele não entende: os exemplos mais parecidos com o que foi dito (para tocar). */
+export function exemplosParecidos(texto: string, quantos = 3): string[] {
+  const palavras = new Set(normalizar(texto).split(/\s+/).filter((w) => w.length > 2 && !PALAVRAS_VAZIAS.has(w)))
+  const todos = [...new Set([...EXEMPLOS_JARVIS, ...ABAS_JARVIS.flatMap((a) => a.exemplos)])]
+  const pontos = todos.map((ex) => {
+    const ws = normalizar(ex).split(/\s+/)
+    let n = 0
+    for (const w of ws) for (const p of palavras) if (w === p || (p.length > 4 && w.startsWith(p.slice(0, 4)))) n++
+    return { ex, n }
+  })
+  const bons = pontos.filter((x) => x.n > 0).sort((a, b) => b.n - a.n).map((x) => x.ex)
+  const base = ['O que eu faço agora?', 'Quanto lucrei esse mês?', 'Quanto dá para gastar hoje?']
+  return [...new Set([...bons, ...base])].slice(0, quantos)
 }
 
 /** A resposta para cada comando. */
 export function responder(cmd: Comando, d: DadosJarvis): RespostaJarvis {
+  const r = responderBase(cmd, d)
+  if (!r.proximos && !r.confirmar && !r.ir) {
+    const proximos = PROXIMOS_POR_TIPO[cmd.tipo]
+    if (proximos) r.proximos = proximos
+  }
+  return r
+}
+
+function responderBase(cmd: Comando, d: DadosJarvis): RespostaJarvis {
   switch (cmd.tipo) {
+    case 'orientar':
+      return respostaOrientar(d)
     case 'ajuda':
       return {
         texto: 'Pode falar ou digitar do seu jeito. Alguns exemplos:',
@@ -379,7 +471,7 @@ export function responder(cmd: Comando, d: DadosJarvis): RespostaJarvis {
 
     case 'pode_gastar': {
       const r = previsao(d)
-      const acoes = [{ rotulo: 'Ver previsão', para: '/financeiro/resumo#previsao' }, { rotulo: 'O que comprar agora', para: '/estoque/o-que-comprar' }]
+      const acoes = [{ rotulo: 'Ver previsão', para: '/financeiro/resumo#previsao' }, { rotulo: 'O que comprar agora', para: '/financeiro/investimentos' }]
       if (!r) return { texto: 'Para eu calcular, informe quanto você tinha no caixa no Resumo do financeiro.', acoes: [{ rotulo: 'Abrir o Resumo', para: '/financeiro/resumo' }] }
       const { p, limite } = r
       const linhas: string[] = []
@@ -401,7 +493,7 @@ export function responder(cmd: Comando, d: DadosJarvis): RespostaJarvis {
       const parado = dinheiroParado(d.entrada.aparelhos, caixa, d.hoje)
       const consignados = d.entrada.aparelhos.filter((a) => emEstoque(a) && custoTotalAparelho(a).isZero()).length
       const acoes = [{ rotulo: 'Abrir estoque', para: '/estoque/aparelhos' }]
-      if (!parado.quantidade && !consignados) return { texto: 'O estoque está vazio.', acoes: [...acoes, { rotulo: 'O que comprar agora', para: '/estoque/o-que-comprar' }] }
+      if (!parado.quantidade && !consignados) return { texto: 'O estoque está vazio.', acoes: [...acoes, { rotulo: 'O que comprar agora', para: '/financeiro/investimentos' }] }
       const linhas = parado.itens.slice(0, 3).map((i) => `${i.nome} · ${plural(i.dias, 'dia', 'dias')} · ${reais0(i.custo.toNumber())}`)
       if (consignados) linhas.push(`Mais ${plural(consignados, 'consignado', 'consignados')} (de terceiros, sem custo seu).`)
       return {
@@ -437,7 +529,7 @@ export function responder(cmd: Comando, d: DadosJarvis): RespostaJarvis {
         return {
           texto: `Não tem ${nome} no estoque agora.`,
           linhas: mercado.linha ? [mercado.linha] : undefined,
-          acoes: [{ rotulo: 'O que comprar agora', para: '/estoque/o-que-comprar' }],
+          acoes: [{ rotulo: 'O que comprar agora', para: '/financeiro/investimentos' }],
         }
       }
       const linhas = achados.slice(0, 6).map((a) => {
@@ -457,7 +549,7 @@ export function responder(cmd: Comando, d: DadosJarvis): RespostaJarvis {
       const nome = `${cmd.modelo.nome}${cmd.capacidadeGb ? ` ${gb(cmd.capacidadeGb)}` : ''}`
       const acoes = [{ rotulo: 'Preços de mercado', para: '/estoque/vitrine/ajustes#precos-mercado' }]
       if (!m.linha) return { texto: `Ainda não tenho preço de mercado do ${nome} na Tabela Semanal.`, acoes }
-      return { texto: m.linha, acoes: [...acoes, { rotulo: 'O que comprar agora', para: '/estoque/o-que-comprar' }] }
+      return { texto: m.linha, acoes: [...acoes, { rotulo: 'O que comprar agora', para: '/financeiro/investimentos' }] }
     }
 
     case 'cadastrar': {
@@ -527,7 +619,7 @@ export function responder(cmd: Comando, d: DadosJarvis): RespostaJarvis {
     }
 
     case 'o_que_comprar':
-      return { texto: 'Abrindo O que comprar agora: os modelos de melhor retorno, com o risco e até quanto pagar.', ir: { rotulo: 'O que comprar agora', para: '/estoque/o-que-comprar' } }
+      return { texto: 'Abrindo O que comprar agora: os modelos de melhor retorno, com o risco e até quanto pagar.', ir: { rotulo: 'O que comprar agora', para: '/financeiro/investimentos' } }
 
     case 'abrir':
       return { texto: `Abrindo ${cmd.tela.titulo}.`, ir: { rotulo: cmd.tela.titulo, para: cmd.tela.para } }
@@ -547,7 +639,7 @@ export function responder(cmd: Comando, d: DadosJarvis): RespostaJarvis {
     case 'decidir_compra': {
       const nome = `${cmd.modelo.nome}${cmd.capacidadeGb ? ` ${gb(cmd.capacidadeGb)}` : ''}`
       const dc = decidirCompra(entradaComprar(d), { slug: cmd.modelo.slug, capacidadeGb: cmd.capacidadeGb, preco: cmd.preco, bateria: cmd.bateria })
-      const acoes = [{ rotulo: 'O que comprar agora', para: '/estoque/o-que-comprar' }]
+      const acoes = [{ rotulo: 'O que comprar agora', para: '/financeiro/investimentos' }]
       if (dc.veredito === 'sem_dados') return { texto: `Não consigo decidir o ${nome}.`, linhas: dc.motivos, acoes }
       const cartoes: CartaoJarvis[] = [
         { rotulo: 'Decisão', valor: dc.veredito === 'compra' ? 'Compra' : dc.veredito === 'negocia' ? `Negocia até ${reais0(dc.teto!)}` : 'Não compra', tom: dc.veredito === 'compra' ? 'bom' : dc.veredito === 'negocia' ? 'alerta' : 'ruim' },
@@ -572,7 +664,7 @@ export function responder(cmd: Comando, d: DadosJarvis): RespostaJarvis {
 
     case 'retorno_modelos': {
       const lista = retornoPorModelo(entradaComprar(d)).slice(0, 5)
-      const acoes = [{ rotulo: 'O que comprar agora', para: '/estoque/o-que-comprar' }]
+      const acoes = [{ rotulo: 'O que comprar agora', para: '/financeiro/investimentos' }]
       if (!lista.length) return { texto: 'Ainda não tenho conta de retorno: falta venda sua ou preço na Tabela Semanal.', acoes }
       const top = lista[0]!
       return {
@@ -590,7 +682,7 @@ export function responder(cmd: Comando, d: DadosJarvis): RespostaJarvis {
       const e = entradaComprar(d)
       const alvo = cmd.modelo ? { slug: cmd.modelo.slug, capacidadeGb: cmd.capacidadeGb } : undefined
       const sim = simularInvestimento(e, cmd.valor ?? 0, alvo)
-      const acoes = [{ rotulo: 'O que comprar agora', para: '/estoque/o-que-comprar' }, { rotulo: 'Quanto dá para gastar', para: '/financeiro/resumo#previsao' }]
+      const acoes = [{ rotulo: 'O que comprar agora', para: '/financeiro/investimentos' }, { rotulo: 'Quanto dá para gastar', para: '/financeiro/resumo#previsao' }]
       if (!sim.linhas.length) {
         const nome = cmd.modelo ? `${cmd.modelo.nome}${cmd.capacidadeGb ? ` ${gb(cmd.capacidadeGb)}` : ''}` : null
         return { texto: nome ? `Com ${reais0(cmd.valor ?? 0)} não dá para comprar o ${nome} com lucro pela conta.` : `Com ${reais0(cmd.valor ?? 0)} não dá para comprar nenhum modelo com conta de lucro.`, linhas: [AVISO_INVESTIMENTO], acoes }
@@ -735,11 +827,15 @@ export function responder(cmd: Comando, d: DadosJarvis): RespostaJarvis {
       }
     }
 
-    default:
+    default: {
+      const dito = 'texto' in cmd && typeof (cmd as { texto?: unknown }).texto === 'string' ? (cmd as { texto: string }).texto : ''
+      const parecidos = exemplosParecidos(dito)
       return {
-        texto: 'Não entendi. Tente assim:',
-        linhas: EXEMPLOS_JARVIS.slice(0, 5),
-        falar: 'Não entendi. Tente de outro jeito, por exemplo: quanto lucrei esse mês.',
+        texto: 'Não entendi essa. Toque num destes ou fale do mesmo jeito:',
+        linhas: ['Dica: diga o assunto e o detalhe. "Lucro do mês", "Tem iPhone 13 de 128?", "Muda o preço do A10 para 5.290", "Cobra o Carlos".'],
+        proximos: parecidos,
+        falar: `Não entendi. Tente assim: ${parecidos[0] ?? 'quanto lucrei esse mês'}`,
       }
+    }
   }
 }

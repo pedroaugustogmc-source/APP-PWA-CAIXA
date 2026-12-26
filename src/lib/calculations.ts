@@ -28,8 +28,12 @@ export function taxaPagamentoValor(valor: MoneyInput, taxaPct: MoneyInput): Deci
   return toMoney(valor).times(taxaPct).toDecimalPlaces(2)
 }
 
-export function todayISO(): string {
-  return new Date().toISOString().slice(0, 10)
+/**
+ * Data de hoje no horário da loja (Imperatriz-MA, UTC-3), no formato AAAA-MM-DD.
+ * Antes usava o dia em UTC: das 21h à meia-noite o app achava que já era amanhã (venda, contas e calendário).
+ */
+export function todayISO(agora: Date | number = Date.now()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Fortaleza', year: 'numeric', month: '2-digit', day: '2-digit' }).format(agora)
 }
 
 export function diasEntre(dataInicioISO: string, dataFimISO: string): number {

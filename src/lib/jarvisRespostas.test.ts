@@ -204,7 +204,7 @@ describe('contas', () => {
 describe('telas, busca, avisos e conversa', () => {
   it('abrir tela vai direto', () => {
     expect(r('abre a previsão de caixa').ir).toEqual({ rotulo: 'Previsão de caixa', para: '/financeiro/resumo#previsao' })
-    expect(r('o que devo comprar').ir?.para).toBe('/estoque/o-que-comprar')
+    expect(r('o que devo comprar').ir?.para).toBe('/financeiro/investimentos')
   })
   it('busca usa a mesma busca do topo', () => {
     const resp = r('procura a05')
@@ -224,6 +224,9 @@ describe('telas, busca, avisos e conversa', () => {
   })
   it('ajuda e não entendi', () => {
     expect(r('ajuda').linhas?.length).toBeGreaterThan(5)
-    expect(r('banana com canela').texto).toBe('Não entendi. Tente assim:')
+    const nao = r('banana com canela')
+    expect(nao.texto).toBe('Não entendi essa. Toque num destes ou fale do mesmo jeito:')
+    expect(nao.proximos).toHaveLength(3)
+    expect(r('quanto lucrei').proximos).toContain('E no mês passado?')
   })
 })

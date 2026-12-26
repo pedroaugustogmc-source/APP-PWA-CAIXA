@@ -151,7 +151,8 @@ describe('telas', () => {
     expect(acharTela('ajustes', true)?.id).toBe('ajustes')
     expect(acharTela('consignados', true)?.id).toBe('consignados')
     expect(acharTela('simulador de parcelas', true)?.id).toBe('parcelas')
-    expect(acharTela('o pix', true)?.id).toBe('pix')
+    // Conferir Pix saiu da plataforma (25/12/2026).
+    expect(acharTela('o pix', true)?.id).not.toBe('pix')
   })
   it('tela de dinheiro não aparece para quem não é dono', () => {
     expect(acharTela('previsao de caixa', false)).toBeNull()
@@ -214,7 +215,10 @@ describe('interpretarComando', () => {
     expect(interpretarComando('vai para contas a pagar')).toMatchObject({ tipo: 'abrir', tela: { id: 'pagar' } })
     expect(interpretarComando('me leva pro estoque')).toMatchObject({ tipo: 'abrir', tela: { id: 'estoque' } })
     expect(interpretarComando('abrir consignados')).toMatchObject({ tipo: 'abrir', tela: { id: 'consignados' } })
-    expect(interpretarComando('conferir pix')).toMatchObject({ tipo: 'abrir', tela: { id: 'pix' } })
+    expect(interpretarComando('o que eu faço agora')).toMatchObject({ tipo: 'orientar' })
+    expect(interpretarComando('me orienta')).toMatchObject({ tipo: 'orientar' })
+    expect(interpretarComando('por onde eu começo?')).toMatchObject({ tipo: 'orientar' })
+    expect(interpretarComando('o que eu tenho que fazer hoje')).toMatchObject({ tipo: 'resumo_dia' })
   })
   it('buscar', () => {
     expect(interpretarComando('Procura Maria')).toEqual({ tipo: 'buscar', termo: 'maria' })

@@ -48,6 +48,7 @@ export type Comando =
   | { tipo: 'nao_entendi'; texto: string }
   // JARVIS completo (pedido do Pedro, 25/12/2026)
   | { tipo: 'resumo_dia' }
+  | { tipo: 'orientar' }
   | { tipo: 'decidir_compra'; modelo: ModeloApple; capacidadeGb: number | null; preco: number | null; bateria: number | null }
   | { tipo: 'lancar_pagar'; descricao: string; valor: number | null; vencimento: DataFalada | null }
   | { tipo: 'lancar_receber'; quem: string; descricao: string | null; valor: number | null; vencimento: DataFalada | null }
@@ -508,6 +509,10 @@ const RE_BUSCAR = /^(?:jarvis\s+)?(?:procura|procurar|procure|busca|buscar|busqu
 /** Os comandos do JARVIS completo: resumo do dia, decisão de compra, lançar e marcar contas, retirada,
  * preço do anúncio, mensagens e investimento. null quando a frase não é nenhum deles. */
 function comandosNovos(t: string): Comando | null {
+  // Orientação de consultor: "o que eu faço agora?", "me orienta", "por onde começo?" (pedido do Pedro, 25/12/2026).
+  if (/^(o que (eu )?(faco|faço|devo fazer|fazer|faria|voce faria)( agora| hoje| primeiro)?|me orient\w*|me direcion\w*|me (da|de) (uma )?(orientacao|direcao|direcionamento|dica|estrategia)|orienta(cao)?( me)?|por onde (eu )?comec\w*|qual (o|e o) (proximo|primeiro) passo|proximo passo|o que (voce )?(recomenda|sugere|aconselha)|como (eu )?(aumento|melhoro|subo) (o |meu )?(lucro|giro|vendas?)|qual a estrategia|estrategia( de hoje)?|o que fazer (agora|hoje|primeiro)?)\b/.test(t)) {
+    return { tipo: 'orientar' }
+  }
   if (/^(resumo( do dia| de hoje)?|me (da|de) (o|um) resumo|como (esta|ta) (a loja|o dia|tudo|as coisas|hoje)|me atualiza|o que (eu )?(tenho|preciso|falta) (que |pra |para )?fazer( hoje)?|bom dia jarvis|o que tem (pra|para) hoje)\b/.test(t)) {
     return { tipo: 'resumo_dia' }
   }
@@ -746,7 +751,7 @@ export function interpretarComando(bruto: string, dono = true, anterior?: Comand
 
 /** Exemplos por assunto, nas abas do JARVIS (pedido do Pedro: organizar por tipo). */
 export const ABAS_JARVIS: { id: string; titulo: string; exemplos: string[] }[] = [
-  { id: 'hoje', titulo: 'Hoje', exemplos: ['Resumo do dia', 'Quais são os avisos?', 'O que tenho para pagar hoje?', 'Quanto dá para gastar hoje?'] },
+  { id: 'hoje', titulo: 'Hoje', exemplos: ['O que eu faço agora?', 'Resumo do dia', 'Quais são os avisos?', 'O que tenho para pagar hoje?', 'Quanto dá para gastar hoje?'] },
   { id: 'dinheiro', titulo: 'Dinheiro', exemplos: ['Quanto lucrei esse mês?', 'E no mês passado?', 'Quanto tenho no caixa?', 'Divide o lucro do mês', 'Tira 300 pra mim'] },
   { id: 'comprar', titulo: 'Comprar', exemplos: ['Vale a pena comprar iPhone 13 128 por 2.000 bateria 88?', 'Qual modelo dá mais retorno?', 'Se eu investir 5 mil, quanto volta?', 'Quanto vale o iPhone 14 128?'] },
   { id: 'estoque', titulo: 'Estoque', exemplos: ['Quais aparelhos estão parados?', 'Tem iPhone 13 de 128?', 'Cadastra iPhone 13 128 azul bateria 89 por 2.100', 'Muda o preço do A10 para 5.290', 'Vender o A05'] },
@@ -755,6 +760,7 @@ export const ABAS_JARVIS: { id: string; titulo: string; exemplos: string[] }[] =
 ]
 
 export const EXEMPLOS_JARVIS = [
+  'O que eu faço agora?',
   'Quanto lucrei esse mês?',
   'Quanto dá para gastar hoje?',
   'Quais aparelhos estão parados?',

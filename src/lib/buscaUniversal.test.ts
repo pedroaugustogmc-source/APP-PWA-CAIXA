@@ -122,21 +122,22 @@ describe('telas e ferramentas na busca', () => {
     const { itensDeTelas, buscar: b } = await import('./buscaUniversal')
     const telas = itensDeTelas(true)
     const primeira = (q: string) => b(telas, q).find((g) => g.tipo === 'tela')?.resultados[0]?.item
-    expect(primeira('pix')).toMatchObject({ titulo: 'Conferir comprovante Pix', destino: { para: '/vendas/conferir-pix' } })
+    // Conferir Pix saiu da plataforma (pedido do Pedro, 25/12/2026).
+    expect(b(telas, 'golpe pix').find((g) => g.tipo === 'tela')?.resultados.some((r) => /Pix/.test(r.item.titulo)) ?? false).toBe(false)
     expect(primeira('previsão')).toMatchObject({ titulo: 'Previsão de caixa', destino: { para: '/financeiro/resumo#previsao' } })
     expect(primeira('prev')).toMatchObject({ titulo: 'Previsão de caixa' })
-    expect(primeira('o que comprar')).toMatchObject({ destino: { para: '/estoque/o-que-comprar' } })
+    expect(primeira('o que comprar')).toMatchObject({ destino: { para: '/financeiro/investimentos' } })
+    expect(primeira('investimentos')).toMatchObject({ destino: { para: '/financeiro/investimentos' } })
     expect(primeira('consignação')).toMatchObject({ titulo: 'Consignados' })
     expect(primeira('quanto posso gastar')).toMatchObject({ titulo: 'Previsão de caixa' })
     expect(primeira('tabela semanal')).toMatchObject({ destino: { para: '/estoque/vitrine/ajustes#precos-mercado' } })
-    expect(primeira('golpe')).toMatchObject({ titulo: 'Conferir comprovante Pix' })
   })
 
   it('as telas do dono não aparecem para o vendedor', async () => {
     const { itensDeTelas, buscar: b } = await import('./buscaUniversal')
     const vendedor = itensDeTelas(false)
-    for (const q of ['previsão', 'o que comprar', 'consignação', 'contas a pagar', 'membros']) expect(b(vendedor, q)).toEqual([])
-    expect(b(vendedor, 'pix')[0]!.resultados[0]!.item.titulo).toBe('Conferir comprovante Pix')
+    for (const q of ['previsão', 'o que comprar', 'investimentos', 'consignação', 'contas a pagar', 'membros']) expect(b(vendedor, q)).toEqual([])
+    expect(b(vendedor, 'conferir pix')).toEqual([])
   })
 
   it('nome de cliente não puxa tela por pedaço de palavra, e as telas ficam por último', async () => {
