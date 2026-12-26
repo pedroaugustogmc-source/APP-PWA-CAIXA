@@ -22,7 +22,7 @@ const real = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', curre
 const pct = (f: number) => `${(f * 100).toLocaleString('pt-BR', { maximumFractionDigits: f < 0.1 ? 1 : 0 })}%`
 const dataBr = (iso: string | null) => (iso ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : '')
 
-export default function OQueComprarPage() {
+export default function OQueComprarPage({ embutido = false }: { embutido?: boolean } = {}) {
   const hoje = hojeNoBrasil()
   const { vendas, loading: l1 } = useVendas()
   const { aparelhos, loading: l2 } = useAparelhos()
@@ -73,12 +73,18 @@ export default function OQueComprarPage() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5" data-o-que-comprar>
       <div className="space-y-1">
-        <Link to="/" className="text-[14px] font-medium text-suave hover:text-grafite">
-          ← Início
-        </Link>
-        <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-grafite">O que comprar agora</h2>
+        {!embutido && (
+          <Link to="/" className="text-[14px] font-medium text-suave hover:text-grafite">
+            ← Início
+          </Link>
+        )}
+        {embutido ? (
+          <h3 className="text-[18px] font-semibold tracking-[-0.01em] text-grafite">O que comprar agora</h3>
+        ) : (
+          <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-grafite">O que comprar agora</h2>
+        )}
         <p className="text-[14px] leading-snug text-suave">
           Os modelos que mais devolvem o dinheiro investido por mês, já descontado o risco. Pelas suas vendas e compras e pela Tabela Semanal
           {resultado.mercadoLidoEm ? ` (lida em ${dataBr(resultado.mercadoLidoEm)})` : ''}. Só você vê.

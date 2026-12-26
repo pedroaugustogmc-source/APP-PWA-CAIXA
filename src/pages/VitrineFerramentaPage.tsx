@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Card, CardLabel } from '../components/Card'
-import { ComprovanteVenda, ConsultaImei, SimuladorParcelas } from '../components/IntegracoesPanel'
+import { ConsultaImei, SimuladorParcelas } from '../components/IntegracoesPanel'
+import { NotaFiscal } from '../components/NotaFiscal'
 import { DepreciacaoModelosManager } from '../components/DepreciacaoModelosManager'
 import { MembrosLojaManager } from '../components/MembrosLojaManager'
 import { FERRAMENTAS_LOJA, type FerramentaLoja } from '../lib/ferramentasLoja'
@@ -20,11 +21,11 @@ function Conteudo({ ferramenta }: { ferramenta: FerramentaLoja }): ReactNode {
       return (
         <>
           <ol className="space-y-1 text-[13.5px] leading-snug text-slate-600">
-            <li>1. Escolha a venda. Os dados do cliente e do aparelho vêm sozinhos.</li>
-            <li>2. Complete o que faltar (o CPF do cliente é opcional).</li>
-            <li>3. Toque em &quot;Copiar e abrir a conversa do comprovante&quot;, cole na conversa NOTA FISCAL e envie. O PDF volta lá.</li>
+            <li>1. Escolha a venda. Tudo o que a plataforma já tem vem preenchido.</li>
+            <li>2. Confira, complete o que faltar e ajuste o valor e a forma de pagamento se precisar.</li>
+            <li>3. Toque em &quot;Gerar a nota fiscal em PDF&quot;: o PDF sai pronto, no modelo da conversa NOTA FISCAL, e fica no histórico.</li>
           </ol>
-          <ComprovanteVenda />
+          <NotaFiscal />
         </>
       )
     case 'depreciacao':

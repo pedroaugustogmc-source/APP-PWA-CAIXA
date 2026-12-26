@@ -86,10 +86,7 @@ export function VendasPage() {
           <Button variant="primary" size="sm" className="shrink-0" onClick={() => navigate('/vendas/nova')}>
             <IconPlus className="h-3.5 w-3.5" /> Nova venda
           </Button>
-          {/* Conferir comprovante Pix contra golpe (pedido do Pedro, 24/12/2026). */}
-          <Button size="sm" className="shrink-0" onClick={() => navigate('/vendas/conferir-pix')} data-botao-conferir-pix>
-            Conferir Pix
-          </Button>
+          {/* O "Conferir Pix" saiu da tela (pedido do Pedro, 25/12/2026: "não precisa colocar isso"). Os registros continuam guardados. */}
         </div>
       </div>
 

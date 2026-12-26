@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Button } from '../components/Button'
 import { ErrorMessage } from '../components/ErrorMessage'
@@ -10,12 +10,17 @@ import { useConsignacoes, type Consignacao } from '../hooks/useConsignacoes'
 import { supabase } from '../lib/supabase'
 import { centavosParaCampo, hojeNoBrasil, lerReais } from '../lib/vitrine'
 import { lerLojaAtual } from '../lib/vitrineApi'
+import { usePrecosMercado } from '../hooks/usePrecosMercado'
+import { MODELOS_APPLE } from '../loja/lib/catalogo-apple'
+import { numerosDoServico, textosDivulgacao } from '../lib/consignacaoServico'
+import { copiarTexto } from '../lib/copiar'
 import {
   ROTULO_STATUS,
   codigoConsignacao,
   diasAte,
   formatarTelefone,
   linkWhatsApp,
+  ofertaDupla,
   repasseConsignado,
   sobraConsignado,
   somarDias,
@@ -62,8 +67,13 @@ export function ConsignacoesPage() {
   const hoje = hojeNoBrasil()
   const [destacada, setDestacada] = useState<string | null>(null)
   useAbrirPeloEstado('destacar', setDestacada)
-  const [mostrarEncerradas, setMostrarEncerradas] = useState(false)
+  const [aba, setAba] = useState<AbaConsignados>('na_loja')
   const [erroAcao, setErroAcao] = useState<string | null>(null)
+
+  useEffect(() => {
+    const alvo = destacada ? lista.find((c) => c.id === destacada) : null
+    if (alvo) setAba(alvo.status)
+  }, [destacada, lista])
 
   useEffect(() => {
     if (!destacada || !lista.some((c) => c.id === destacada)) return
@@ -83,7 +93,6 @@ export function ConsignacoesPage() {
 
   const naLoja = lista.filter((c) => c.status === 'na_loja')
   const aRepassar = lista.filter((c) => c.status === 'vendido').sort((a, b) => (a.repasse_ate ?? '').localeCompare(b.repasse_ate ?? ''))
-  const encerradas = lista.filter((c) => c.status === 'repassado' || c.status === 'devolvido')
   const somaNaLoja = naLoja.reduce((t, c) => t + c.preco_anuncio, 0)
   const totalRepassar = aRepassar.reduce((t, c) => t + (c.repasse ?? 0), 0)
   const comissoes = lista.filter((c) => c.status === 'vendido' || c.status === 'repassado').reduce((t, c) => t + (c.comissao ?? 0), 0)
@@ -94,95 +103,331 @@ export function ConsignacoesPage() {
     if (r.error) setErroAcao(r.error)
   }
 
+  const abas: { id: AbaConsignados; rotulo: string; lista: Consignacao[] }[] = [
+    { id: 'na_loja', rotulo: 'Na loja', lista: naLoja },
+    { id: 'vendido', rotulo: 'A repassar', lista: aRepassar },
+    { id: 'repassado', rotulo: 'Repassados', lista: lista.filter((c) => c.status === 'repassado') },
+    { id: 'devolvido', rotulo: 'Devolvidos', lista: lista.filter((c) => c.status === 'devolvido') },
+  ]
+  const abaAtual = abas.find((x) => x.id === aba) ?? abas[0]!
+  const mesAtual = hoje.slice(0, 7)
+  // A data do repasse (venda + 1 dia útil) marca o mês da venda.
+  const comissaoMes = lista.filter((c) => (c.status === 'vendido' || c.status === 'repassado') && (c.repasse_ate ?? c.criado_em).slice(0, 7) === mesAtual).reduce((t, c) => t + (c.comissao ?? 0), 0)
+  const usoPct = regras.max_valor > 0 ? Math.min(100, Math.round((somaNaLoja / regras.max_valor) * 100)) : 0
+
   return (
     <div className="space-y-5">
       <EstoqueSubNav />
+      {/* Título único (sugestão 1): o nome da tela já está na aba de cima. */}
+      <h2 className="sr-only">Consignados</h2>
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-grafite">Consignados</h2>
-          <p className="mt-1 text-[14px] leading-snug text-suave">Aparelhos de outras pessoas que você vende com comissão. Só você vê.</p>
-        </div>
+        <p className="min-w-0 text-[14px] leading-snug text-suave">Aparelhos de outras pessoas que você vende com comissão. Só você vê.</p>
         <Link
           to="/estoque/consignados/nova"
+          data-receber-aparelho
           className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-full bg-grafite px-4 text-[14px] font-medium text-creme hover:bg-brand-hover"
         >
-          + Nova
+          + Receber aparelho
         </Link>
       </div>
 
       {erro && <ErrorMessage message={erro} />}
       {erroAcao && <ErrorMessage message={erroAcao} />}
 
-      <div className="grid grid-cols-3 gap-2" data-resumo-consignados>
-        <div className="rounded-2xl border border-linha bg-papel p-3">
-          <p className="text-[12px] text-suave">Na loja</p>
-          <p className="text-[17px] font-semibold tabular-nums text-grafite">
-            {naLoja.length} de {regras.max_aparelhos}
-          </p>
-          <p className="text-[12px] leading-snug tabular-nums text-suave">
-            <span className="whitespace-nowrap">{real(somaNaLoja)}</span> <span className="whitespace-nowrap">de {real(regras.max_valor)}</span>
-          </p>
-        </div>
-        <div className={`rounded-2xl border p-3 ${aRepassar.length ? 'border-alerta/40 bg-alerta/5' : 'border-linha bg-papel'}`}>
-          <p className="text-[12px] text-suave">A repassar</p>
-          <p className="text-[17px] font-semibold tabular-nums text-grafite">{real(totalRepassar)}</p>
-          <p className="text-[12px] text-suave">{aRepassar.length} {aRepassar.length === 1 ? 'dono' : 'donos'}</p>
-        </div>
-        <div className="rounded-2xl border border-linha bg-papel p-3">
-          <p className="text-[12px] text-suave">Comissões</p>
-          <p className="text-[17px] font-semibold tabular-nums text-ok">{real(comissoes)}</p>
-          <p className="text-[12px] text-suave">já vendidos</p>
-        </div>
-      </div>
+      {lista.length === 0 ? (
+        <TelaVazia />
+      ) : (
+        <>
+          {/* Painel único no topo (sugestão 2). */}
+          <section className="rounded-3xl border border-linha bg-papel p-4 sm:p-5" data-resumo-consignados aria-label="Resumo dos consignados">
+            <div className="flex items-baseline justify-between gap-3">
+              <p className="text-[13px] text-suave">Na loja</p>
+              <p className="text-[13px] tabular-nums text-suave">
+                {real(somaNaLoja)} de {real(regras.max_valor)}
+              </p>
+            </div>
+            <p className="text-[24px] font-semibold leading-tight tabular-nums text-grafite" data-na-loja>
+              {naLoja.length} de {regras.max_aparelhos}
+            </p>
+            <div className="mt-2 h-2 overflow-hidden rounded-full bg-vitrine" aria-label={`${usoPct}% do limite usado`} data-uso-limite={usoPct}>
+              <div className={`h-full rounded-full ${usoPct >= 90 ? 'bg-alerta' : 'bg-grafite'}`} style={{ width: `${Math.max(usoPct, naLoja.length ? 3 : 0)}%` }} />
+            </div>
+            <div className="mt-3 grid grid-cols-2 divide-x divide-linha border-t border-linha pt-3">
+              <div className="pr-3">
+                <p className="text-[12.5px] text-suave">A repassar</p>
+                <p className={`text-[17px] font-semibold tabular-nums ${aRepassar.length ? 'text-alerta' : 'text-grafite'}`} data-a-repassar>
+                  {real(totalRepassar)}
+                </p>
+                <p className="text-[12px] text-suave">
+                  {aRepassar.length} {aRepassar.length === 1 ? 'dono' : 'donos'}
+                </p>
+              </div>
+              <div className="pl-3">
+                <p className="text-[12.5px] text-suave">Comissão do mês</p>
+                <p className="text-[17px] font-semibold tabular-nums text-ok" data-comissao-mes>
+                  {real(comissaoMes)}
+                </p>
+                <p className="text-[12px] text-suave">total: {real(comissoes)}</p>
+              </div>
+            </div>
+          </section>
 
-      {lista.length === 0 && (
-        <div className="rounded-3xl border border-linha bg-papel p-6 text-center">
-          <p className="text-[15px] font-medium text-grafite">Nenhuma consignação ainda.</p>
-          <p className="mt-1 text-[14px] text-suave">
-            Quando alguém quiser que você venda o iPhone dele, toque em "+ Nova". O app confere a procedência, calcula a comissão e faz o contrato.
-          </p>
-        </div>
-      )}
+          {/* Repasse pendente sempre no topo (sugestão 7). */}
+          {aRepassar.length > 0 && (
+            <section className="space-y-2 rounded-3xl border border-alerta/40 bg-alerta/5 p-4" aria-label="Repasse pendente" data-repasse-pendente>
+              <p className="text-[13px] font-semibold uppercase tracking-[0.06em] text-alerta">Repasse pendente · prazo de 1 dia útil</p>
+              {aRepassar.map((c) => {
+                const falta = c.repasse_ate ? diasAte(c.repasse_ate, hoje) : null
+                const msg = `Oi ${primeiroNome(c.dono_nome)}, aqui é da PhoneItz. Seu ${nomeAparelho(c)} foi vendido! Vou te mandar ${real(c.repasse ?? 0)} por Pix até ${dataBr(c.repasse_ate)}. Me confirma sua chave Pix?`
+                const zap = c.dono_telefone ? linkWhatsApp(c.dono_telefone, msg) : null
+                return (
+                  <div key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-papel px-3 py-2.5">
+                    <div className="min-w-0">
+                      <p className="truncate text-[14px] font-semibold text-grafite">
+                        {real(c.repasse ?? 0)} para {primeiroNome(c.dono_nome)}
+                      </p>
+                      <p className="text-[12.5px] text-suave">
+                        {codigoConsignacao(c.numero)} · {falta !== null && falta < 0 ? `atrasado ${-falta} ${-falta === 1 ? 'dia' : 'dias'}` : falta === 0 ? 'repassar hoje' : `até ${dataBr(c.repasse_ate)}`}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 gap-1.5">
+                      {zap && (
+                        <a href={zap} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-9 items-center rounded-full border border-linha-forte px-3 text-[12.5px] font-medium text-grafite" data-avisar-dono>
+                          Avisar o dono
+                        </a>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAba('vendido')
+                          setDestacada(c.id)
+                        }}
+                        className="inline-flex min-h-9 items-center rounded-full bg-grafite px-3 text-[12.5px] font-medium text-creme"
+                        data-registrar-repasse-topo
+                      >
+                        Registrar repasse
+                      </button>
+                    </div>
+                  </div>
+                )
+              })}
+            </section>
+          )}
 
-      {aRepassar.length > 0 && (
-        <Grupo titulo={`A repassar ao dono (${aRepassar.length})`}>
-          {aRepassar.map((c) => (
-            <Cartao key={c.id} c={c} hoje={hoje} destacada={destacada === c.id} acao={acao} registrarRepasse={registrarRepasse} desfazerRepasse={desfazerRepasse} devolver={devolver} atualizar={atualizar} />
-          ))}
-        </Grupo>
-      )}
-      {naLoja.length > 0 && (
-        <Grupo titulo={`Na loja (${naLoja.length})`}>
-          {naLoja.map((c) => (
-            <Cartao key={c.id} c={c} hoje={hoje} destacada={destacada === c.id} acao={acao} registrarRepasse={registrarRepasse} desfazerRepasse={desfazerRepasse} devolver={devolver} atualizar={atualizar} />
-          ))}
-        </Grupo>
-      )}
-      {encerradas.length > 0 && (
-        <section>
-          <button type="button" onClick={() => setMostrarEncerradas((m) => !m)} className="px-1 text-[13px] font-semibold uppercase tracking-[0.06em] text-suave hover:text-grafite">
-            Encerradas ({encerradas.length}) {mostrarEncerradas ? '▴' : '▾'}
-          </button>
-          {mostrarEncerradas && (
-            <ul className="mt-2.5 space-y-2.5">
-              {encerradas.map((c) => (
+          {/* Abas por situação com contagem (sugestão 5). */}
+          <div className="overflow-x-auto rounded-full border border-linha bg-papel p-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Situação" data-abas-consignados>
+            <div className="flex min-w-max gap-0.5 sm:min-w-0">
+              {abas.map((x) => (
+                <button
+                  key={x.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={abaAtual.id === x.id}
+                  onClick={() => setAba(x.id)}
+                  data-aba-consignado={x.id}
+                  className={`shrink-0 whitespace-nowrap rounded-full px-3.5 py-2 text-[13.5px] font-medium sm:flex-1 ${abaAtual.id === x.id ? 'bg-grafite text-creme' : 'text-suave hover:text-grafite'}`}
+                >
+                  {x.rotulo} <span className="tabular-nums opacity-80">{x.lista.length}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+          {abaAtual.lista.length === 0 ? (
+            <p className="rounded-3xl border border-linha bg-papel p-5 text-center text-[14px] text-suave" data-aba-vazia>
+              {abaAtual.id === 'na_loja' ? 'Nenhum aparelho consignado na loja agora.' : abaAtual.id === 'vendido' ? 'Nenhum repasse pendente.' : abaAtual.id === 'repassado' ? 'Nenhum repasse feito ainda.' : 'Nenhum aparelho devolvido.'}
+            </p>
+          ) : (
+            <ul className="space-y-2.5">
+              {abaAtual.lista.map((c) => (
                 <Cartao key={c.id} c={c} hoje={hoje} destacada={destacada === c.id} acao={acao} registrarRepasse={registrarRepasse} desfazerRepasse={desfazerRepasse} devolver={devolver} atualizar={atualizar} />
               ))}
             </ul>
           )}
-        </section>
+        </>
       )}
 
+      <SimuladorOferta regras={regras} />
+      {lista.length > 0 && <NumerosServico lista={lista} hoje={hoje} />}
+      <TextoDivulgar regras={regras} />
       <Regras regras={regras} salvar={salvarRegras} />
     </div>
   )
 }
 
-function Grupo({ titulo, children }: { titulo: string; children: ReactNode }) {
+type AbaConsignados = 'na_loja' | 'vendido' | 'repassado' | 'devolvido'
+
+/** Tela vazia que ensina (sugestão 3). */
+function TelaVazia() {
+  const passos = [
+    { t: 'Confira a procedência', d: 'IMEI na Anatel, iCloud desligado, documento do dono e Face ID. Sem origem comprovada, recuse.', i: 'M9 12l2 2 4-4M12 3l7 4v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V7l7-4Z' },
+    { t: 'Combine preço e comissão', d: 'Preço de anúncio, o mínimo do dono e a sua comissão. O app faz a conta de quanto ele recebe.', i: 'M12 3v18M16.5 7.5C16 5.9 14.3 5 12 5c-2.8 0-4.5 1.3-4.5 3.2 0 4.6 9 2.4 9 7 0 1.9-1.8 3.3-4.5 3.3-2.4 0-4.2-1-4.7-2.8' },
+    { t: 'Contrato e anúncio', d: 'Gere o contrato em PDF, assine com o dono e o aparelho entra na Loja com foto e vídeo.', i: 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6' },
+  ]
   return (
-    <section aria-label={titulo}>
-      <h3 className="mb-2.5 px-1 text-[13px] font-semibold uppercase tracking-[0.06em] text-suave">{titulo}</h3>
-      <ul className="space-y-2.5">{children}</ul>
+    <section className="rounded-3xl border border-linha bg-papel p-5" data-tela-vazia-consignados aria-label="Como funciona">
+      <p className="text-[16px] font-semibold text-grafite">Venda o iPhone de outras pessoas sem usar o seu caixa</p>
+      <ol className="mt-3 space-y-3">
+        {passos.map((p, n) => (
+          <li key={p.t} className="flex gap-3">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-vitrine text-grafite">
+              <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d={p.i} />
+              </svg>
+            </span>
+            <div className="min-w-0">
+              <p className="text-[14.5px] font-semibold text-grafite">
+                {n + 1}. {p.t}
+              </p>
+              <p className="text-[13px] leading-snug text-suave">{p.d}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <Link to="/estoque/consignados/nova" className="mt-4 inline-flex min-h-12 w-full items-center justify-center rounded-full bg-grafite text-[15px] font-semibold text-creme hover:bg-brand-hover" data-receber-vazio>
+        Receber um aparelho
+      </Link>
+    </section>
+  )
+}
+
+/** Simulador de oferta dupla antes de cadastrar (sugestão 4). */
+function SimuladorOferta({ regras }: { regras: RegrasConsignacao }) {
+  const mercado = usePrecosMercado()
+  const [slug, setSlug] = useState('')
+  const [capacidade, setCapacidade] = useState<number | null>(null)
+  const [pedido, setPedido] = useState('')
+  const modelos = useMemo(() => [...MODELOS_APPLE].sort((a, b) => b.ordem - a.ordem), [])
+  const modelo = modelos.find((m) => m.slug === slug) ?? null
+  const preco = lerReais(pedido)
+  const mediana = modelo && capacidade ? mercado.precos.find((p) => p.modelo_slug === modelo.slug && p.capacidade_gb === capacidade)?.mediana_centavos ?? null : null
+  const oferta = preco ? ofertaDupla(preco / 100, regras, mediana !== null ? mediana / 100 : null) : null
+  return (
+    <section className="space-y-3 rounded-3xl border border-linha bg-papel p-4 sm:p-5" aria-label="Alguém quer vender?" data-simulador-oferta>
+      <div>
+        <h3 className="text-[15px] font-semibold text-grafite">Alguém quer vender?</h3>
+        <p className="mt-0.5 text-[13px] text-suave">Escolha o modelo e o preço que a pessoa pede. Eu monto as duas ofertas antes de cadastrar.</p>
+      </div>
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-[1fr_8rem_9rem]">
+        <select
+          className={inputClass}
+          value={slug}
+          onChange={(e) => {
+            setSlug(e.target.value)
+            setCapacidade(null)
+          }}
+          aria-label="Modelo"
+          data-simulador-modelo
+        >
+          <option value="">Modelo</option>
+          {modelos.map((m) => (
+            <option key={m.slug} value={m.slug}>
+              {m.nome}
+            </option>
+          ))}
+        </select>
+        <select className={inputClass} value={capacidade ?? ''} onChange={(e) => setCapacidade(e.target.value ? Number(e.target.value) : null)} disabled={!modelo} aria-label="Capacidade" data-simulador-capacidade>
+          <option value="">GB</option>
+          {(modelo?.capacidades ?? []).map((c) => (
+            <option key={c} value={c}>
+              {gb(c)}
+            </option>
+          ))}
+        </select>
+        <input className={inputClass} inputMode="decimal" placeholder="Pede R$" value={pedido} onChange={(e) => setPedido(e.target.value)} aria-label="Preço que a pessoa pede" data-simulador-preco />
+      </div>
+      {oferta && (
+        <div className="space-y-2 rounded-2xl bg-vitrine p-3" data-simulador-resultado>
+          <div className="grid grid-cols-2 gap-2">
+            <div className="rounded-xl bg-papel p-2.5">
+              <p className="text-[12px] text-suave">Compro agora por</p>
+              <p className="text-[17px] font-semibold tabular-nums text-grafite" data-compro-por>
+                {oferta.compraAte > 0 ? real(oferta.compraAte) : 'não compensa'}
+              </p>
+              {oferta.compraAte > 0 && <p className="text-[12px] text-suave">lucro {real(Math.round(oferta.lucroCompra))}</p>}
+            </div>
+            <div className="rounded-xl bg-papel p-2.5">
+              <p className="text-[12px] text-suave">Vendo por {real(oferta.vendePor)}</p>
+              <p className="text-[17px] font-semibold tabular-nums text-grafite" data-dono-recebe>
+                recebe {real(oferta.donoRecebe)}
+              </p>
+              <p className="text-[12px] text-ok">sobra {real(oferta.sobraConsignado)} p/ você</p>
+            </div>
+          </div>
+          <p className="text-[13px] text-grafite">{oferta.conselho}</p>
+          {mediana !== null && <p className="text-[12px] text-suave">Mercado de Imperatriz: {real(mediana / 100)} (Tabela Semanal).</p>}
+          <p className="text-[12.5px] text-suave">Para mandar: “{oferta.frase}”</p>
+          <Link to="/estoque/consignados/nova" className="inline-flex min-h-10 items-center rounded-full bg-grafite px-4 text-[13.5px] font-medium text-creme" data-simulador-receber>
+            Receber este aparelho
+          </Link>
+        </div>
+      )}
+    </section>
+  )
+}
+
+/** Números do serviço (sugestão 10). */
+function NumerosServico({ lista, hoje }: { lista: Consignacao[]; hoje: string }) {
+  const n = numerosDoServico(lista, hoje)
+  return (
+    <section className="space-y-3 rounded-3xl border border-linha bg-papel p-4 sm:p-5" aria-label="Números do serviço" data-numeros-consignacao>
+      <h3 className="text-[15px] font-semibold text-grafite">Números do serviço</h3>
+      <div className="grid grid-cols-3 gap-2 text-center">
+        <div className="rounded-2xl bg-vitrine px-2 py-2.5">
+          <p className="text-[11.5px] text-suave">Comissão total</p>
+          <p className="text-[15px] font-semibold tabular-nums text-ok">{real(n.comissaoTotal)}</p>
+        </div>
+        <div className="rounded-2xl bg-vitrine px-2 py-2.5">
+          <p className="text-[11.5px] text-suave">Tempo para vender</p>
+          <p className="text-[15px] font-semibold tabular-nums text-grafite">{n.diasMedios !== null ? `${n.diasMedios} dias` : '—'}</p>
+        </div>
+        <div className="rounded-2xl bg-vitrine px-2 py-2.5">
+          <p className="text-[11.5px] text-suave">Voltaram ao dono</p>
+          <p className="text-[15px] font-semibold tabular-nums text-grafite">
+            {n.devolvidos} de {n.encerradas}
+          </p>
+        </div>
+      </div>
+      {n.porMes.length > 0 && (
+        <ul className="space-y-1 text-[13px]" data-comissao-por-mes>
+          {n.porMes.map((m) => (
+            <li key={m.mes} className="flex justify-between gap-3">
+              <span className="text-suave">{m.rotulo}</span>
+              <span className="tabular-nums text-grafite">
+                {real(m.comissao)} · {m.vendas} {m.vendas === 1 ? 'venda' : 'vendas'}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+/** Texto pronto para divulgar o serviço no Instagram e no WhatsApp (sugestão 11). */
+function TextoDivulgar({ regras }: { regras: RegrasConsignacao }) {
+  const textos = textosDivulgacao(regras)
+  const [copiado, setCopiado] = useState<string | null>(null)
+  async function copiar(id: string, t: string) {
+    if (await copiarTexto(t)) {
+      setCopiado(id)
+      window.setTimeout(() => setCopiado((c) => (c === id ? null : c)), 2000)
+    } else setCopiado(null)
+  }
+  return (
+    <section className="space-y-3 rounded-3xl border border-linha bg-papel p-4 sm:p-5" aria-label="Divulgar o serviço" data-divulgar-consignacao>
+      <div>
+        <h3 className="text-[15px] font-semibold text-grafite">Divulgar o serviço</h3>
+        <p className="mt-0.5 text-[13px] text-suave">Textos prontos, com as suas regras de hoje. Traz aparelho sem usar o seu caixa.</p>
+      </div>
+      {textos.map((t) => (
+        <div key={t.id} className="rounded-2xl border border-linha bg-creme p-3" data-texto-divulgar={t.id}>
+          <p className="text-[12px] font-semibold uppercase tracking-[0.06em] text-suave">{t.onde}</p>
+          <p className="mt-1 whitespace-pre-wrap text-[14px] leading-relaxed text-grafite">{t.texto}</p>
+          <button type="button" onClick={() => void copiar(t.id, t.texto)} className="mt-2 inline-flex min-h-9 items-center rounded-full bg-grafite px-3.5 text-[13px] font-medium text-creme" data-copiar-divulgar>
+            {copiado === t.id ? 'Copiado' : 'Copiar'}
+          </button>
+        </div>
+      ))}
     </section>
   )
 }
@@ -262,6 +507,17 @@ function Cartao({ c, hoje, destacada, acao, registrarRepasse, desfazerRepasse, d
         {situacao}
       </div>
 
+      {c.status === 'na_loja' && (
+        <div className="mt-3" data-barra-prazo={Math.max(0, faltam)}>
+          <div className="flex justify-between text-[12px] text-suave">
+            <span>Prazo de {c.prazo_dias} dias</span>
+            <span className={faltam < 0 ? 'text-loss' : faltam <= 3 ? 'text-alerta' : ''}>{faltam < 0 ? 'venceu' : faltam === 0 ? 'vence hoje' : `faltam ${faltam} ${faltam === 1 ? 'dia' : 'dias'}`}</span>
+          </div>
+          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-vitrine">
+            <div className={`h-full rounded-full ${faltam < 0 ? 'bg-loss' : faltam <= 3 ? 'bg-alerta' : 'bg-grafite'}`} style={{ width: `${Math.min(100, Math.max(4, ((c.prazo_dias - Math.max(0, faltam)) / Math.max(1, c.prazo_dias)) * 100))}%` }} />
+          </div>
+        </div>
+      )}
       <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 text-[13.5px]">
         {c.status === 'na_loja' && (
           <>
@@ -269,7 +525,7 @@ function Cartao({ c, hoje, destacada, acao, registrarRepasse, desfazerRepasse, d
             <dd className="text-right tabular-nums text-grafite">{real(c.preco_anuncio)}</dd>
             <dt className="text-suave">Mínimo do dono</dt>
             <dd className="text-right tabular-nums text-grafite">{real(c.preco_minimo)}</dd>
-            <dt className="text-suave">Dono recebe / sobra p/ você</dt>
+            <dt className="text-suave">Dono recebe / sua comissão</dt>
             <dd className="text-right tabular-nums text-grafite">
               {real(repasseConsignado(c.preco_anuncio, regra))} / <span className="text-ok">{real(sobraConsignado(c.preco_anuncio, regra))}</span>
             </dd>
@@ -439,14 +695,11 @@ function Regras({ regras, salvar }: { regras: RegrasConsignacao; salvar: (r: Reg
   }
 
   return (
-    <section aria-label="Regras da consignação" className="rounded-3xl border border-linha bg-papel p-4 sm:p-5" data-regras-consignacao>
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <h3 className="text-[15px] font-semibold text-grafite">Regras</h3>
-          <p className="mt-0.5 text-[13px] leading-snug text-suave">
-            Comissão de {String(regras.comissao_pct).replace('.', ',')}% com mínimo de {real(regras.comissao_minima)} · prazo de {regras.prazo_dias} dias · até {regras.max_aparelhos} aparelhos e {real(regras.max_valor)} ao mesmo tempo · repasse em até 1 dia útil.
-          </p>
-        </div>
+    <section aria-label="Regras da consignação" className={aberto ? 'rounded-3xl border border-linha bg-papel p-4 sm:p-5' : 'px-1'} data-regras-consignacao>
+      <div className="flex items-center justify-between gap-3">
+        <p className="min-w-0 text-[12.5px] leading-snug text-suave" data-regras-linha>
+          <span className="font-semibold text-grafite">Regras:</span> {String(regras.comissao_pct).replace('.', ',')}% · mínimo {real(regras.comissao_minima)} · {regras.prazo_dias} dias · {regras.max_aparelhos} aparelhos / {real(regras.max_valor)} · repasse em 1 dia útil
+        </p>
         {!aberto && <BotaoPeq onClick={abrir}>Mudar</BotaoPeq>}
       </div>
       {aberto && (
