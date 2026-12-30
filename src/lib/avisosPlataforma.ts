@@ -104,6 +104,16 @@ export interface EntradaAvisos {
   mercado?: { historico: PontoHistorico[]; anuncios: AnuncioParaMercado[] }
   /** Previsão de caixa: o menor saldo dos próximos 30 dias sem vender nada, quando fica negativo. */
   caixaNegativo?: { dia: string; saldo: number } | null
+  /** Backup da semana (só o dono): data do último backup feito neste aparelho. */
+  backup?: { ultimo: string | null }
+  /** Faturamento do ano contra o limite do MEI (só o dono; pedido do Pedro, 25/12/2026). */
+  mei?: { faturado: number; limite: number; nivel: 'ok' | 'atencao' | 'perto' | 'passou' | 'passou_muito'; texto: string; ano: number }
+  /** Orçamento dos gastos do mês que chegou a 80% ou passou (só o dono; pedido do Pedro, 26/12/2026). `mes` = "dezembro". */
+  orcamentos?: { categoria: string; total: number; orcamento: number; nivel: 'perto' | 'passou'; chaveMes: string; mes: string }[]
+  /** Categoria de gasto 30% acima da média dos últimos meses (0062). */
+  gastosDisparados?: { categoria: string; total: number; media: number; acima: number; chaveMes: string; mes: string }[]
+  /** Gastos fixos há 3 meses sem revisão ("ainda usa?") (0062). */
+  fixosRevisar?: { serieId: string; descricao: string; valor: number }[]
 }
 
 const PESO_NIVEL: Record<NivelAviso, number> = { urgente: 0, atencao: 1, info: 2 }
@@ -196,6 +206,79 @@ export function montarAvisos(e: EntradaAvisos): AvisoPlataforma[] {
         rotuloLink: 'Ver previsão',
       })
     }
+  }
+
+  /* ---------- Backup da semana (só o dono) ---------- */
+  if (e.backup) {
+    const dias = e.backup.ultimo ? Math.floor((e.agora - Date.parse(e.backup.ultimo)) / 86_400_000) : null
+    if (dias === null || dias >= 7) {
+      saida.push({
+        chave: 'backup-da-semana',
+        area: 'tarefas',
+        nivel: dias !== null && dias >= 14 ? 'atencao' : 'info',
+        titulo: 'Backup da semana',
+        texto:
+          dias === null
+            ? 'Ainda não tem backup neste aparelho. Baixe um arquivo com tudo da loja, trancado com uma senha só sua. Leva um minuto.'
+            : `O último backup neste aparelho foi há ${dias} dias. Baixe um novo: leva um minuto.`,
+        quando: e.backup.ultimo ?? new Date(e.agora).toISOString(),
+        link: '/config#backup',
+        rotuloLink: 'Fazer backup',
+      })
+    }
+  }
+
+  /* ---------- Limite do MEI (só o dono): avisa a partir de 70% ---------- */
+  if (e.mei && e.mei.nivel !== 'ok') {
+    saida.push({
+      chave: `mei:${e.mei.ano}:${e.mei.nivel}`,
+      area: 'financeiro',
+      nivel: e.mei.nivel === 'atencao' ? 'atencao' : 'urgente',
+      titulo: `Limite do MEI em ${e.mei.ano}`,
+      texto: e.mei.texto,
+      quando: new Date(e.agora).toISOString(),
+      link: '/financeiro/resumo#mei',
+      rotuloLink: 'Ver o limite',
+    })
+  }
+
+  /* ---------- Orçamento dos gastos (só o dono) ---------- */
+  for (const o of e.orcamentos ?? []) {
+    saida.push({
+      chave: `orcamento:${o.chaveMes}:${o.categoria}:${o.nivel}`,
+      area: 'financeiro',
+      nivel: o.nivel === 'passou' ? 'atencao' : 'info',
+      titulo: o.nivel === 'passou' ? `${o.categoria} passou do orçamento` : `${o.categoria} perto do orçamento`,
+      texto: `${reais(o.total)} de ${reais(o.orcamento)} em ${o.mes} (${Math.round((o.total / o.orcamento) * 100)}%).`,
+      quando: new Date(e.agora).toISOString(),
+      link: '/financeiro/gastos',
+      rotuloLink: 'Ver gastos',
+    })
+  }
+
+  for (const d of e.gastosDisparados ?? []) {
+    saida.push({
+      chave: `gasto-disparou:${d.chaveMes}:${d.categoria}`,
+      area: 'financeiro',
+      nivel: 'atencao',
+      titulo: `${d.categoria} disparou`,
+      texto: `${reais(d.total)} em ${d.mes}, ${Math.round(d.acima * 100)}% acima da média (${reais(d.media)}).`,
+      quando: new Date(e.agora).toISOString(),
+      link: '/financeiro/gastos',
+      rotuloLink: 'Ver gastos',
+    })
+  }
+  for (const f of e.fixosRevisar ?? []) {
+    saida.push({
+      chave: `fixo-revisar:${f.serieId}`,
+      area: 'financeiro',
+      nivel: 'info',
+      titulo: 'Ainda usa este gasto fixo?',
+      texto: `${f.descricao} · ${reais(f.valor)} por mês. Confira se ainda vale a pena.`,
+      quando: new Date(e.agora).toISOString(),
+      link: '/financeiro/gastos',
+      rotuloLink: 'Revisar',
+    })
   }
 
   /* ---------- Consignação (só o dono) ---------- */

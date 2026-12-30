@@ -12,7 +12,8 @@ import fonteMono from '../fonts/ibm-plex-mono-400.woff?url'
 import { fmtCpf, fmtFone, fmtImei, fmtReal, linhaSeguranca, linkConferencia, type DadosNota } from './notaFiscal'
 
 let fontesProntas = false
-function registrarFontes() {
+/** Registra a IBM Plex no gerador de PDF (uma vez só). Também usada pela etiqueta do aparelho. */
+export function registrarFontes() {
   if (fontesProntas) return
   Font.register({
     family: 'Plex',

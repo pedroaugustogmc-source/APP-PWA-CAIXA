@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import type { Database } from '../types/database'
+import { criarFetchComCache } from './semInternet'
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
@@ -38,7 +39,9 @@ const storageHibrido = {
   },
 }
 
+// Modo sem internet: leituras guardadas (criptografadas) neste aparelho; gravar fica bloqueado sem internet.
 export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
   auth: { storage: storageHibrido },
+  global: { fetch: criarFetchComCache() },
 })
 

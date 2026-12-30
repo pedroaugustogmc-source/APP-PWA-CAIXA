@@ -80,3 +80,31 @@ describe('temaSeguro', () => {
     expect(temaSeguro({ grafite: 'url(javascript:alert(1))' })).toBeNull()
   })
 })
+
+describe('modo escuro do painel', () => {
+  it('a paleta escura tem todas as cores que o app usa', async () => {
+    const { PALETA_ESCURA, CHAVES_EXTRAS } = await import('./temaDaLogo')
+    for (const k of [...CHAVES_TEMA, ...CHAVES_EXTRAS]) expect(PALETA_ESCURA[k], k).toMatch(/^#[0-9a-f]{6}$/)
+  })
+
+  it('todo texto lê bem no escuro (4,5:1 ou mais) sobre o fundo e sobre o cartão', async () => {
+    const { PALETA_ESCURA: p } = await import('./temaDaLogo')
+    for (const texto of ['grafite', 'suave', 'terracota', 'profit', 'loss', 'stale', 'alerta', 'slate-500', 'slate-600', 'slate-700']) {
+      for (const fundo of ['creme', 'papel', 'vitrine']) expect(contraste(p[texto]!, p[fundo]!), `${texto} sobre ${fundo}`).toBeGreaterThanOrEqual(4.5)
+    }
+    // Botão principal invertido: texto (creme escuro) sobre o botão (grafite claro).
+    expect(contraste(p.creme!, p.grafite!)).toBeGreaterThanOrEqual(4.5)
+    // Cartão do mês: texto sobre a "noite".
+    expect(contraste(p['noite-texto']!, p.noite!)).toBeGreaterThanOrEqual(4.5)
+  })
+
+  it('com logo, o destaque continua a cor da logo, clareada até ler bem no escuro', async () => {
+    const { paletaEscura } = await import('./temaDaLogo')
+    const azulEscuro = paletaEscura({ terracota: '#1f3a8a' } as Tema)
+    expect(contraste(azulEscuro.terracota!, azulEscuro.papel!)).toBeGreaterThanOrEqual(4.6)
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(azulEscuro.terracota!.slice(i, i + 2), 16))
+    expect(b!).toBeGreaterThan(r!) // continua azul
+    expect(b!).toBeGreaterThan(g!)
+    expect(paletaEscura(null).terracota).toBe('#d27c4a')
+  })
+})

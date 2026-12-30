@@ -1,5 +1,6 @@
 import { MODELOS_APPLE, type ModeloApple } from '../loja/lib/catalogo-apple'
 import { lerValor, normalizar, TELAS } from './buscaUniversal'
+import { formaFalada, sugerirCategoria, type CategoriaGasto, type FormaPagamento } from './gastos'
 
 // JARVIS (pedido do Pedro, 25/12/2026: "ELE VAI TER CONTROLE SOBRE TUDO", "SEM GASTAR").
 // Entende o que o Pedro fala ou digita, em português do jeito que se fala aqui, e transforma num
@@ -61,6 +62,17 @@ export type Comando =
   | { tipo: 'investir'; valor: number | null; modelo: ModeloApple | null; capacidadeGb: number | null }
   | { tipo: 'retorno_modelos' }
   | { tipo: 'dividir_lucro'; periodo: Periodo }
+  // Lote de estoque e de vendas (pedidos do Pedro, 25/12/2026, noite)
+  | { tipo: 'custo_parado' }
+  | { tipo: 'entregas' }
+  | { tipo: 'mei' }
+  | { tipo: 'descontos'; periodo: Periodo }
+  // Gastos da loja (pedido do Pedro, 26/12/2026)
+  | { tipo: 'gasto'; valor: number | null; descricao: string | null; categoria: CategoriaGasto | null; forma: FormaPagamento | null; quando: DataFalada | null; texto: string; parcelas?: number | null; fixo?: boolean }
+  | { tipo: 'proximas_cobrancas' }
+  | { tipo: 'onde_gasto'; texto: string }
+  | { tipo: 'quanto_gastei'; categoria: CategoriaGasto | null; texto: string }
+  | { tipo: 'mes_saudavel'; pessoal: boolean }
 
 /** Data dita na frase, resolvida depois com o dia de hoje: "dia 10", "10/01", "amanhã". */
 export type DataFalada = { tipo: 'dia'; dia: number; mes: number | null } | { tipo: 'daqui'; dias: number }
@@ -441,6 +453,26 @@ export function resolverData(d: DataFalada, hoje: string): string {
   return `${ano}-${pad2(mes)}-${pad2(Math.min(d.dia, ultimo(ano, mes)))}`
 }
 
+/** Data de um gasto (sempre no passado ou hoje): "dia 28" é deste mês se já passou, senão do mês passado. */
+export function resolverDataPassada(d: DataFalada, hoje: string): string {
+  const [a, m, dd] = hoje.split('-').map(Number) as [number, number, number]
+  if (d.tipo === 'daqui') return new Date(Date.UTC(a, m - 1, dd + d.dias)).toISOString().slice(0, 10)
+  const ultimo = (ano: number, mes: number) => new Date(Date.UTC(ano, mes, 0)).getUTCDate()
+  let ano = a
+  let mes = d.mes ?? m
+  if (d.mes ? d.mes > m || (d.mes === m && d.dia > dd) : d.dia > dd) {
+    if (d.mes) ano -= 1
+    else {
+      mes -= 1
+      if (mes < 1) {
+        mes = 12
+        ano -= 1
+      }
+    }
+  }
+  return `${ano}-${pad2(mes)}-${pad2(Math.min(d.dia, ultimo(ano, mes)))}`
+}
+
 const LIGACOES = /^(de|do|da|dos|das|o|a|os|as|um|uma|pra|pro|para|com|no|na|em|que|e|reais)$/
 
 /** Tira palavras de ligação das pontas: "de luz de" vira "luz". */
@@ -459,6 +491,9 @@ export function acharCodigo(t: string): Achado<string> | null {
   return m ? { valor: (m[2] ?? '').toUpperCase(), inicio: m.index + (m[1] ?? '').length, fim: m.index + (m[0] ?? '').length } : null
 }
 
+const RE_MES_SAUDAVEL = /\bquanto (?:eu )?(?:preciso|tenho que|tenho de|devo|falta) (?:vender|lucrar|tirar|faturar|fazer|ganhar)\b|\bquantos aparelhos (?:eu )?(?:preciso|tenho que|faltam|falta)\b|\bponto de (?:empate|equilibrio)\b|\bmes saudavel\b|\bfechar (?:o mes )?(?:saudavel|no azul)\b|\bquanto (?:eu )?(?:posso|da pra|da para|consigo) (?:tirar|retirar)\b|\bmeta (?:do mes )?saudavel\b/
+const RE_PERGUNTA_GASTO = /\b(quanto|quantos|qual|quais|mostra|mostrar|me mostra|ver|veja|lista|listar|resumo|total)\b.*\b(gastei|gastamos|gastos|gasto|despesas?)\b|\bgastei quanto\b|^(?:meus |os |e os )?(gastos|despesas)\b|\bcusto por venda\b|\bonde (?:eu )?(?:mais )?gast/
+const RE_GASTO = /\b(gastei|gastamos|gastou|gasto de|gasto com|despesa de|despesa com)\b|^(?:ja\s+)?(?:paguei|pagamos)\s+(?:r\$\s*)?\d|^(?:lanca|lancar|lance|anota|anotar|anote|registra|registrar|registre|bota|botar|poe|coloca|colocar)\s+(?:um |uma |o |a |esse |este )?(?:gasto|despesa)\b/
 const RE_LANCAR = /^(?:lanca|lancar|lance|anota|anotar|anote|registra|registrar|registre|coloca|colocar|cadastra|cadastrar|adiciona|adicionar|cria|criar|bota|botar|poe)\s+/
 const RE_MENSAGEM = /\b(?:escreve|escrever|escreva|cria|criar|faz|fazer|faca|gera|gerar|manda|mandar|monta|montar|me da|me de|prepara|preparar)\b.*\b(?:mensagem|texto|msg|recado|legenda|zap|whatsapp)\b/
 
@@ -517,6 +552,9 @@ function comandosNovos(t: string): Comando | null {
     return { tipo: 'resumo_dia' }
   }
 
+  // Mês saudável (pedido do Pedro, 30/12/2026): "quanto preciso vender esse mês?", "ponto de empate", "quanto posso tirar pra mim?".
+  if (RE_MES_SAUDAVEL.test(t)) return { tipo: 'mes_saudavel', pessoal: /\b(pra mim|para mim|retirar|tirar pra|tirar para|meu salario|pro labore)\b/.test(t) }
+
   // Mensagens: "escreve uma mensagem do A10", "cobra o Carlos", "manda mensagem pro Carlos cobrando"
   const cobrar = /^(?:cobra|cobrar|cobre|lembra|lembrar|lembre)\s+(?:o|a|do|da)?\s*(.+?)(?:\s+(?:de|da|do)\s+(?:pagar|pagamento|parcela))?$/.exec(t)
   if (cobrar && !/\bme\b/.test(cobrar[1] ?? '')) return { tipo: 'mensagem_cobranca', termo: limparPontas(cobrar[1] ?? '') }
@@ -547,6 +585,57 @@ function comandosNovos(t: string): Comando | null {
     if (valor || /\bretirada\b/.test(t)) {
       const motivo = /\b(pro labore|prolabore)\b/.test(t) ? 'Pró-labore' : /\bbezerr/.test(t) ? 'Bezerros' : null
       return { tipo: 'retirada', valor: valor?.valor ?? null, motivo }
+    }
+  }
+
+  // Gastos (pedido do Pedro, 26/12/2026): "quanto gastei com anúncio em dezembro?", "gastei 60 de gasolina".
+  // Gastos, segunda leva (30/12/2026): "onde mais gasto?", "o que vai ser cobrado?", "quanto falta das parcelas?".
+  if (/\b(onde|com quem|com o que|pra quem|para quem) (?:eu )?(?:mais )?(?:gast|pago mais|mais pago)\w*|\bonde vai (?:o|meu) dinheiro\b/.test(t)) return { tipo: 'onde_gasto', texto: t }
+  if (/\b(proximas? cobrancas?|o que (?:vai|vao) ser cobrad\w*|parcelas? que falta\w*|quanto falta (?:das|de) parcelas?|quais parcelas|(?:minhas |as )?parcelas (?:abertas|em aberto|a pagar))\b/.test(t)) return { tipo: 'proximas_cobrancas' }
+  if (RE_PERGUNTA_GASTO.test(t)) {
+    const semPergunta = t.replace(/\b(gastei|gastamos|gastos?|despesas?|quanto|quantos|qual|quais|esse|este|nesse|neste|mes|passado|custo|por|venda)\b/g, ' ')
+    return { tipo: 'quanto_gastei', categoria: /\boutros\b/.test(t) ? 'Outros' : sugerirCategoria(semPergunta), texto: t }
+  }
+  if (RE_GASTO.test(t)) {
+    const passado = /\b(gastei|gastamos|gastou|paguei|pagamos)\b/.test(t)
+    // Parcelado ("em 3x", "parcelado em 10 vezes") ou fixo ("todo mês", "mensal"): pode ter a 1ª cobrança no futuro.
+    const parc = /\b(?:(?:parcelad[oa]|parcelei|dividid[oa]|dividi)\s+)?(?:em\s+)?(\d{1,2})\s*(?:x|vezes)\b/.exec(t)
+    const parcelas = parc ? Number(parc[1]) : null
+    const fixo = !parcelas && /\b(todo mes|todos os meses|mensal|mensalmente|fixo|todo dia \d{1,2})\b/.test(t)
+    if ((parcelas && parcelas >= 2) || fixo) {
+      const semPlano = t.replace(parc?.[0] ?? '\u0000', ' ').replace(/\b(parcelad[oa]|parcelei|dividid[oa]|todo mes|todos os meses|mensalmente|mensal|fixo|todo)\b/g, ' ').replace(/\s+/g, ' ').trim()
+      const data = acharDataFalada(semPlano)
+      const semData = tirar(semPlano, data)
+      const valor = acharValor(semData)
+      let sobra = tirar(semData, valor)
+      const forma = formaFalada(sobra)
+      sobra = sobra
+        .replace(/\b(?:no|na|em|pelo|pela|com|de)?\s*(?:pix|dinheiro|especie|cartao de credito|cartao de debito|cartao|credito|debito|boleto|transferencia)\b/g, ' ')
+        .replace(/\b(gastei|gastamos|gastou|gasto|gastos|despesa|despesas|paguei|pagamos|lanca|lancar|lance|anota|anotar|anote|registra|registrar|registre|bota|botar|poe|coloca|colocar|hoje|ontem|anteontem|reais|real|ja|dia|vezes|em)\b/g, ' ')
+        .replace(/(^|\s)r\$(?=\s|$)/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+      const descricao = limparPontas(sobra) || null
+      return { tipo: 'gasto', valor: valor?.valor ?? null, descricao, categoria: descricao ? sugerirCategoria(descricao) : null, forma, quando: data?.valor ?? null, texto: t, parcelas: parcelas && parcelas >= 2 ? Math.min(48, parcelas) : null, fixo }
+    }
+    let data = acharDataFalada(t)
+    const ontem = /(^|\s)(anteontem|ontem)(?=\s|$)/.exec(t)
+    if (!data && ontem) data = { valor: { tipo: 'daqui', dias: ontem[2] === 'anteontem' ? -2 : -1 }, inicio: ontem.index + (ontem[1] ?? '').length, fim: ontem.index + (ontem[0] ?? '').length }
+    // "lança uma despesa de 300 pra dia 15": é conta para pagar depois (A pagar), não gasto.
+    const futuro = data && (data.valor.tipo === 'dia' || data.valor.dias > 0)
+    if (!(futuro && !passado)) {
+      const semData = tirar(t, data)
+      const valor = acharValor(semData)
+      let sobra = tirar(semData, valor)
+      const forma = formaFalada(sobra)
+      sobra = sobra
+        .replace(/\b(?:no|na|em|pelo|pela|com|de)?\s*(?:pix|dinheiro|especie|cartao de credito|cartao de debito|cartao|credito|debito|boleto|transferencia)\b/g, ' ')
+        .replace(/\b(gastei|gastamos|gastou|gasto|gastos|despesa|despesas|paguei|pagamos|lanca|lancar|lance|anota|anotar|anote|registra|registrar|registre|bota|botar|poe|coloca|colocar|hoje|ontem|anteontem|reais|real|ja)\b/g, ' ')
+        .replace(/(^|\s)r\$(?=\s|$)/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+      const descricao = limparPontas(sobra) || null
+      return { tipo: 'gasto', valor: valor?.valor ?? null, descricao, categoria: descricao ? sugerirCategoria(descricao) : null, forma, quando: data?.valor ?? null, texto: t }
     }
   }
 
@@ -632,6 +721,12 @@ function continuacao(t: string, anterior: Comando | null | undefined): Comando |
     const p = acharPeriodo(resto, 'mes')
     if (/hoje|ontem|semana|mes|ano/.test(resto)) return { ...anterior, periodo: p }
   }
+  if (anterior.tipo === 'quanto_gastei') {
+    const mesNovo = /\b(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro|mes passado|esse mes|este mes)\b/.test(resto)
+    const categoria = /\boutros\b/.test(resto) ? 'Outros' : sugerirCategoria(resto)
+    if (/\b(todos|tudo|geral|total)\b/.test(resto)) return { ...anterior, categoria: null, texto: mesNovo ? resto : anterior.texto }
+    if (mesNovo || categoria) return { tipo: 'quanto_gastei', categoria: categoria ?? anterior.categoria, texto: mesNovo ? resto : anterior.texto }
+  }
   if (anterior.tipo === 'pagar' || anterior.tipo === 'receber') {
     if (/hoje|semana|mes|atrasad|vencid/.test(resto)) return { ...anterior, quando: /atrasad|vencid/.test(resto) ? 'atrasadas' : /hoje/.test(resto) ? 'hoje' : /mes/.test(resto) ? 'mes' : 'semana' }
     if (/\b(receber|a receber)\b/.test(resto)) return { tipo: 'receber', quando: anterior.quando }
@@ -674,6 +769,7 @@ function comGrafiaOriginal(c: Comando, bruto: string): Comando {
     return { ...c, quem: quem.split(' ').map(maiuscula).join(' '), descricao: c.descricao ? maiuscula(trechoOriginal(bruto, normalizar(c.descricao))) : null }
   }
   if (c.tipo === 'lancar_pagar') return { ...c, descricao: maiuscula(trechoOriginal(bruto, normalizar(c.descricao))) }
+  if (c.tipo === 'gasto' && c.descricao) return { ...c, descricao: maiuscula(trechoOriginal(bruto, c.descricao)) }
   return c
 }
 
@@ -711,6 +807,16 @@ export function interpretarComando(bruto: string, dono = true, anterior?: Comand
 
   const buscar = RE_BUSCAR.exec(t)
   if (buscar) return { tipo: 'buscar', termo: (buscar[1] ?? '').replace(/^(o|a|os|as|pelo|pela|por)\s+/, '').trim() }
+
+  if (/\bmei\b|limite (do|de) faturamento|microempreendedor/.test(t)) return { tipo: 'mei' }
+  if (/\bentregas?\b/.test(t) && !/checklist|foto/.test(t)) return { tipo: 'entregas' }
+  if (/\bdescontos?\b/.test(t) && /\b(dei|dado|dados|demos|dando|quanto|total|mes|semana|hoje|ontem|ano)\b/.test(t)) return { tipo: 'descontos', periodo: acharPeriodo(t) }
+  if (
+    /custo (de |do |pra |para )?(segurar|deixar parado|estoque parado|dinheiro parado|capital parado|ficar parado)|(quanto|o que) (me )?(custa|custou|ta custando|esta custando) (segurar|deixar|o estoque|ter o estoque|o parado)|idade do estoque|saude do estoque|\bliquidez\b|vende mais rapido|giro do estoque/.test(
+      t,
+    )
+  )
+    return { tipo: 'custo_parado' }
 
   if (/\blucr|\bganhei\b|\bganhamos\b|\bmargem\b/.test(t)) return { tipo: 'lucro', periodo: acharPeriodo(t) }
   if (/\b(quanto|quantos|quantas)\b.*\b(vend|fatur)|\bfaturamento\b|\bfaturei\b|\breceita\b|\bvendas (de|da|do|desse|dessa|deste|desta|hoje|ontem|no|na)\b|\bvendi\b/.test(t)) {
@@ -751,10 +857,10 @@ export function interpretarComando(bruto: string, dono = true, anterior?: Comand
 
 /** Exemplos por assunto, nas abas do JARVIS (pedido do Pedro: organizar por tipo). */
 export const ABAS_JARVIS: { id: string; titulo: string; exemplos: string[] }[] = [
-  { id: 'hoje', titulo: 'Hoje', exemplos: ['O que eu faço agora?', 'Resumo do dia', 'Quais são os avisos?', 'O que tenho para pagar hoje?', 'Quanto dá para gastar hoje?'] },
-  { id: 'dinheiro', titulo: 'Dinheiro', exemplos: ['Quanto lucrei esse mês?', 'E no mês passado?', 'Quanto tenho no caixa?', 'Divide o lucro do mês', 'Tira 300 pra mim'] },
+  { id: 'hoje', titulo: 'Hoje', exemplos: ['O que eu faço agora?', 'Resumo do dia', 'Quais entregas tenho hoje?', 'Quais são os avisos?', 'O que tenho para pagar hoje?', 'Quanto dá para gastar hoje?'] },
+  { id: 'dinheiro', titulo: 'Dinheiro', exemplos: ['Quanto lucrei esse mês?', 'E no mês passado?', 'Quanto tenho no caixa?', 'Gastei 60 de gasolina', 'Quanto gastei com anúncio em dezembro?', 'Quanto preciso vender esse mês?', 'Quanto posso tirar pra mim?', 'Quanto dei de desconto esse mês?', 'Quanto falta para o limite do MEI?', 'Divide o lucro do mês', 'Tira 300 pra mim'] },
   { id: 'comprar', titulo: 'Comprar', exemplos: ['Vale a pena comprar iPhone 13 128 por 2.000 bateria 88?', 'Qual modelo dá mais retorno?', 'Se eu investir 5 mil, quanto volta?', 'Quanto vale o iPhone 14 128?'] },
-  { id: 'estoque', titulo: 'Estoque', exemplos: ['Quais aparelhos estão parados?', 'Tem iPhone 13 de 128?', 'Cadastra iPhone 13 128 azul bateria 89 por 2.100', 'Muda o preço do A10 para 5.290', 'Vender o A05'] },
+  { id: 'estoque', titulo: 'Estoque', exemplos: ['Quais aparelhos estão parados?', 'Quanto custa segurar o estoque parado?', 'Abre o inventário', 'Tem iPhone 13 de 128?', 'Cadastra iPhone 13 128 azul bateria 89 por 2.100', 'Muda o preço do A10 para 5.290', 'Vender o A05'] },
   { id: 'contas', titulo: 'Contas', exemplos: ['Lança conta de luz de 150 pra dia 10', 'O João vai me pagar 300 dia 15', 'Marca o aluguel como pago', 'Quem está me devendo?'] },
   { id: 'mensagens', titulo: 'Mensagens', exemplos: ['Escreve uma mensagem do A10', 'Cobra o Carlos', 'Procura Maria'] },
 ]

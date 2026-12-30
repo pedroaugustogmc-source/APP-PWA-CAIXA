@@ -75,7 +75,8 @@ export async function lerEntradaFinanceira(): Promise<{ entrada: EntradaFinancei
   ])
   if (vendas.error || aparelhos.error || pagar.error || receber.error || config.error) throw new Error('leitura')
   const entrada: EntradaFinanceiro = {
-    vendas: ((vendas.data ?? []) as unknown as (VendaCompleta & { trade_in?: unknown })[]).map(({ trade_in, ...v }) => ({
+    // Venda devolvida (0060) fica no histórico, mas fora das contas.
+    vendas: ((vendas.data ?? []) as unknown as (VendaCompleta & { trade_in?: unknown })[]).filter((v) => v.status === 'concluida').map(({ trade_in, ...v }) => ({
       ...v,
       tradeIn: (Array.isArray(trade_in) ? (trade_in[0] ?? null) : (trade_in ?? null)) as VendaCompleta['tradeIn'],
     })),

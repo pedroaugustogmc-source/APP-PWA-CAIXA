@@ -14,7 +14,7 @@ import { caixaAtual, dinheiroParado, divisaoDoLucro, nomeDoMes, reservaGarantia,
 import type { VendaCompleta } from '../types/domain'
 
 let fontesProntas = false
-function registrarFontes() {
+export function registrarFontes() {
   if (fontesProntas) return
   Font.register({
     family: 'Plex',
@@ -28,9 +28,9 @@ function registrarFontes() {
   fontesProntas = true
 }
 
-const COR = { creme: '#f9f7f2', grafite: '#2c2d2b', suave: '#5f5d58', linha: '#e3dfd6', papel: '#fffefb', ok: '#2f5d3a', perda: '#a3361a' }
+export const COR = { creme: '#f9f7f2', grafite: '#2c2d2b', suave: '#5f5d58', linha: '#e3dfd6', papel: '#fffefb', ok: '#2f5d3a', perda: '#a3361a' }
 
-const s = StyleSheet.create({
+export const s = StyleSheet.create({
   pagina: { backgroundColor: COR.creme, color: COR.grafite, fontFamily: 'Plex', fontSize: 9.5, paddingTop: 34, paddingBottom: 56, paddingHorizontal: 36 },
   topo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 },
   marca: { flexDirection: 'row', alignItems: 'center' },
@@ -57,7 +57,7 @@ const s = StyleSheet.create({
 const r$ = (v: Decimal | number) => formatBRL(v)
 const menos = (v: Decimal) => (v.isZero() ? r$(v) : `− ${r$(v)}`)
 
-function Linha({ a, b, ultimo, cor }: { a: string; b: string; ultimo?: boolean; cor?: string }) {
+export function Linha({ a, b, ultimo, cor }: { a: string; b: string; ultimo?: boolean; cor?: string }) {
   return (
     <View style={ultimo ? s.linhaFim : s.linha}>
       <Text style={{ color: COR.suave, flex: 1, paddingRight: 8 }}>{a}</Text>
@@ -269,7 +269,7 @@ export async function gerarRelatorioFinanceiro(dados: { entrada: EntradaFinancei
   return pdf(documento).toBlob()
 }
 
-function entregarArquivo(blob: Blob, nomeArquivo: string) {
+export function entregarArquivo(blob: Blob, nomeArquivo: string) {
   const arquivo = new File([blob], nomeArquivo, { type: blob.type })
   const nav = navigator as Navigator & { canShare?: (d: { files: File[] }) => boolean }
   if (nav.canShare?.({ files: [arquivo] }) && /iPhone|iPad|Android/i.test(navigator.userAgent)) {

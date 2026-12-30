@@ -5,7 +5,7 @@ import { acharMercado, DIAS_LEITURA_ANTIGA, type PrecoMercado } from './precoInt
 import { buscar, type ItemBusca } from './buscaUniversal'
 import { modeloDoCatalogo } from './imeiCamera'
 import { custoTotalAparelho, diasEntre } from './calculations'
-import { ABAS_JARVIS, EXEMPLOS_JARVIS, resolverData, type Comando, type Periodo, type QuandoConta, type RascunhoCadastro } from './jarvisFala'
+import { ABAS_JARVIS, EXEMPLOS_JARVIS, resolverData, resolverDataPassada, type Comando, type Periodo, type QuandoConta, type RascunhoCadastro } from './jarvisFala'
 import { normalizar } from './buscaUniversal'
 import { semanasDoMes } from './dashboard'
 import { divisaoDoLucro, resumoDoMes } from './resumoFinanceiro'
@@ -16,8 +16,15 @@ import type { EntradaComprar } from './oQueComprar'
 import type { PontoHistorico } from './mercadoHistorico'
 import { orientar, type PassoJarvis } from './jarvisOrientar'
 import { MODELOS_APPLE } from '../loja/lib/catalogo-apple'
+import { custoDeSegurar, idadeDoEstoque } from './saudeEstoque'
+import { descontoDaVenda, situacaoMei } from './vendaExtras'
+import { totalDaVenda } from './vendaNumeros'
+import type { Entrega, VendaExtra } from './vendaExtrasApi'
 import type { ModeloApple } from '../loja/lib/catalogo-apple'
+import { mesSaudavel } from './mesSaudavel'
+import { categoriaDoGasto, chaveMes, gastosDoMes, mesAnterior, mesDe, mesFalado, naoEGasto, nomeMes, pareceConserto, pareceRepetido, resumoGastos, rotuloForma, type CategoriaGasto, type MesRef } from './gastos'
 import type { Aparelho } from '../types/domain'
+import { faltaDoParcelado, ondeMaisGasta, planejarGasto, proximasCobrancas, proximoDia, totalPlanejado } from './gastosPlano'
 
 // As respostas do JARVIS, feitas com os mesmos cálculos das telas (Início, Resumo, Previsão,
 // Estoque): o número que ele fala é o mesmo que aparece na tela. Nada aqui grava no banco:
@@ -37,6 +44,12 @@ export interface DadosJarvis {
   anuncios?: (AnuncioJarvis & { aparelho_id?: string | null })[]
   /** Leituras da Tabela Semanal (precos_mercado_historico), da mais nova para a mais antiga. */
   historico?: PontoHistorico[]
+  /** Fila de entregas (0060). */
+  entregas?: Entrega[]
+  /** Checklist, desconto e venda casada de cada venda (0060). */
+  extrasVendas?: VendaExtra[]
+  /** Orçamento do mês por categoria de gasto (0061, só o dono). */
+  orcamentos?: Partial<Record<CategoriaGasto, number>>
 }
 
 export interface CartaoJarvis {
@@ -254,6 +267,11 @@ function graficoDoPeriodo(d: DadosJarvis, periodo: Periodo, tipo: 'lucro' | 'ven
     return { ...base, titulo: `${titulo} mês a mês`, barras }
   }
   return undefined
+}
+
+/** Vendas concluídas no mês (para o custo por venda dos gastos). */
+function vendasNoMes(d: DadosJarvis, m: MesRef): number {
+  return d.entrada.vendas.filter((v) => v.status === 'concluida' && chaveMes(mesDe(v.data_venda)) === chaveMes(m)).length
 }
 
 function acharContas<T extends { descricao: string; status: string; data_vencimento: string; cliente_nome?: string | null }>(lista: T[], termo: string): T[] {
@@ -500,6 +518,93 @@ function responderBase(cmd: Comando, d: DadosJarvis): RespostaJarvis {
         texto: `Você tem ${plural(parado.quantidade, 'aparelho', 'aparelhos')} seus no estoque, ${reais0(parado.total.toNumber())} de custo, em média ${plural(parado.mediaDias, 'dia', 'dias')} parados.`,
         linhas,
         acoes,
+      }
+    }
+
+    case 'custo_parado': {
+      // Mesma conta da tela Saúde do estoque (capital rendendo a taxa da loja, juros compostos por dia).
+      const taxa = d.entrada.config.taxa_capital_anual ?? null
+      const seg = custoDeSegurar(d.entrada.aparelhos, { hoje: d.hoje, taxaAnual: taxa })
+      const idade = idadeDoEstoque(d.entrada.aparelhos, d.hoje)
+      const acoes = [{ rotulo: 'Abrir Saúde do estoque', para: '/estoque/saude' }]
+      if (!seg.itens.length) return { texto: 'Nenhum aparelho seu no estoque agora: nada parado custando.', acoes }
+      const caros = [...seg.itens].sort((a, b) => b.total - a.total).slice(0, 3)
+      const faixas = idade.faixas.filter((f) => f.qtd > 0).map((f) => `${f.titulo}: ${plural(f.qtd, 'aparelho', 'aparelhos')} · ${reais0(f.capital)}`)
+      return {
+        texto: `Segurar o estoque já custou ${reais(seg.total)} de rendimento que o dinheiro teria dado. Cada dia a mais custa ${reais(seg.porDia)}.`,
+        cartoes: [
+          { rotulo: 'Já custou', valor: reais(seg.total), tom: 'alerta' },
+          { rotulo: 'Por dia', valor: reais(seg.porDia), tom: 'neutro' },
+          { rotulo: 'Capital parado', valor: reais0(idade.capital), detalhe: plural(idade.total, 'aparelho', 'aparelhos'), tom: 'neutro' },
+        ],
+        linhas: [...caros.map((c) => `${c.nome} · ${plural(c.dias, 'dia', 'dias')} · já custou ${reais(c.total)}`), ...faixas],
+        contexto: [`A conta: capital de cada aparelho rendendo ${seg.taxaAnual.toLocaleString('pt-BR', { maximumFractionDigits: 2 })}% ao ano, dia a dia, desde a compra. Mude a taxa em Saúde do estoque.`],
+        acoes,
+        proximos: ['Quais aparelhos estão parados?', 'O que eu faço agora?'],
+      }
+    }
+
+    case 'entregas': {
+      const acoes = [{ rotulo: 'Abrir entregas', para: '/vendas#entregas' }]
+      const lista = (d.entregas ?? []).filter((e) => e.status === 'agendada').sort((a, b) => a.quando.localeCompare(b.quando))
+      if (!lista.length) return { texto: 'Nenhuma entrega agendada. Combinou com um cliente? Agende em Vendas e eu te lembro antes.', acoes }
+      const fmt = (iso: string) => new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Fortaleza', weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)).replace('.', '')
+      const diaDe = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Fortaleza' }).format(new Date(iso))
+      const hoje = lista.filter((e) => diaDe(e.quando) === d.hoje)
+      const atrasadas = lista.filter((e) => Date.parse(e.quando) < Date.now())
+      return {
+        texto: hoje.length
+          ? `Hoje ${hoje.length === 1 ? 'tem 1 entrega' : `tem ${hoje.length} entregas`}${atrasadas.length ? `, ${plural(atrasadas.length, 'atrasada', 'atrasadas')}` : ''}. Ao todo, ${plural(lista.length, 'na fila', 'na fila')}.`
+          : `Nenhuma entrega hoje. A próxima: ${lista[0]!.descricao}, ${fmt(lista[0]!.quando)}.`,
+        urgentes: atrasadas.length ? atrasadas.map((e) => `Atrasada: ${e.descricao} para ${e.cliente_nome} (${fmt(e.quando)}, ${e.local}).`) : undefined,
+        linhas: lista.slice(0, 5).map((e) => `${fmt(e.quando)} · ${e.descricao} · ${e.cliente_nome} · ${e.local}`),
+        acoes,
+      }
+    }
+
+    case 'mei': {
+      const s = situacaoMei({
+        hoje: d.hoje,
+        meiAbertoEm: d.entrada.config.mei_aberto_em ?? null,
+        vendas: d.entrada.vendas.filter((v) => v.status === 'concluida').map((v) => ({ data_venda: v.data_venda, total: totalDaVenda(v) })),
+      })
+      return {
+        texto: `${s.temMei ? '' : 'Você ainda não tem MEI; a conta mostra o limite que valeria. '}Faturamento de ${s.ano}: ${reais(s.faturado)} de ${reais(s.limite)}. ${s.texto}`,
+        cartoes: [
+          { rotulo: `Faturado em ${s.ano}`, valor: reais0(s.faturado), tom: s.nivel === 'ok' ? 'bom' : s.nivel === 'atencao' ? 'neutro' : 'ruim' },
+          { rotulo: 'Limite', valor: reais0(s.limite), detalhe: s.proporcional ? `proporcional: ${plural(s.meses, 'mês', 'meses')}` : undefined, tom: 'neutro' },
+          { rotulo: 'Falta', valor: reais0(s.falta), tom: s.falta > 0 ? 'neutro' : 'ruim' },
+        ],
+        contexto: ['Limites da LC 238/2026: R$ 81 mil até 2026, R$ 110 mil em 2027 e R$ 140 mil a partir de 2028. Conta o total vendido; venda devolvida não entra. Confirme os detalhes com o contador.'],
+        acoes: [{ rotulo: 'Abrir o limite do MEI', para: '/financeiro/resumo#mei' }],
+      }
+    }
+
+    case 'descontos': {
+      const { filtro, nome } = periodoDe(cmd.periodo, d.hoje)
+      const doPeriodo = vendasNoPeriodo(d.entrada.vendas, filtro)
+      const porVenda = new Map((d.extrasVendas ?? []).map((x) => [x.venda_id, x]))
+      let total = 0
+      let comDesconto = 0
+      const linhas: string[] = []
+      for (const v of doPeriodo) {
+        const ex = porVenda.get(v.id)
+        if (!ex) continue
+        const desc = descontoDaVenda(ex.itens.map((i) => ({ nome: i.nome, quantidade: i.quantidade, precoTabela: i.preco_tabela, precoVendido: i.preco_vendido, custo: i.custo })))
+        if (desc.total > 0) {
+          total += desc.total
+          comDesconto++
+          linhas.push(`${dataBr(v.data_venda)} · ${v.cliente_nome?.trim() || 'Sem nome'} · ${reais(desc.total)}`)
+        }
+      }
+      const semRegistro = doPeriodo.filter((v) => !porVenda.has(v.id)).length
+      return {
+        texto: comDesconto
+          ? `${nome.charAt(0).toUpperCase()}${nome.slice(1)} você deu ${reais(total)} de desconto em ${plural(comDesconto, 'venda', 'vendas')}. Esse valor saiu inteiro do lucro.`
+          : `${nome.charAt(0).toUpperCase()}${nome.slice(1)} nenhuma venda saiu com desconto sobre o preço anunciado.`,
+        linhas: [...linhas.slice(0, 6), ...(semRegistro ? [`${plural(semRegistro, 'venda é', 'vendas são')} de antes do registro de desconto (25/12/2026) e não entram na conta.`] : [])],
+        contexto: ['A conta: preço anunciado na Loja (ou de catálogo) menos o preço vendido, item por item.'],
+        acoes: [{ rotulo: 'Abrir vendas', para: '/vendas' }],
       }
     }
 
@@ -762,6 +867,187 @@ function responderBase(cmd: Comando, d: DadosJarvis): RespostaJarvis {
           botao: pagar ? 'Confirmar: paguei' : 'Confirmar: recebi',
         },
         acoes: [abrir],
+      }
+    }
+
+    case 'gasto': {
+      const abrirGastos = { rotulo: 'Abrir Gastos', para: '/financeiro/gastos' }
+      if (cmd.valor === null) return { texto: 'Quanto foi o gasto? Fale assim: gastei 60 de gasolina.', acoes: [abrirGastos] }
+      // O que não é gasto vai para o lugar certo (para o lucro sair certo).
+      if (/\biphone\b/.test(cmd.texto) && !pareceConserto(cmd.texto) && !/\b(capa|capinha|pelicula|carregador|cabo|fonte)\b/.test(cmd.texto)) {
+        return { texto: 'Compra de aparelho não é gasto: cadastre no Estoque com o custo dele. Assim o lucro da venda sai certo e o caixa bate.', acoes: [{ rotulo: 'Ir para o Estoque', para: '/estoque/aparelhos' }] }
+      }
+      const nao = naoEGasto(`${cmd.texto}`)
+      if (nao && nao.tipo !== 'taxa_venda' && nao.tipo !== 'aparelho') return { texto: `${nao.titulo}. ${nao.texto}`, acoes: nao.para ? [{ rotulo: nao.rotulo ?? 'Abrir', para: nao.para }] : [abrirGastos] }
+      // Parcelado ou fixo (30/12/2026): vira as parcelas (ou a 1ª do fixo), com a 1ª cobrança no dia falado.
+      if (cmd.parcelas || cmd.fixo) {
+        const passado = /\b(gastei|gastamos|gastou|paguei|pagamos)\b/.test(cmd.texto)
+        const dataPlano = !cmd.quando ? d.hoje : cmd.quando.tipo === 'dia' && !cmd.quando.mes && !passado ? proximoDia(cmd.quando.dia, d.hoje) : passado ? resolverDataPassada(cmd.quando, d.hoje) : resolverData(cmd.quando, d.hoje)
+        const cat: CategoriaGasto = cmd.categoria ?? 'Outros'
+        const desc = cmd.descricao ?? cat
+        const config = d.entrada.config
+        const cartao = config.cartao_fecha_dia && config.cartao_vence_dia ? { fecha: config.cartao_fecha_dia, vence: config.cartao_vence_dia } : null
+        const linhasPlano = planejarGasto({ valor: cmd.valor, categoria: cat, descricao: desc, forma: cmd.forma, data: dataPlano, tipo: cmd.parcelas ? 'parcelado' : 'fixo', parcelas: cmd.parcelas ?? undefined, automatico: cmd.forma === 'credito' || /\b(automatic|debito automatico)\w*/.test(cmd.texto) }, d.hoje, cartao)
+        const dia = Number(dataPlano.slice(8, 10))
+        const resumo = cmd.parcelas
+          ? `Lancei ${desc} em ${linhasPlano.length}x de ${reais(linhasPlano[linhasPlano.length - 1]!.valor)} (${reais(totalPlanejado(linhasPlano))} no total), todo dia ${dia}.`
+          : `Lancei ${desc}: ${reais(cmd.valor)} todo mês, no dia ${dia}.`
+        return {
+          texto: cmd.parcelas ? 'Confere o parcelado antes de lançar:' : 'Confere o gasto fixo antes de lançar:',
+          linhas: cmd.categoria ? undefined : ['Não reconheci a categoria: coloquei em Outros.'],
+          confirmar: {
+            titulo: cmd.parcelas ? 'Lançar parcelado' : 'Lançar gasto fixo',
+            campos: [
+              ['Valor', cmd.parcelas ? `${linhasPlano.length}x de ${reais(linhasPlano[linhasPlano.length - 1]!.valor)} · total ${reais(totalPlanejado(linhasPlano))}` : `${reais(cmd.valor)} por mês`],
+              ['Em quê', cat],
+              ['O que foi', desc],
+              ['Como paga', rotuloForma(cmd.forma) ?? 'Não informado'],
+              [cmd.parcelas ? '1ª parcela' : '1ª cobrança', `${dataBr(dataPlano)}/${dataPlano.slice(0, 4)} (todo dia ${dia})`],
+              ['Cobrado sozinho', linhasPlano[0]!.cobranca_automatica ? 'Sim, no dia' : 'Não, fica em A pagar'],
+            ],
+            acao: { tipo: 'gasto_planejado', linhas: linhasPlano, resumo },
+            botao: cmd.parcelas ? 'Confirmar parcelado' : 'Confirmar gasto fixo',
+          },
+          acoes: [abrirGastos],
+        }
+      }
+      const data = cmd.quando ? resolverDataPassada(cmd.quando, d.hoje) : d.hoje
+      if (data > d.hoje) return { texto: 'Gasto é o que já foi pago. Conta para pagar depois vai em A pagar: fale "lança conta de ... pra dia ...".' }
+      const categoria: CategoriaGasto = cmd.categoria ?? 'Outros'
+      const descricao = cmd.descricao ?? categoria
+      // Conta pendente com o mesmo valor: é pagar essa conta, não lançar outro gasto.
+      const pendente = d.entrada.contasPagar
+        .filter((c) => c.status === 'pendente' && Math.round(Number(c.valor) * 100) === Math.round(cmd.valor! * 100))
+        .find((c) => categoriaDoGasto(c) === categoria || (cmd.descricao && normalizar(c.descricao).split(' ').some((p) => p.length >= 4 && normalizar(cmd.descricao!).includes(p))))
+      if (pendente) {
+        return {
+          texto: `Você tem a conta "${pendente.descricao}" de ${reais(Number(pendente.valor))} em A pagar. Se foi ela que você pagou, é só marcar como paga (ela entra nos gastos sozinha):`,
+          confirmar: { titulo: 'Marcar como paga', campos: [['Conta', pendente.descricao], ['Valor', reais(Number(pendente.valor))], ['Vencimento', dataBr(pendente.data_vencimento)], ['Pago em', dataBr(d.hoje)]], acao: { tipo: 'marcar_paga', id: pendente.id, descricao: pendente.descricao }, botao: 'Confirmar: paguei essa conta' },
+          acoes: [abrirGastos],
+        }
+      }
+      const linhas: string[] = []
+      if (!cmd.categoria) linhas.push(cmd.descricao ? `Não reconheci a categoria: coloquei em Outros.` : 'Sem descrição: coloquei em Outros. Da próxima, fale o que foi, como "gastei 60 de gasolina".')
+      if (pareceConserto(cmd.texto)) linhas.push('Se for conserto de um aparelho do estoque, some no custo dele em Gastos › Lançar gasto: assim o lucro da venda sai certo.')
+      if (nao?.tipo === 'taxa_venda') linhas.push(nao.texto)
+      const repetido = pareceRepetido({ valor: cmd.valor, categoria, descricao, data }, d.entrada.contasPagar)
+      if (repetido) linhas.push(`Atenção: já tem ${reais(Number(repetido.valor))} em ${categoriaDoGasto(repetido)} no dia ${dataBr(repetido.data_pagamento!)} (${repetido.descricao}). Confere se não é o mesmo.`)
+      const orc = d.orcamentos?.[categoria]
+      if (orc) {
+        const m = mesDe(data)
+        const jaFoi = gastosDoMes(d.entrada.contasPagar, m).filter((g) => categoriaDoGasto(g) === categoria).reduce((t, g) => t + Math.round(Number(g.valor) * 100), 0) / 100
+        const depois = jaFoi + cmd.valor
+        if (depois > orc) linhas.push(`Com este, ${categoria} passa do orçamento de ${nomeMes(m, false)}: ${reais(depois)} de ${reais(orc)}.`)
+      }
+      return {
+        texto: 'Confere antes de lançar o gasto (entra como já pago):',
+        linhas: linhas.length ? linhas : undefined,
+        confirmar: {
+          titulo: 'Lançar gasto',
+          campos: [['Valor', reais(cmd.valor)], ['Em quê', categoria], ['O que foi', descricao], ['Como pagou', rotuloForma(cmd.forma) ?? 'Não informado'], ['Data', `${dataBr(data)}/${data.slice(0, 4)}`]],
+          acao: { tipo: 'gasto', valor: cmd.valor, categoria, descricao, forma: cmd.forma, data },
+          botao: 'Confirmar gasto',
+        },
+        acoes: [abrirGastos],
+      }
+    }
+
+    case 'proximas_cobrancas': {
+      const lista = proximasCobrancas(d.entrada.contasPagar, d.hoje, 60)
+      const acoes = [{ rotulo: 'Abrir Gastos', para: '/financeiro/gastos' }]
+      if (lista.length === 0) return { texto: 'Nada para ser cobrado nos próximos 60 dias: nenhuma parcela, fixo ou gasto agendado em aberto.', acoes }
+      const total = lista.reduce((t, c) => t + Math.round(Number(c.valor) * 100), 0) / 100
+      const grupos = new Set(lista.map((c) => c.parcela_grupo).filter(Boolean) as string[])
+      const linhas = lista.slice(0, 8).map((c) => `${dataBr(c.data_vencimento)} · ${c.descricao}: ${reais(Number(c.valor))}${c.cobranca_automatica ? ' (cobrado sozinho)' : ''}${c.data_vencimento < d.hoje ? ' (atrasada)' : ''}`)
+      if (lista.length > 8) linhas.push(`E mais ${lista.length - 8}.`)
+      for (const g of grupos) {
+        const f = faltaDoParcelado(d.entrada.contasPagar, g)
+        const nome = d.entrada.contasPagar.find((c) => c.parcela_grupo === g)?.descricao.replace(/\s*\(\d+\/\d+\)$/, '')
+        if (nome && f.parcelas > 0) linhas.push(`${nome}: faltam ${f.parcelas} ${f.parcelas === 1 ? 'parcela' : 'parcelas'}, ${reais(f.valor)}.`)
+      }
+      return { texto: `Nos próximos 60 dias vão ser cobrados ${reais(total)} em ${lista.length} ${lista.length === 1 ? 'conta' : 'contas'}:`, linhas, acoes }
+    }
+
+    case 'onde_gasto': {
+      const m = mesFalado(cmd.texto, d.hoje) ?? mesDe(d.hoje)
+      const ranking = ondeMaisGasta(d.entrada.contasPagar, m)
+      const acoes = [{ rotulo: 'Abrir Gastos', para: '/financeiro/gastos' }]
+      if (ranking.length === 0) return { texto: `Nenhum gasto em ${nomeMes(m, false)} ainda.`, acoes }
+      return {
+        texto: `Onde mais foi dinheiro em ${nomeMes(m, false)}:`,
+        linhas: ranking.map((l, i) => `${i + 1}. ${l.nome}: ${reais(l.total)} (${l.vezes} ${l.vezes === 1 ? 'vez' : 'vezes'})`),
+        acoes,
+      }
+    }
+
+    case 'quanto_gastei': {
+      const m = mesFalado(cmd.texto, d.hoje) ?? mesDe(d.hoje)
+      const r = resumoGastos(d.entrada.contasPagar, m, d.orcamentos ?? {}, vendasNoMes(d, m))
+      const ant = resumoGastos(d.entrada.contasPagar, mesAnterior(m), d.orcamentos ?? {}, 0)
+      const nome = nomeMes(m, false)
+      const nomeAnt = nomeMes(mesAnterior(m), false)
+      const acoes = [{ rotulo: 'Abrir Gastos', para: '/financeiro/gastos' }]
+      if (cmd.categoria) {
+        const l = r.categorias.find((x) => x.categoria === cmd.categoria)
+        const la = ant.categorias.find((x) => x.categoria === cmd.categoria)
+        const total = l?.total ?? 0
+        const itens = gastosDoMes(d.entrada.contasPagar, m).filter((g) => categoriaDoGasto(g) === cmd.categoria)
+        const linhas = itens.slice(0, 6).map((g) => `${dataBr(g.data_pagamento!)} · ${g.descricao} · ${reais(Number(g.valor))}`)
+        if (itens.length > 6) linhas.push(`e mais ${plural(itens.length - 6, 'lançamento', 'lançamentos')}.`)
+        const partes = [`Em ${nome} você gastou ${reais(total)} com ${cmd.categoria}${itens.length ? ` (${plural(itens.length, 'lançamento', 'lançamentos')})` : ''}.`]
+        if (l?.orcamento) partes.push(`É ${Math.round((l.uso ?? 0) * 100)}% do orçamento de ${reais(l.orcamento)}${l.nivel === 'passou' ? ': passou' : ''}.`)
+        partes.push(`Em ${nomeAnt}: ${reais(la?.total ?? 0)}.`)
+        return {
+          texto: partes.join(' '),
+          cartoes: [
+            { rotulo: `${cmd.categoria} em ${nome}`, valor: reais(total), tom: l?.nivel === 'passou' ? 'ruim' : l?.nivel === 'perto' ? 'alerta' : 'neutro' },
+            { rotulo: nomeAnt.charAt(0).toUpperCase() + nomeAnt.slice(1), valor: reais(la?.total ?? 0), tom: 'neutro' },
+          ],
+          linhas: linhas.length ? linhas : undefined,
+          acoes,
+        }
+      }
+      if (!r.quantidade) return { texto: `Nenhum gasto lançado em ${nome}.${ant.total ? ` Em ${nomeAnt} foram ${reais(ant.total)}.` : ''}`, acoes }
+      const comp = ant.total === 0 ? `Em ${nomeAnt} não teve gasto lançado.` : r.diferenca === 0 ? `Igual a ${nomeAnt}.` : `${reais(Math.abs(r.diferenca))} a ${r.diferenca > 0 ? 'mais' : 'menos'} que ${nomeAnt}.`
+      const conta = r.custoPorVenda !== null ? ` Custo por venda: ${reais(r.custoPorVenda)} (${reais(r.total)} ÷ ${plural(r.vendas, 'venda', 'vendas')}).` : ''
+      const passou = r.categorias.filter((l) => l.nivel === 'passou')
+      return {
+        texto: `Em ${nome} os gastos somam ${reais(r.total)} em ${plural(r.quantidade, 'lançamento', 'lançamentos')}. ${comp}${conta}`,
+        urgentes: passou.length ? passou.map((l) => `${l.categoria} passou do orçamento: ${reais(l.total)} de ${reais(l.orcamento ?? 0)}.`) : undefined,
+        cartoes: [
+          { rotulo: `Gastos de ${nome}`, valor: reais(r.total), tom: r.diferenca > 0 && ant.total > 0 ? 'alerta' : 'neutro' },
+          { rotulo: 'Custo por venda', valor: r.custoPorVenda !== null ? reais(r.custoPorVenda) : '—', detalhe: r.custoPorVenda !== null ? `${plural(r.vendas, 'venda', 'vendas')}` : 'sem venda no mês', tom: 'neutro' },
+        ],
+        grafico: { titulo: `Gastos de ${nome} por categoria`, barras: r.categorias.filter((l) => l.total > 0).map((l, i) => ({ rotulo: l.categoria, valor: l.total, destaque: i === 0 })), dinheiro: true },
+        acoes,
+      }
+    }
+
+    case 'mes_saudavel': {
+      const s = mesSaudavel(d.entrada, mesDe(d.hoje), d.hoje, d.lucroMinimo ?? null)
+      const nome = nomeMes(s.mes, false)
+      const aps = (n: number | null) => (n === null ? '' : plural(n, 'aparelho', 'aparelhos'))
+      const precisa = `Para ${nome} fechar saudável você precisa tirar ${reais(s.precisaLucrar)} de lucro nas vendas: ${reais(s.gastoDoMes)} de gastos + ${reais(s.lucroDesejado)} de lucro para você${s.usouMeta ? ' (sua meta)' : ''}.`
+      const feito = s.falta > 0
+        ? `Já tirou ${reais(s.lucroFeito)} (${aps(s.aparelhosVendidos)}): falta ${reais(s.falta)}${s.faltaAparelhos ? `, cerca de ${aps(s.faltaAparelhos)}` : ''}${s.diasRestantes > 0 ? ` em ${plural(s.diasRestantes, 'dia', 'dias')}` : ''}.`
+        : `Já tirou ${reais(s.lucroFeito)} (${aps(s.aparelhosVendidos)}): meta batida.`
+      const tirar = `Dá para tirar para você agora: ${reais(s.podeTirar)}${s.pctPessoal !== null ? ` (${s.pctPessoal}% do lucro que sobrou depois dos gastos)` : ''}${s.retiradasDoMes > 0 ? `, já descontados ${reais(s.retiradasDoMes)} que você tirou no mês` : ''}.`
+      const linhas = [
+        s.usouMedia ? `Gastos: usei a média dos 3 meses anteriores (${reais(s.mediaAnterior ?? 0)}), maior que o lançado até agora.` : `Gastos: ${reais(s.gastosPagos)} pagos + ${reais(s.aPagar)} que ainda vencem no mês.`,
+        s.lucroPorAparelho !== null ? `Lucro por aparelho: ${reais(s.lucroPorAparelho)}${s.fonteMargem === 'vendas' ? ' (margem média dos últimos 90 dias' : ' (lucro mínimo dos Ajustes'}${s.reservaPorAparelho > 0 ? `, menos ${reais(s.reservaPorAparelho)} da reserva de garantia)` : ')'}. Empate: ${aps(s.aparelhosEmpate)}.` : 'Sem venda nos últimos 90 dias e sem lucro mínimo nos Ajustes: não dá para contar aparelhos ainda.',
+      ]
+      if (!s.usouMeta) linhas.push('Sem meta de lucro em Ajustes: usei a regra de loja saudável (sobrar pelo menos o mesmo valor dos gastos).')
+      if (s.projecao !== null) linhas.push(`No ritmo de hoje o mês fecha com ${reais(s.projecao)} de lucro nas vendas: ${s.projecao >= s.precisaLucrar ? 'na meta' : 'abaixo da meta'}.`)
+      if (s.pesoDosGastos !== null && s.pesoDosGastos > 0.5) linhas.push(`Os gastos levam ${Math.round(s.pesoDosGastos * 100)}% do lucro das vendas: acima do saudável (até 50%).`)
+      return {
+        texto: cmd.pessoal ? `${tirar} ${precisa}` : `${precisa} ${feito} ${tirar}`,
+        cartoes: [
+          { rotulo: 'Precisa tirar', valor: reais(s.precisaLucrar), detalhe: s.aparelhosParaMeta !== null ? aps(s.aparelhosParaMeta) : undefined, tom: 'neutro' },
+          { rotulo: 'Já tirou', valor: reais(s.lucroFeito), detalhe: aps(s.aparelhosVendidos), tom: s.situacao === 'saudavel' ? 'bom' : s.situacao === 'contas_pagas' ? 'alerta' : 'ruim' },
+          { rotulo: 'Pode tirar pra você', valor: reais(s.podeTirar), tom: 'neutro' },
+        ],
+        linhas,
+        acoes: [{ rotulo: 'Abrir Gastos', para: '/financeiro/gastos' }],
       }
     }
 

@@ -101,9 +101,10 @@ export function kpiFluxoCaixa(
       .filter((a) => !vieramNaTroca.has(a.id) && a.data_compra && dentroDoPeriodo(a.data_compra, periodo))
       .flatMap((a) => [a.custo_compra, ...(a.custos_extras ?? []).map((x) => x.valor)]),
   )
+  // Compra no cartão da loja (0062): o dinheiro sai do caixa no dia da fatura (caixa_em), não no dia da compra.
   const contasPagas = somar(
     contasPagar
-      .filter((c) => c.status === 'quitada' && c.data_pagamento && dentroDoPeriodo(c.data_pagamento, periodo))
+      .filter((c) => c.status === 'quitada' && c.data_pagamento && dentroDoPeriodo(c.caixa_em ?? c.data_pagamento, periodo))
       .map((c) => c.valor),
   )
   const comissoes = somar(doPeriodo.map((v) => v.comissao_vendedor_valor ?? 0))

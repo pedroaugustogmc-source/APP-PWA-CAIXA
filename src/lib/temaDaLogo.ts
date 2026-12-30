@@ -189,13 +189,97 @@ export function temaSeguro(t: unknown): Tema | null {
   return Object.keys(saida).length ? saida : null
 }
 
-/** Aplica as cores no app inteiro (painel e loja), por cima das cores padrão. */
+/* ---------- Modo escuro do painel (fila aprovada pelo Pedro, 25/12/2026) ---------- */
+
+/** Cores que não vêm da logo, mas mudam no modo escuro (dinheiro, avisos e o cartão escuro do Início). */
+export const CHAVES_EXTRAS = ['alerta', 'ok', 'profit', 'loss', 'stale', 'noite', 'noite-texto'] as const
+
+/**
+ * Paleta escura: fundo quase preto quente, cartões um tom acima, texto creme.
+ * Contraste conferido (WCAG 4,5:1 ou mais) de cada texto sobre o fundo e sobre o cartão.
+ */
+export const PALETA_ESCURA: Tema = {
+  grafite: '#ebe8e1',
+  terracota: '#d27c4a',
+  creme: '#151614',
+  papel: '#1e1f1d',
+  suave: '#aaa69d',
+  vitrine: '#262724',
+  linha: '#33342f',
+  'linha-forte': '#46473f',
+  brand: '#ebe8e1',
+  'brand-hover': '#ffffff',
+  'brand-active': '#d6d2c9',
+  'slate-50': '#151614',
+  'slate-100': '#262724',
+  'slate-200': '#33342f',
+  'slate-300': '#46473f',
+  'slate-400': '#8a877f',
+  'slate-500': '#a19e95',
+  'slate-600': '#aaa69d',
+  'slate-700': '#c6c2b9',
+  'slate-800': '#dbd7ce',
+  'slate-900': '#ebe8e1',
+  'slate-950': '#f6f3ec',
+  white: '#1e1f1d',
+  alerta: '#ea9a70',
+  ok: '#7fc792',
+  profit: '#7fc792',
+  loss: '#f0846a',
+  stale: '#e2ad58',
+  noite: '#2a2b28',
+  'noite-texto': '#f4f1ea',
+}
+
+/** Clareia a cor (mesmo tom) até ter o contraste pedido sobre um fundo escuro. */
+function clarearAte(cor: Hsl, fundo: string, minimo: number): string {
+  const c = { ...cor }
+  let hex = hslParaHex(c)
+  for (let i = 0; i < 100 && contraste(hex, fundo) < minimo && c.l < 1; i++) {
+    c.l = Math.min(1, c.l + 0.01)
+    hex = hslParaHex(c)
+  }
+  return hex
+}
+
+/** A paleta escura; com logo, o destaque continua sendo a cor da logo (clareada para ler bem no escuro). */
+export function paletaEscura(claro: Tema | null): Tema {
+  const p = { ...PALETA_ESCURA }
+  if (claro?.terracota) {
+    const [r, g, b] = hexParaRgb(claro.terracota)
+    p.terracota = clarearAte(rgbParaHsl(r, g, b), p.papel!, 4.6)
+  }
+  return p
+}
+
+let ultimoTema: Tema | null = null
+let escuro = false
+
+/** Liga ou desliga o modo escuro (quem decide é modoEscuro.ts: preferência + só dentro do painel). */
+export function definirEscuro(sim: boolean): void {
+  if (escuro === sim) return
+  escuro = sim
+  aplicarTema(ultimoTema)
+}
+
+/**
+ * Aplica as cores no app inteiro (painel e loja), por cima das cores padrão.
+ * As cores claras ficam sempre guardadas em --claro-*: o que o cliente vê (modo apresentação) usa essas.
+ */
 export function aplicarTema(t: Tema | null): void {
+  ultimoTema = t
   if (typeof document === 'undefined') return
   const raiz = document.documentElement
-  for (const chave of CHAVES_TEMA) raiz.style.removeProperty(`--color-${chave}`)
+  for (const chave of [...CHAVES_TEMA, ...CHAVES_EXTRAS]) {
+    raiz.style.removeProperty(`--color-${chave}`)
+    raiz.style.removeProperty(`--claro-${chave}`)
+  }
   const seguro = temaSeguro(t)
-  if (seguro) for (const [chave, valor] of Object.entries(seguro)) raiz.style.setProperty(`--color-${chave}`, valor)
-  const fundo = seguro?.creme ?? '#f9f7f2'
+  if (seguro) for (const [chave, valor] of Object.entries(seguro)) raiz.style.setProperty(`--claro-${chave}`, valor)
+  if (escuro) for (const [chave, valor] of Object.entries(paletaEscura(seguro))) raiz.style.setProperty(`--color-${chave}`, valor)
+  else if (seguro) for (const [chave, valor] of Object.entries(seguro)) raiz.style.setProperty(`--color-${chave}`, valor)
+  raiz.dataset.tema = escuro ? 'escuro' : 'claro'
+  raiz.style.colorScheme = escuro ? 'dark' : 'light'
+  const fundo = escuro ? PALETA_ESCURA.creme! : (seguro?.creme ?? '#f9f7f2')
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', fundo)
 }

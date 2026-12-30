@@ -52,7 +52,7 @@ export function vendasNoPeriodo(vendas: VendaCompleta[], periodo?: PeriodoFiltro
   return vendas.filter((v) => v.status === 'concluida' && dentroDoPeriodo(v.data_venda, periodo))
 }
 
-function margemDaVenda(venda: VendaCompleta): Decimal {
+export function margemDaVenda(venda: VendaCompleta): Decimal {
   return calcularMargemVenda({
     itens: venda.itens.map((item) => ({
       precoUnitario: item.preco_unitario,

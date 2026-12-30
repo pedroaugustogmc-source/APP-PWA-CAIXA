@@ -41,7 +41,7 @@ function ehHeic(arquivo: File) {
 }
 
 /** Abre a imagem já virada do jeito certo. Os metadados ficam para trás (o canvas não os copia). */
-async function abrir(arquivo: File): Promise<ImageBitmap> {
+export async function abrir(arquivo: File): Promise<ImageBitmap> {
   try {
     return await createImageBitmap(arquivo, { imageOrientation: "from-image" });
   } catch (e) {
@@ -52,6 +52,8 @@ async function abrir(arquivo: File): Promise<ImageBitmap> {
   }
 }
 
+import { aplicarLuz, medirNiveis, NIVEIS_NEUTROS, retanguloDoCorte, type AjusteFoto } from "./padronizarFoto";
+
 /** Formato das fotos no site: vertical 4:5, o mesmo quadro da vitrine. A foto preenche o quadro inteiro. */
 export const PROPORCAO_FOTO = 4 / 5;
 
@@ -60,12 +62,19 @@ export const PROPORCAO_FOTO = 4 / 5;
  * assim a foto cobre o quadro inteiro no site sem faixa vazia e sem a marca ser cortada.
  * O recorte é feito na leitura (nunca cria uma tela do tamanho original), o que funciona até com fotos de 48 MP no iPhone.
  */
-function redimensionar(img: ImageBitmap | HTMLCanvasElement, ladoMaior: number, proporcao?: number): HTMLCanvasElement {
+function redimensionar(img: ImageBitmap | HTMLCanvasElement, ladoMaior: number, proporcao?: number, corte?: AjusteFoto["recorte"]): HTMLCanvasElement {
   let sx = 0;
   let sy = 0;
   let sw = img.width;
   let sh = img.height;
-  if (proporcao) {
+  if (proporcao && corte) {
+    // Corte escolhido no editor (arrastar e zoom), sempre 4:5 e dentro da foto.
+    const r = retanguloDoCorte(img.width, img.height, proporcao, corte);
+    sx = r.x;
+    sy = r.y;
+    sw = r.w;
+    sh = r.h;
+  } else if (proporcao) {
     const atual = sw / sh;
     if (atual > proporcao * 1.01) {
       const nova = Math.round(sh * proporcao);
@@ -261,12 +270,14 @@ async function aplicarMarca(tela: HTMLCanvasElement, marca: Marca) {
 }
 
 /** Prepara uma foto. Com `marca`, aplica a marca da loja nas versões média e grande. */
-export async function prepararFoto(arquivo: File, marca: Marca | null): Promise<FotoPreparada> {
+export async function prepararFoto(arquivo: File, marca: Marca | null, ajuste?: AjusteFoto): Promise<FotoPreparada> {
   if (arquivo.size > 40 * 1024 * 1024) throw new Error("Foto grande demais (mais de 40 MB).");
   const img = await abrir(arquivo);
   try {
     const formato = await descobrirFormato();
-    const grande = redimensionar(img, TAMANHOS.grande, PROPORCAO_FOTO);
+    const grande = redimensionar(img, TAMANHOS.grande, PROPORCAO_FOTO, ajuste?.recorte);
+    // Fotos padronizadas (25/12/2026): luz automática e brilho fino antes da marca, para a marca ficar na cor certa.
+    if (ajuste && (ajuste.luz || ajuste.brilho)) aplicarLuz(grande, ajuste.luz ? medirNiveis(grande) : NIVEIS_NEUTROS, ajuste.brilho ?? 0);
     const media = redimensionar(grande, TAMANHOS.media);
     const miniatura = redimensionar(media, TAMANHOS.miniatura);
     if (marca) {

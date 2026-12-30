@@ -2,6 +2,7 @@
 // as regras do banco deixam qualquer pessoa ver o que está publicado em lojas no ar,
 // então sem o filtro o painel mostraria aparelhos de outras lojas.
 
+import type { AjusteFoto } from './padronizarFoto'
 import { supabase } from './supabase'
 import { mensagemErroAmigavel } from './erros'
 import { prepararFoto, type Marca } from './fotosVitrine'
@@ -53,11 +54,12 @@ export function urlFoto(caminho: string): string {
 export async function lerLojaAtual(): Promise<{ lojaId: string | null; dono: boolean; nomeLoja: string | null }> {
   const { data: lojaId, error } = await supabase.rpc('phoneitz_current_loja_id')
   if (error || !lojaId) return { lojaId: null, dono: false, nomeLoja: null }
+  // Sessão deste aparelho (não precisa de internet): o banco continua conferindo tudo pela própria regra de acesso.
   const [{ data: sessao }, { data: loja }] = await Promise.all([
-    supabase.auth.getUser(),
+    supabase.auth.getSession(),
     supabase.from('lojas').select('user_id, nome').eq('id', lojaId).maybeSingle(),
   ])
-  return { lojaId, dono: !!loja && loja.user_id === sessao.user?.id, nomeLoja: loja?.nome ?? null }
+  return { lojaId, dono: !!loja && loja.user_id === sessao.session?.user.id, nomeLoja: loja?.nome ?? null }
 }
 
 export async function lerConfigVitrine(lojaId: string) {
@@ -165,10 +167,11 @@ export async function enviarFoto(
   arquivo: File,
   ordem: number,
   marca: Marca | null,
+  ajuste?: AjusteFoto,
 ): Promise<Resultado> {
   let preparada
   try {
-    preparada = await prepararFoto(arquivo, marca)
+    preparada = await prepararFoto(arquivo, marca, ajuste)
   } catch (e) {
     return {
       erro: e instanceof Error && /grande|HEIC/.test(e.message) ? e.message : 'Não consegui abrir essa foto. Tente outra.',
@@ -233,9 +236,9 @@ export function confirmarQueContinua(id: string): Promise<Resultado> {
   return salvarAparelhoVitrine(id, { conferido_em: agoraISO() })
 }
 
-/** "Manter reservado": renova a reserva por mais 24 horas sem mudar nada no site. */
+/** "Manter reservado": renova a reserva por mais 24 horas (o prazo mínimo) sem mudar nada no site. */
 export function manterReserva(id: string): Promise<Resultado> {
-  return salvarAparelhoVitrine(id, { reservado_em: agoraISO() })
+  return salvarAparelhoVitrine(id, { reservado_em: agoraISO(), reserva_ate: new Date(Date.now() + 24 * 3_600_000 + 60_000).toISOString() })
 }
 
 /** Troca o preço (o banco guarda o preço antigo riscado quando é uma baixa de verdade). */

@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import type { LinhaPlanejada } from './gastosPlano'
 import { mensagemErroAmigavel } from './erros'
 import { mudarPreco } from './vitrineApi'
 import { esquecerDadosJarvis } from './jarvisDados'
@@ -15,6 +16,8 @@ export type AcaoGravar =
   | { tipo: 'marcar_recebida'; id: string; descricao: string }
   | { tipo: 'retirada'; valor: number; descricao: string | null }
   | { tipo: 'preco'; id: string; codigo: string; centavos: number }
+  | { tipo: 'gasto'; valor: number; categoria: string; descricao: string; forma: string | null; data: string }
+  | { tipo: 'gasto_planejado'; linhas: LinhaPlanejada[]; resumo: string }
 
 const reais = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
 const dataBr = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
@@ -52,6 +55,21 @@ export async function executarAcao(a: AcaoGravar): Promise<{ ok: boolean; texto:
       const r = await supabase.from('retiradas').insert({ valor: a.valor, data: hoje, descricao: a.descricao })
       erro = r.error
       texto = `Registrei a retirada de ${reais(a.valor)}.`
+      break
+    }
+    case 'gasto': {
+      // Gasto = conta já paga (a mesma tabela de A pagar), igual ao lançamento da tela de Gastos.
+      const r = await supabase.from('contas_pagar').insert({ descricao: a.descricao, categoria: a.categoria, valor: Math.round(a.valor * 100) / 100, data_vencimento: a.data, data_pagamento: a.data, status: 'quitada', recorrente: false, forma_pagamento: a.forma, fornecedor_id: null, observacoes: null })
+      erro = r.error
+      texto = `Lancei o gasto: ${a.descricao}, ${reais(a.valor)} em ${a.categoria}${a.data === hoje ? '' : `, no dia ${dataBr(a.data)}`}.`
+      break
+    }
+    case 'gasto_planejado': {
+      // Parcelado ou fixo: as mesmas contas que a tela de Gastos cria (as parcelas entram juntas ou nenhuma).
+      const { lancarGastoPlanejado } = await import('./gastosApi')
+      const r = await lancarGastoPlanejado(a.linhas, null)
+      erro = r.error ? { message: r.error } : null
+      texto = a.resumo
       break
     }
     case 'preco': {

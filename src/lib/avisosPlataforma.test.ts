@@ -175,3 +175,43 @@ describe('previsão de caixa nos avisos', () => {
     expect(montarAvisos(entrada({ caixaNegativo: { dia: '2027-03-01', saldo: -50 } }))).toEqual([])
   })
 })
+
+describe('backup da semana', () => {
+  const backup = (ultimo: string | null) => montarAvisos(entrada({ backup: { ultimo } })).find((a) => a.chave === 'backup-da-semana')
+  it('sem backup neste aparelho: lembra, sem contar no sino', () => {
+    expect(backup(null)).toMatchObject({ nivel: 'info', area: 'tarefas', link: '/config#backup', rotuloLink: 'Fazer backup' })
+  })
+  it('feito há menos de 7 dias: não aparece; 7 a 13: lembra; 14 ou mais: pede atenção', () => {
+    expect(backup('2026-12-20T12:00:00-03:00')).toBeUndefined()
+    expect(backup('2026-12-17T11:00:00-03:00')).toMatchObject({ nivel: 'info', texto: 'O último backup neste aparelho foi há 7 dias. Baixe um novo: leva um minuto.' })
+    expect(backup('2026-12-10T11:00:00-03:00')).toMatchObject({ nivel: 'atencao' })
+  })
+  it('quem não é dono não recebe o lembrete', () => {
+    expect(montarAvisos(entrada()).some((a) => a.chave === 'backup-da-semana')).toBe(false)
+  })
+})
+
+describe('limite do MEI', () => {
+  const mei = (nivel: 'ok' | 'atencao' | 'perto' | 'passou' | 'passou_muito') =>
+    montarAvisos(entrada({ mei: { faturado: 1, limite: 81000, nivel, texto: 'texto', ano: 2026 } })).find((a) => a.chave.startsWith('mei:'))
+  it('abaixo de 70% não avisa', () => expect(mei('ok')).toBeUndefined())
+  it('70% avisa em atenção; perto ou passou é urgente, com o link do limite', () => {
+    expect(mei('atencao')).toMatchObject({ nivel: 'atencao', area: 'financeiro', link: '/financeiro/resumo#mei', titulo: 'Limite do MEI em 2026' })
+    expect(mei('perto')?.nivel).toBe('urgente')
+    expect(mei('passou_muito')?.nivel).toBe('urgente')
+  })
+})
+
+describe('orçamento dos gastos (26/12/2026)', () => {
+  const avisos = (o: NonNullable<EntradaAvisos['orcamentos']>) => montarAvisos(entrada({ orcamentos: o })).filter((a) => a.chave.startsWith('orcamento:'))
+  it('sem orçamento em alerta, nada', () => expect(avisos([])).toEqual([]))
+  it('passou: atenção, com o valor e o link dos gastos', () => {
+    const [a] = avisos([{ categoria: 'Anúncios', total: 520, orcamento: 500, nivel: 'passou', chaveMes: '2026-12', mes: 'dezembro' }])
+    expect(a).toMatchObject({ nivel: 'atencao', area: 'financeiro', titulo: 'Anúncios passou do orçamento', link: '/financeiro/gastos', chave: 'orcamento:2026-12:Anúncios:passou' })
+    expect(a!.texto.replace(/\u00a0/g, ' ')).toBe('R$ 520,00 de R$ 500,00 em dezembro (104%).')
+  })
+  it('perto (80%): só informa', () => {
+    const [a] = avisos([{ categoria: 'Garantia', total: 170, orcamento: 200, nivel: 'perto', chaveMes: '2026-12', mes: 'dezembro' }])
+    expect(a).toMatchObject({ nivel: 'info', titulo: 'Garantia perto do orçamento' })
+  })
+})

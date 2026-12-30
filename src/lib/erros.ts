@@ -8,9 +8,12 @@ const FALLBACK = 'Não foi possível concluir a operação. Tente novamente em i
 
 export function mensagemErroAmigavel(error: { message: string; code?: string } | null | undefined): string | null {
   if (!error) return null
+  // Modo sem internet (semInternet.ts): gravar fica bloqueado até a internet voltar.
+  if (error.code === 'PHONEITZ_SEM_INTERNET') return 'Sem internet. Nada foi salvo: tente de novo quando a internet voltar.'
   // Consignação (0052) e conferência de compra (0053): o banco manda "CONSIGNADO_...: texto" ou
   // "CONFERENCIA_...: texto"; na tela vai só o texto. (PUBLICAR_FALTANDO fica: a Loja lê esse prefixo.)
-  if (error.code === 'P0001') return error.message.replace(/^(?:CONSIGNA(?:DO|CAO)|CONFERENCIA)_[A-Z_]+:\s*/, '')
+  if (error.code === 'P0001')
+    return error.message.replace(/^(?:CONSIGNA(?:DO|CAO)|CONFERENCIA)_[A-Z_]+:\s*/, '').replace(/^(?:DEVOLUCAO|VENDA_DATA|VENDA_EXTRAS|FOTO_ENTREGA|ENTREGA|RESERVA_PRAZO|CUSTO_APARELHO):\s*/, '')
   // 23505/23514 são erro de dado (duplicado ou fora do formato esperado), não
   // falha transitória — "tente novamente" seria enganoso e a pessoa ficaria
   // tentando de novo sem nunca funcionar.
@@ -27,6 +30,7 @@ const FALLBACK_EXCLUSAO = 'Não foi possível excluir. Tente novamente em instan
 
 export function mensagemErroExclusao(error: { message: string; code?: string } | null | undefined): string | null {
   if (!error) return null
+  if (error.code === 'PHONEITZ_SEM_INTERNET') return 'Sem internet. Nada foi excluído: tente de novo quando a internet voltar.'
   if (error.code === '23503') {
     return 'Não dá pra excluir: esse registro está vinculado a outro (uma venda, conta ou troca, por exemplo). Remova o vínculo primeiro.'
   }
