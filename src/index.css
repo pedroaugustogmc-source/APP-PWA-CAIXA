@@ -63,8 +63,88 @@
   --color-slate-950: #1d1e1c;
   --color-white: #fffefb;
 
+  /* Cartão escuro de destaque (o mês no Início): escuro nos dois modos, segue o grafite da logo no claro. */
+  --color-noite: var(--color-grafite);
+  --color-noite-texto: var(--color-creme);
+
   --font-sans:
     'IBM Plex Sans', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+/* Modo escuro do painel: as cores claras ficam guardadas aqui (a logo da loja troca por cima, em temaDaLogo.ts).
+   O que o CLIENTE vê dentro do painel (Mostrar ao cliente) usa data-sempre-claro e continua claro. */
+:root {
+  --claro-grafite: #2c2d2b;
+  --claro-terracota: #ad5c30;
+  --claro-creme: #f9f7f2;
+  --claro-papel: #fffefb;
+  --claro-suave: #5f5d58;
+  --claro-vitrine: #f1eee7;
+  --claro-linha: #e3dfd6;
+  --claro-linha-forte: #cfcabf;
+  --claro-alerta: #8a3b14;
+  --claro-ok: #2f5d3a;
+  --claro-profit: #2f5d3a;
+  --claro-loss: #a3361a;
+  --claro-stale: #b7791f;
+  --claro-brand: #2c2d2b;
+  --claro-brand-hover: #1d1e1c;
+  --claro-brand-active: #111110;
+  --claro-slate-50: #f9f7f2;
+  --claro-slate-100: #f1eee7;
+  --claro-slate-200: #e3dfd6;
+  --claro-slate-300: #cfcabf;
+  --claro-slate-400: #8c8880;
+  --claro-slate-500: #6b6862;
+  --claro-slate-600: #5f5d58;
+  --claro-slate-700: #46443f;
+  --claro-slate-800: #363733;
+  --claro-slate-900: #2c2d2b;
+  --claro-slate-950: #1d1e1c;
+  --claro-white: #fffefb;
+}
+
+:root {
+  --fatia-acessorios: #b9b3a6;
+}
+:root[data-tema='escuro'] {
+  --fatia-acessorios: #77736b;
+}
+[data-sempre-claro] {
+  --fatia-acessorios: #b9b3a6;
+
+  --color-grafite: var(--claro-grafite);
+  --color-terracota: var(--claro-terracota);
+  --color-creme: var(--claro-creme);
+  --color-papel: var(--claro-papel);
+  --color-suave: var(--claro-suave);
+  --color-vitrine: var(--claro-vitrine);
+  --color-linha: var(--claro-linha);
+  --color-linha-forte: var(--claro-linha-forte);
+  --color-alerta: var(--claro-alerta);
+  --color-ok: var(--claro-ok);
+  --color-profit: var(--claro-profit);
+  --color-loss: var(--claro-loss);
+  --color-stale: var(--claro-stale);
+  --color-brand: var(--claro-brand);
+  --color-brand-hover: var(--claro-brand-hover);
+  --color-brand-active: var(--claro-brand-active);
+  --color-slate-50: var(--claro-slate-50);
+  --color-slate-100: var(--claro-slate-100);
+  --color-slate-200: var(--claro-slate-200);
+  --color-slate-300: var(--claro-slate-300);
+  --color-slate-400: var(--claro-slate-400);
+  --color-slate-500: var(--claro-slate-500);
+  --color-slate-600: var(--claro-slate-600);
+  --color-slate-700: var(--claro-slate-700);
+  --color-slate-800: var(--claro-slate-800);
+  --color-slate-900: var(--claro-slate-900);
+  --color-slate-950: var(--claro-slate-950);
+  --color-white: var(--claro-white);
+  --color-noite: var(--claro-grafite);
+  --color-noite-texto: var(--claro-creme);
+  color-scheme: light;
+  color: var(--color-grafite);
 }
 
 html,

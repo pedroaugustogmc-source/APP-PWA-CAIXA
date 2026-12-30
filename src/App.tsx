@@ -1,5 +1,6 @@
-import { lazy, Suspense } from 'react'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { lazy, Suspense, useEffect } from 'react'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { marcarPainelAberto, rotaSempreClara } from './lib/modoEscuro'
 import { AuthProvider } from './hooks/useAuth'
 import { ProtectedRoute } from './components/ProtectedRoute'
 import { CASHBACK_LIGADO } from './lib/recursos'
@@ -40,6 +41,7 @@ const AvisosPage = lazy(() => import('./pages/AvisosPage').then((m) => ({ defaul
 const VendasPage = lazy(() => import('./pages/VendasPage').then((m) => ({ default: m.VendasPage })))
 const NovaVendaPage = lazy(() => import('./pages/NovaVendaPage').then((m) => ({ default: m.NovaVendaPage })))
 const ContasPagarPage = lazy(() => import('./pages/ContasPagarPage').then((m) => ({ default: m.ContasPagarPage })))
+const GastosPage = lazy(() => import('./pages/GastosPage').then((m) => ({ default: m.GastosPage })))
 const FinanceiroResumoPage = lazy(() => import('./pages/FinanceiroResumoPage').then((m) => ({ default: m.FinanceiroResumoPage })))
 const ContasReceberPage = lazy(() =>
   import('./pages/ContasReceberPage').then((m) => ({ default: m.ContasReceberPage })),
@@ -56,16 +58,32 @@ const LojaAparelho = lazy(() => import('./loja/paginas/LojaAparelho').then((m) =
 const LojaComoComprar = lazy(() => import('./loja/paginas/LojaTextos').then((m) => ({ default: m.LojaComoComprar })))
 const LojaGarantiaTrocas = lazy(() => import('./loja/paginas/LojaTextos').then((m) => ({ default: m.LojaGarantiaTrocas })))
 const LojaNaoEncontrada = lazy(() => import('./loja/paginas/LojaTextos').then((m) => ({ default: m.LojaNaoEncontrada })))
+const LojaLaudo = lazy(() => import('./loja/paginas/LojaLaudo').then((m) => ({ default: m.LojaLaudo })))
 const LojaPrivacidade = lazy(() => import('./loja/paginas/LojaPrivacidade').then((m) => ({ default: m.LojaPrivacidade })))
+const LojaConsignado = lazy(() => import('./loja/paginas/LojaConsignado').then((m) => ({ default: m.LojaConsignado })))
+const SaudeEstoquePage = lazy(() => import('./pages/SaudeEstoquePage').then((m) => ({ default: m.SaudeEstoquePage })))
+const InventarioPage = lazy(() => import('./pages/InventarioPage').then((m) => ({ default: m.InventarioPage })))
+const VendedoresPage = lazy(() => import('./pages/VendedoresPage').then((m) => ({ default: m.VendedoresPage })))
+const CadastroLotePage = lazy(() => import('./pages/CadastroLotePage').then((m) => ({ default: m.CadastroLotePage })))
 
 /** O endereço antigo /login não revela o painel: no aparelho do Pedro leva ao login novo, nos outros à loja. */
 function LoginAntigo() {
   return <Navigate to={aparelhoDoLojista() ? ROTA_LOGIN_PAINEL : '/loja'} replace />
 }
 
+/** Loja do cliente, login e troca de senha nunca ficam escuros (o modo escuro é só do painel). */
+function ModoDaRota() {
+  const { pathname } = useLocation()
+  useEffect(() => {
+    if (rotaSempreClara(pathname)) marcarPainelAberto(false)
+  }, [pathname])
+  return null
+}
+
 function App() {
   return (
     <BrowserRouter>
+      <ModoDaRota />
       <AuthProvider>
         <IosInstallBanner />
         <Suspense fallback={<LoadingSpinner />}>
@@ -77,9 +95,12 @@ function App() {
             <Route path="/nova-senha" element={<NovaSenhaPage />} />
             {/* O catálogo antigo virou a loja do cliente: link velho leva para lá. */}
             <Route path="/catalogo/:lojaId" element={<Navigate to="/loja" replace />} />
+            {/* Link do dono do consignado: funciona mesmo com a loja fora do ar e não conta visita (fica fora da moldura da loja). */}
+            <Route path="/loja/consignado/:token" element={<LojaConsignado />} />
             <Route path="/loja" element={<LojaLayout />}>
               <Route index element={<LojaInicio />} />
               <Route path="aparelho/:slug" element={<LojaAparelho />} />
+              <Route path="laudo/:slug" element={<LojaLaudo />} />
               <Route path="como-comprar" element={<LojaComoComprar />} />
               <Route path="garantia-e-trocas" element={<LojaGarantiaTrocas />} />
               <Route path="privacidade" element={<LojaPrivacidade />} />
@@ -90,6 +111,10 @@ function App() {
                 <Route path="/" element={<DashboardPage />} />
                 <Route path="/estoque" element={<Navigate to="/estoque/aparelhos" replace />} />
                 <Route path="/estoque/aparelhos" element={<EstoqueAparelhosPage />} />
+                <Route path="/estoque/saude" element={<SaudeEstoquePage />} />
+                <Route path="/estoque/inventario" element={<InventarioPage />} />
+                <Route path="/estoque/vendedores" element={<VendedoresPage />} />
+                <Route path="/estoque/aparelhos/lote" element={<CadastroLotePage />} />
                 <Route path="/estoque/lacrados" element={<EstoqueAparelhosPage aba="lacrados" />} />
                 <Route path="/estoque/seminovos" element={<EstoqueAparelhosPage aba="seminovos" />} />
                 <Route path="/estoque/acessorios" element={<EstoqueAcessoriosPage />} />
@@ -121,6 +146,7 @@ function App() {
                 <Route path="/vendas/nova" element={<NovaVendaPage />} />
                 <Route path="/financeiro" element={<Navigate to="/financeiro/resumo" replace />} />
                 <Route path="/financeiro/resumo" element={<FinanceiroResumoPage />} />
+                <Route path="/financeiro/gastos" element={<GastosPage />} />
                 <Route path="/financeiro/pagar" element={<ContasPagarPage />} />
                 <Route path="/financeiro/receber" element={<ContasReceberPage />} />
                 <Route path="/financeiro/cashback" element={CASHBACK_LIGADO ? <CashbackPage /> : <Navigate to="/financeiro/resumo" replace />} />
