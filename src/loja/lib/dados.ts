@@ -62,7 +62,7 @@ export async function buscarCatalogo(loja: LojaVitrine, previa: boolean): Promis
   return [...lista.filter((a) => a.status === 'disponivel'), ...lista.filter((a) => a.status !== 'disponivel')]
 }
 
-export async function buscarVendidosRecentes(loja: LojaVitrine, limite = 12): Promise<AparelhoCompleto[]> {
+export async function buscarVendidosRecentes(loja: LojaVitrine, limite = 48): Promise<AparelhoCompleto[]> {
   const { data, error } = await db
     .from('vitrine_aparelhos')
     .select(CAMPOS_VITRINE)
