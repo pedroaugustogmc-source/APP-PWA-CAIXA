@@ -122,6 +122,11 @@ export interface Venda {
   data_venda: string
   created_at: string
   updated_at: string
+  /** Devolução sem apagar (0060): quando, por quê, quanto voltou para o cliente e para onde foi o aparelho. */
+  devolvida_em?: string | null
+  devolucao_motivo?: string | null
+  devolucao_valor?: number | null
+  devolucao_destino?: 'estoque' | 'separado' | null
 }
 
 export interface VendaItem {
@@ -207,6 +212,15 @@ export interface Configuracoes {
   divisao_pessoal_pct?: number | null
   reserva_garantia_por_aparelho?: number | null
   reserva_garantia_desde?: string | null
+  /** Cartão de crédito da loja (0062): dia que a fatura fecha e dia que vence. */
+  cartao_fecha_dia?: number | null
+  cartao_vence_dia?: number | null
+  /** Link "Pedir avaliações" do Google (0058). */
+  link_avaliacao_google?: string | null
+  /** Quanto o dinheiro parado renderia ao ano, em % (0059). Vazio = CDI padrão do app. */
+  taxa_capital_anual?: number | null
+  /** Data de abertura do MEI (0060). Sem data: ainda não tem MEI. */
+  mei_aberto_em?: string | null
   created_at: string
   updated_at: string
 }
@@ -229,6 +243,24 @@ export interface ContaPagar {
   recorrente: boolean
   /** Contas da mesma conta fixa compartilham a série. */
   serie_id?: string | null
+  /** Como foi pago (0061): pix, dinheiro, debito, credito, boleto, transferencia, outro. */
+  forma_pagamento?: string | null
+  /** Foto do comprovante no cofre privado 'gastos' (0061): <loja>/<arquivo>. */
+  comprovante_path?: string | null
+  /** Parcelado (0062): as parcelas do mesmo gasto dividem o grupo; "2 de 3". */
+  parcela_grupo?: string | null
+  parcela_numero?: number | null
+  parcela_total?: number | null
+  /** Cobrada sozinha no dia (cartão, débito automático): vira paga no dia sem o Pedro tocar (0062). */
+  cobranca_automatica?: boolean | null
+  /** Para quem foi o dinheiro (posto, gráfica, contador), para o "onde mais gasta" (0062). */
+  pago_a?: string | null
+  /** Gasto de Garantia: a venda (e o cliente) que deu o problema (0062). */
+  venda_id?: string | null
+  /** Compra no cartão da loja: o dia em que o dinheiro sai de verdade (o da fatura) (0062). */
+  caixa_em?: string | null
+  /** Revisão dos fixos: a última vez que o Pedro disse "ainda uso" (0062). */
+  revisado_em?: string | null
   observacoes: string | null
   created_at: string
   updated_at: string

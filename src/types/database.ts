@@ -124,6 +124,11 @@ export type Database = {
           divisao_pessoal_pct: number | null
           reserva_garantia_por_aparelho: number | null
           reserva_garantia_desde: string | null
+          link_avaliacao_google: string | null
+          taxa_capital_anual: number | null
+          mei_aberto_em: string | null
+          cartao_fecha_dia: number | null
+          cartao_vence_dia: number | null
         }
         Insert: {
           cashback_pct_padrao?: number
@@ -144,6 +149,11 @@ export type Database = {
           divisao_pessoal_pct?: number | null
           reserva_garantia_por_aparelho?: number | null
           reserva_garantia_desde?: string | null
+          link_avaliacao_google?: string | null
+          taxa_capital_anual?: number | null
+          mei_aberto_em?: string | null
+          cartao_fecha_dia?: number | null
+          cartao_vence_dia?: number | null
         }
         Update: {
           cashback_pct_padrao?: number
@@ -164,6 +174,11 @@ export type Database = {
           divisao_pessoal_pct?: number | null
           reserva_garantia_por_aparelho?: number | null
           reserva_garantia_desde?: string | null
+          link_avaliacao_google?: string | null
+          taxa_capital_anual?: number | null
+          mei_aberto_em?: string | null
+          cartao_fecha_dia?: number | null
+          cartao_vence_dia?: number | null
         }
         Relationships: [
           {
@@ -927,6 +942,16 @@ export type Database = {
           user_id: string
           valor: number
           serie_id: string | null
+          forma_pagamento: string | null
+          comprovante_path: string | null
+          parcela_grupo: string | null
+          parcela_numero: number | null
+          parcela_total: number | null
+          cobranca_automatica: boolean
+          pago_a: string | null
+          venda_id: string | null
+          caixa_em: string | null
+          revisado_em: string | null
         }
         Insert: {
           categoria?: string | null
@@ -944,6 +969,16 @@ export type Database = {
           user_id?: string
           valor: number
           serie_id?: string | null
+          forma_pagamento?: string | null
+          comprovante_path?: string | null
+          parcela_grupo?: string | null
+          parcela_numero?: number | null
+          parcela_total?: number | null
+          cobranca_automatica?: boolean
+          pago_a?: string | null
+          venda_id?: string | null
+          caixa_em?: string | null
+          revisado_em?: string | null
         }
         Update: {
           categoria?: string | null
@@ -961,6 +996,16 @@ export type Database = {
           user_id?: string
           valor?: number
           serie_id?: string | null
+          forma_pagamento?: string | null
+          comprovante_path?: string | null
+          parcela_grupo?: string | null
+          parcela_numero?: number | null
+          parcela_total?: number | null
+          cobranca_automatica?: boolean
+          pago_a?: string | null
+          venda_id?: string | null
+          caixa_em?: string | null
+          revisado_em?: string | null
         }
         Relationships: [
           {
@@ -978,6 +1023,12 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      orcamentos_gastos: {
+        Row: { loja_id: string; categoria: string; valor: number; atualizado_em: string }
+        Insert: { loja_id?: string; categoria: string; valor: number; atualizado_em?: string }
+        Update: { loja_id?: string; categoria?: string; valor?: number; atualizado_em?: string }
+        Relationships: []
       }
       contas_receber: {
         Row: {
@@ -1603,6 +1654,7 @@ export type Database = {
           status: 'rascunho' | 'disponivel' | 'reservado' | 'vendido'
           publicado_em: string | null
           reservado_em: string | null
+          reserva_ate: string | null
           vendido_em: string | null
           conferido_em: string | null
           excluido_em: string | null
@@ -1618,6 +1670,7 @@ export type Database = {
           cor: string
           condicao: 'seminovo' | 'lacrado'
           id?: string
+          reserva_ate?: string | null
         }
         Update: Partial<
           Omit<
@@ -1718,6 +1771,8 @@ export type Database = {
       phoneitz_luhn_valido: { Args: { p_numero: string }; Returns: boolean }
       phoneitz_concluir_venda: { Args: { p_venda: Json }; Returns: string }
       phoneitz_cancelar_venda: { Args: { p_venda_id: string }; Returns: undefined }
+      phoneitz_devolver_venda: { Args: { p_venda_id: string; p_motivo: string; p_valor: number; p_destino: string }; Returns: undefined }
+      phoneitz_somar_custo_aparelho: { Args: { p_aparelho_id: string; p_descricao: string; p_valor: number }; Returns: number }
       phoneitz_resgatar_cashback: {
         Args: { p_cliente_contato: string; p_observacoes?: string; p_valor: number }
         Returns: string
