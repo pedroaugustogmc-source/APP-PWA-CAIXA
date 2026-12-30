@@ -29,7 +29,7 @@ export function MetaSemanalCard({ lucroSemana, metaSemanal, calculada = false, s
       <div className="flex items-baseline justify-between gap-3">
         <p className="text-xs font-medium text-slate-500">Lucro bruto da semana</p>
         {semana && (
-          <p className="text-[11px] text-slate-400 tabular-nums" data-semana-datas>
+          <p className="text-[11px] text-slate-500 tabular-nums" data-semana-datas>
             {dataBr(semana.inicio)} a {dataBr(semana.fim)}
           </p>
         )}
@@ -49,18 +49,18 @@ export function MetaSemanalCard({ lucroSemana, metaSemanal, calculada = false, s
               style={{ width: `${Math.min(100, Math.max(0, progresso * 100))}%` }}
             />
           </div>
-          <p className="mt-2 text-xs text-slate-400">
+          <p className="mt-2 text-xs text-slate-500">
             Meta de {moeda(formatBRL(metaSemanal))} · {(progresso * 100).toFixed(0)}% alcançado
           </p>
-          {calculada && <p className="mt-0.5 text-[11px] text-slate-400">Calculada pela meta do mês. Para outra meta, mude em Ajustes.</p>}
+          {calculada && <p className="mt-0.5 text-[11px] text-slate-500">Calculada pela meta do mês. Para outra meta, mude em Ajustes.</p>}
         </>
       ) : (
-        <p className="mt-2 text-xs text-slate-400">Defina a meta do mês em Ajustes que eu calculo a da semana.</p>
+        <p className="mt-2 text-xs text-slate-500">Defina a meta do mês em Ajustes que eu calculo a da semana.</p>
       )}
 
       {semanas && semanas.length > 0 && (
         <div className="mt-4 border-t border-linha pt-3" data-semanas-do-mes>
-          <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-slate-400">Semana a semana{nomeMes ? ` em ${nomeMes}` : ''}</p>
+          <p className="text-[11px] font-medium uppercase tracking-[0.06em] text-slate-500">Semana a semana{nomeMes ? ` em ${nomeMes}` : ''}</p>
           <ul className="mt-1.5 space-y-1">
             {semanas.map((s) => (
               <li
@@ -73,7 +73,7 @@ export function MetaSemanalCard({ lucroSemana, metaSemanal, calculada = false, s
                   {s.atual && <span className="ml-1.5 text-[11px] font-medium text-terracota">esta semana</span>}
                 </span>
                 <span>
-                  <span className="mr-2 text-[11px] font-normal text-slate-400">{s.vendas === 1 ? '1 venda' : `${s.vendas} vendas`}</span>
+                  <span className="mr-2 text-[11px] font-normal text-slate-500">{s.vendas === 1 ? '1 venda' : `${s.vendas} vendas`}</span>
                   {moeda(formatBRL(s.lucro))}
                 </span>
               </li>

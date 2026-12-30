@@ -6,10 +6,11 @@ import { useValoresOcultos } from '../../hooks/useValoresOcultos'
 import type { Acessorio, Aparelho, ContaPagar, ContaReceber } from '../../types/domain'
 
 const COR: Record<ChaveFatia, string> = {
-  caixa: '#2f5d3a',
-  aparelhos: '#2c2d2b',
-  acessorios: '#b9b3a6',
-  receber: '#ad5c30',
+  // Variáveis do tema: no modo escuro as fatias acompanham (ver index.css e temaDaLogo.ts).
+  caixa: 'var(--color-profit)',
+  aparelhos: 'var(--color-grafite)',
+  acessorios: 'var(--fatia-acessorios)',
+  receber: 'var(--color-terracota)',
 }
 
 const pct = (v: number) => `${v.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`
@@ -45,7 +46,7 @@ export function OndeEstaODinheiroCard({ aparelhos, acessorios, contasReceber, co
       <div className="mt-4 flex items-center gap-5">
         <div className="relative h-[124px] w-[124px] shrink-0">
           <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90" aria-hidden="true">
-            <circle cx="50" cy="50" r={R} fill="none" stroke="#f1eee7" strokeWidth="11" />
+            <circle cx="50" cy="50" r={R} fill="none" style={{ stroke: 'var(--color-vitrine)' }} strokeWidth="11" />
             {d.fatias.map((f) => {
               const comprimento = Math.max(0, (f.pct / 100) * C - folga)
               const el = (
@@ -55,7 +56,7 @@ export function OndeEstaODinheiroCard({ aparelhos, acessorios, contasReceber, co
                   cy="50"
                   r={R}
                   fill="none"
-                  stroke={COR[f.chave]}
+                  style={{ stroke: COR[f.chave] }}
                   strokeWidth="11"
                   strokeDasharray={`${comprimento} ${C - comprimento}`}
                   strokeDashoffset={-inicio}
