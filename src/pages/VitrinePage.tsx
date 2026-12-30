@@ -28,6 +28,7 @@ import { formatarReaisCurto } from '../loja/lib/dinheiro'
 import { IconeAjustes, IconeCartao, IconeDocumento, IconeEscudo, IconeGrafico, IconeLixeira, IconePessoas, IconeSeta, IconeSino, IconeTroca } from '../loja/components/icones'
 import { FERRAMENTAS_LOJA } from '../lib/ferramentasLoja'
 import type { TipoPdf } from '../lib/vitrinePdf'
+import { EscolherPrazoReserva, textoPrazoReserva } from '../components/PrazoReserva'
 
 type Filtro = StatusVitrine | 'todos'
 
@@ -70,6 +71,7 @@ export function VitrinePage() {
   })
   const [busca, setBusca] = useState('')
   const [ocupado, setOcupado] = useState(false)
+  const [prazoPara, setPrazoPara] = useState<string | null>(null)
   const [mensagem, setMensagem] = useState<Mensagem | null>(null)
   const [baixando, setBaixando] = useState<ParaBaixar | null>(null)
   const [gerando, setGerando] = useState<string | null>(null)
@@ -216,7 +218,7 @@ export function VitrinePage() {
           </Link>
           <Link
             to="/estoque/vitrine/novo"
-            className="inline-flex h-12 items-center justify-center whitespace-nowrap rounded-full bg-grafite px-5 text-[15px] font-medium text-creme hover:bg-black"
+            className="inline-flex h-12 items-center justify-center whitespace-nowrap rounded-full bg-grafite px-5 text-[15px] font-medium text-creme hover:bg-brand-hover"
           >
             Cadastrar aparelho
           </Link>
@@ -456,7 +458,7 @@ export function VitrinePage() {
                     </BotaoPequeno>
                   )}
                   {a.status === 'disponivel' && (
-                    <BotaoPequeno disabled={ocupado} onClick={() => void executar(() => salvarAparelhoVitrine(a.id, { status: 'reservado' }), `${a.codigo} reservado.`)}>
+                    <BotaoPequeno disabled={ocupado} onClick={() => setPrazoPara(prazoPara === a.id ? null : a.id)}>
                       Reservado
                     </BotaoPequeno>
                   )}
@@ -469,6 +471,20 @@ export function VitrinePage() {
                     Editar
                   </LinkPequeno>
                 </div>
+                {a.status === 'disponivel' && prazoPara === a.id && (
+                  <div className="pl-[4.875rem]">
+                    <EscolherPrazoReserva
+                      ocupado={ocupado}
+                      aoCancelar={() => setPrazoPara(null)}
+                      aoEscolher={(iso) => void executar(() => salvarAparelhoVitrine(a.id, { status: 'reservado', reserva_ate: iso }), `${a.codigo} reservado.`).then(() => setPrazoPara(null))}
+                    />
+                  </div>
+                )}
+                {a.status === 'reservado' && textoPrazoReserva(a.reserva_ate) && (
+                  <p className="mt-1.5 pl-[4.875rem] text-[12.5px] text-suave" data-reserva-ate>
+                    {textoPrazoReserva(a.reserva_ate)}
+                  </p>
+                )}
               </li>
             )
           })}

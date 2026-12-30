@@ -60,7 +60,7 @@ export function ClientesPage() {
       {loading && <LoadingSpinner />}
       {error && <ErrorMessage message={error} />}
       {erroExclusao && <ErrorMessage message={erroExclusao} />}
-      {!loading && clientes.length === 0 && <p className="py-8 text-center text-sm text-slate-400">Nenhum cliente cadastrado ainda.</p>}
+      {!loading && clientes.length === 0 && <p className="py-8 text-center text-sm text-slate-500">Nenhum cliente cadastrado ainda.</p>}
 
       <ul className="space-y-3">
         {clientes.map((cliente) => {
@@ -75,7 +75,7 @@ export function ClientesPage() {
                     {cliente.contato ?? 'Sem contato'}
                     {cliente.email ? ` · ${cliente.email}` : ''}
                   </p>
-                  <p className="text-xs text-slate-400">
+                  <p className="text-xs text-slate-500">
                     {compras.length} {compras.length === 1 ? 'compra' : 'compras'}
                     {compras.length > 0 ? ` · ${formatBRL(totalGasto)} no total` : ''}
                   </p>
@@ -92,7 +92,7 @@ export function ClientesPage() {
                     type="button"
                     onClick={() => handleExcluir(cliente.id, cliente.nome)}
                     aria-label="Excluir cliente"
-                    className="rounded-full p-1.5 text-slate-400 transition-colors hover:bg-loss/10 hover:text-loss"
+                    className="rounded-full p-1.5 text-slate-500 transition-colors hover:bg-loss/10 hover:text-loss"
                   >
                     <IconTrash className="h-4 w-4" />
                   </button>

@@ -58,7 +58,7 @@ export function InvestimentosPage() {
           Lançamento de ativos e transações ainda não tem tela própria aqui. Por enquanto é só o cadastro das carteiras.
         </p>
 
-        {!loading && carteiras.length === 0 && <p className="mb-3 text-sm text-slate-400">Nenhuma carteira cadastrada ainda.</p>}
+        {!loading && carteiras.length === 0 && <p className="mb-3 text-sm text-slate-500">Nenhuma carteira cadastrada ainda.</p>}
 
         <ul className="mb-3 space-y-2">
           {carteiras.map((carteira) => (
@@ -71,7 +71,7 @@ export function InvestimentosPage() {
                 type="button"
                 onClick={() => handleExcluir(carteira.id, carteira.nome)}
                 aria-label={`Remover ${carteira.nome}`}
-                className="rounded-full p-1.5 text-slate-400 transition-colors hover:bg-loss/10 hover:text-loss"
+                className="rounded-full p-1.5 text-slate-500 transition-colors hover:bg-loss/10 hover:text-loss"
               >
                 <IconTrash className="h-4 w-4" />
               </button>

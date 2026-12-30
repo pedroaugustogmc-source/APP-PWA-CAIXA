@@ -1,7 +1,13 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useAparelhos } from '../hooks/useAparelhos'
+import { FilaEntregas } from '../components/vendas/FilaEntregas'
+import { lerExtrasVendas, lerFotosEntrega, type FotoEntrega, type VendaExtra } from '../lib/vendaExtrasApi'
+import { formatDate } from '../lib/format'
+import { diaNaLoja } from '../lib/origemVenda'
 import { Link, useNavigate } from 'react-router-dom'
 import { souDonoDaLoja } from '../lib/donoDaLoja'
 import { useVendas } from '../hooks/useVendas'
+import { useConfiguracoes } from '../hooks/useConfiguracoes'
 import { useAbrirPeloEstado } from '../hooks/useAbrirPeloEstado'
 import { VendaResumoCard } from '../components/vendas/VendaResumoCard'
 import { lucroDaVenda, totalDaVenda } from '../lib/vendaNumeros'
@@ -43,10 +49,25 @@ function agruparPorMes(vendas: VendaCompleta[]): GrupoMes[] {
 }
 
 export function VendasPage() {
-  const { vendas, loading, error, cancelarVenda } = useVendas()
+  const { vendas, devolvidas, loading, error, cancelarVenda, devolverVenda } = useVendas()
+  const { aparelhos } = useAparelhos()
+  // Lote "vendas" (0060): checklist, desconto, foto da entrega e devolução em cada venda.
+  const [extras, setExtras] = useState<Map<string, VendaExtra>>(() => new Map())
+  const [fotos, setFotos] = useState<{ fotos: FotoEntrega[]; urls: Record<string, string> }>({ fotos: [], urls: {} })
+  const carregarPosVenda = useCallback(async () => {
+    const [e, f] = await Promise.all([lerExtrasVendas(), lerFotosEntrega()])
+    setExtras(e)
+    setFotos(f)
+  }, [])
+  useEffect(() => {
+    void carregarPosVenda()
+  }, [carregarPosVenda, vendas.length])
   const navigate = useNavigate()
   const grupos = useMemo(() => agruparPorMes(vendas), [vendas])
   const [dono, setDono] = useState(false)
+  // Avaliação no Google: com o link salvo, todos veem o botão; sem link, só o dono (para ir colocar em Ajustes).
+  const { config } = useConfiguracoes()
+  const linkAvaliacao = config.link_avaliacao_google || (dono ? null : undefined)
   useEffect(() => {
     let vivo = true
     void souDonoDaLoja().then((d) => vivo && setDono(d))
@@ -90,6 +111,8 @@ export function VendasPage() {
         </div>
       </div>
 
+      {!loading && <FilaEntregas aparelhos={aparelhos} />}
+
       {loading && <LoadingSpinner />}
       {error && <ErrorMessage message={error} />}
       {!loading && vendas.length === 0 && (
@@ -111,11 +134,49 @@ export function VendasPage() {
           </div>
           <ul className="space-y-2.5">
             {g.vendas.map((venda) => (
-              <VendaResumoCard key={venda.id} venda={venda} onCancelar={cancelarVenda} destacada={venda.id === destacada} />
+              <VendaResumoCard
+                key={venda.id}
+                venda={venda}
+                onCancelar={cancelarVenda}
+                destacada={venda.id === destacada}
+                linkAvaliacao={linkAvaliacao}
+                extra={extras.get(venda.id)}
+                fotos={fotos.fotos.filter((f) => f.venda_id === venda.id)}
+                urls={fotos.urls}
+                dono={dono}
+                aoMudarFotos={() => void carregarPosVenda()}
+                onDevolver={devolverVenda}
+              />
             ))}
           </ul>
         </section>
       ))}
+
+      {devolvidas.length > 0 && (
+        <details id="devolvidas" className="scroll-mt-24 rounded-3xl border border-linha bg-papel px-5 py-4" data-vendas-devolvidas={devolvidas.length}>
+          <summary className="cursor-pointer text-[14px] font-medium text-grafite">
+            Devolvidas ({devolvidas.length}) <span className="font-normal text-suave">· ficam no histórico e fora das contas</span>
+          </summary>
+          <ul className="mt-3 divide-y divide-linha">
+            {devolvidas.map((v) => (
+              <li key={v.id} className="py-2.5 text-[13.5px]" data-venda-devolvida={v.id}>
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="min-w-0 truncate font-medium text-grafite">
+                    {v.cliente_nome || 'Cliente não informado'} · {v.itens.map((i) => i.aparelho?.nome ?? i.acessorio?.nome ?? '').filter(Boolean).join(', ')}
+                  </span>
+                  <span className="shrink-0 tabular-nums text-suave">{formatBRL(v.devolucao_valor ?? 0)} devolvidos</span>
+                </div>
+                <p className="mt-0.5 text-[12.5px] text-suave">
+                  Vendida em {formatDate(v.data_venda)}
+                  {v.devolvida_em ? ` · devolvida em ${formatDate(diaNaLoja(v.devolvida_em))}` : ''}
+                  {v.devolucao_destino === 'separado' ? ' · aparelho separado' : v.devolucao_destino === 'estoque' ? ' · aparelho voltou ao estoque' : ''}
+                  {v.devolucao_motivo ? ` · ${v.devolucao_motivo}` : ''}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
     </div>
   )
 }

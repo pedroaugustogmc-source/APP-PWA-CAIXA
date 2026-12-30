@@ -104,7 +104,7 @@ export function ContasPagarPage() {
       {loading && <LoadingSpinner />}
       {error && <ErrorMessage message={error} />}
       {erroAcao && <ErrorMessage message={erroAcao} />}
-      {!loading && visiveis.length === 0 && <p className="py-8 text-center text-sm text-slate-400">Nenhuma conta a pagar cadastrada.</p>}
+      {!loading && visiveis.length === 0 && <p className="py-8 text-center text-sm text-slate-500">Nenhuma conta a pagar cadastrada.</p>}
 
       <ul className="space-y-3">
         {visiveis.map((conta) => (
@@ -151,7 +151,7 @@ export function ContasPagarPage() {
                 type="button"
                 onClick={() => handleExcluir(conta.id, conta.descricao)}
                 aria-label="Excluir"
-                className="ml-auto rounded-full p-1.5 text-slate-400 transition-colors hover:bg-loss/10 hover:text-loss"
+                className="ml-auto rounded-full p-1.5 text-slate-500 transition-colors hover:bg-loss/10 hover:text-loss"
               >
                 <IconTrash className="h-4 w-4" />
               </button>

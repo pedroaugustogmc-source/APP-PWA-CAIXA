@@ -160,7 +160,7 @@ export function VitrineNumerosPage() {
                 <p className="mt-1 text-[14px] text-suave">Publique os aparelhos na Loja para ver quais chamam mais atenção.</p>
                 <Link
                   to="/estoque/vitrine"
-                  className="mt-4 inline-flex h-11 items-center rounded-full bg-grafite px-5 text-[14.5px] font-medium text-creme hover:bg-black"
+                  className="mt-4 inline-flex h-11 items-center rounded-full bg-grafite px-5 text-[14.5px] font-medium text-creme hover:bg-brand-hover"
                 >
                   Ir para a Loja
                 </Link>

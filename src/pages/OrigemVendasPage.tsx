@@ -11,6 +11,18 @@ import { LoadingSpinner } from '../components/LoadingSpinner'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { formatBRL } from '../lib/format'
 import { CANAIS, funilDoSite, origemDasVendas, resumoPorCanal, type EventoSite, type PedidoAviso, type VendaComOrigem } from '../lib/origemVenda'
+import { desempenho, linhaDoModelo, type Desempenho } from '../lib/vendaExtras'
+import { diasEntre } from '../lib/calculations'
+
+const pct = (m: number | null) => (m === null ? '—' : `${(m * 100).toLocaleString('pt-BR', { maximumFractionDigits: 0 })}%`)
+/** Valor médio, margem e prazo (pedido do Pedro, 25/12/2026, noite). */
+function LinhaDesempenho({ d }: { d: Desempenho }) {
+  return (
+    <p className="mt-0.5 text-[12.5px] tabular-nums text-grafite" data-desempenho>
+      valor médio {formatBRL(d.ticketMedio)} · margem {pct(d.margem)} · {d.diasMedios === null ? 'sem prazo' : `vende em ${d.diasMedios} ${d.diasMedios === 1 ? 'dia' : 'dias'}`}
+    </p>
+  )
+}
 
 type Periodo = 'mes' | '90' | 'tudo'
 const ROTULO_PERIODO: Record<Periodo, string> = { mes: 'Este mês', '90': 'Últimos 90 dias', tudo: 'Tudo' }
@@ -97,6 +109,26 @@ export default function OrigemVendasPage() {
     .filter((x) => x.venda.data_venda >= inicio && x.venda.data_venda <= hoje)
     .sort((a, b) => b.venda.data_venda.localeCompare(a.venda.data_venda) || b.venda.id.localeCompare(a.venda.id))
   const resumo = resumoPorCanal(doPeriodo)
+  // Dias no estoque até vender e modelo de cada venda (pelo aparelho da venda).
+  const porVenda = useMemo(() => {
+    const m = new Map<string, { dias: number | null; modelo: string | null }>()
+    for (const v of vendas) {
+      const ap = v.itens.map((i) => i.aparelho).filter((a): a is NonNullable<typeof a> => !!a)
+      const dias = ap.filter((a) => a.data_compra).map((a) => diasEntre(a.data_compra, v.data_venda))
+      m.set(v.id, { dias: dias.length ? Math.round(dias.reduce((t, x) => t + x, 0) / dias.length) : null, modelo: linhaDoModelo(ap[0]?.modelo || ap[0]?.nome) })
+    }
+    return m
+  }, [vendas])
+  const paraDesempenho = (lista: VendaComOrigem[]) => lista.map((x) => ({ total: x.venda.total, lucro: x.venda.lucro, dias: porVenda.get(x.venda.id)?.dias ?? null }))
+  const porModelo = (() => {
+    const grupos = new Map<string, VendaComOrigem[]>()
+    for (const x of doPeriodo) {
+      const mod = porVenda.get(x.venda.id)?.modelo
+      if (!mod) continue
+      grupos.set(mod, [...(grupos.get(mod) ?? []), x])
+    }
+    return [...grupos.entries()].map(([modelo, l]) => ({ modelo, d: desempenho(paraDesempenho(l)), lucro: l.reduce((t, x) => t + x.venda.lucro, 0) })).sort((a, b) => b.lucro - a.lucro || b.d.vendas - a.d.vendas)
+  })()
   const eventosDoPeriodo = (site.dados?.eventos ?? []).filter((e) => e.criado_em.slice(0, 10) >= inicio)
   const funil = funilDoSite(eventosDoPeriodo, doPeriodo)
   const nomeAparelho = new Map(vendas.flatMap((v) => v.itens.map((i) => [v.id, i.aparelho?.nome ?? i.acessorio?.nome ?? ''] as const)))
@@ -158,7 +190,7 @@ export default function OrigemVendasPage() {
           </div>
           <ul className="space-y-3">
             {resumo.map((r) => {
-              const pct = Math.round((r.vendas / doPeriodo.length) * 100)
+              const pctVendas = Math.round((r.vendas / doPeriodo.length) * 100)
               return (
                 <li key={r.canal} data-canal={r.canal}>
                   <div className="flex items-baseline justify-between gap-3 text-[14px]">
@@ -168,14 +200,37 @@ export default function OrigemVendasPage() {
                     </span>
                   </div>
                   <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-vitrine" aria-hidden="true">
-                    <div className="h-full rounded-full bg-terracota" style={{ width: `${Math.max(pct, 3)}%` }} />
+                    <div className="h-full rounded-full bg-terracota" style={{ width: `${Math.max(pctVendas, 3)}%` }} />
                   </div>
+                  <LinhaDesempenho d={desempenho(paraDesempenho(doPeriodo.filter((x) => x.canal === r.canal)))} />
                   <p className="mt-0.5 text-[12px] text-suave">
-                    {pct}% das vendas · {r.detalhe}
+                    {pctVendas}% das vendas · {r.detalhe}
                   </p>
                 </li>
               )
             })}
+          </ul>
+        </section>
+      )}
+
+      {porModelo.length > 0 && (
+        <section aria-label="Por modelo" className="rounded-3xl border border-linha bg-papel p-5" data-origem-modelos>
+          <div className="mb-3 flex items-baseline justify-between gap-3">
+            <h3 className="text-[16px] font-medium text-grafite">Por modelo</h3>
+            <span className="text-[12.5px] text-suave">do que mais deu lucro para o que menos deu</span>
+          </div>
+          <ul className="divide-y divide-linha">
+            {porModelo.map((m) => (
+              <li key={m.modelo} className="py-2.5" data-modelo={m.modelo}>
+                <div className="flex items-baseline justify-between gap-3 text-[14px]">
+                  <span className="min-w-0 truncate font-medium text-grafite">{m.modelo}</span>
+                  <span className="shrink-0 tabular-nums text-grafite">
+                    {m.d.vendas} · <span className={m.lucro < 0 ? 'text-loss' : 'text-profit'}>{formatBRL(m.lucro)}</span>
+                  </span>
+                </div>
+                <LinhaDesempenho d={m.d} />
+              </li>
+            ))}
           </ul>
         </section>
       )}

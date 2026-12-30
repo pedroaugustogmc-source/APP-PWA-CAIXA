@@ -65,7 +65,7 @@ export function RendaPage() {
       {loading && <LoadingSpinner />}
       {error && <ErrorMessage message={error} />}
       {erroExclusao && <ErrorMessage message={erroExclusao} />}
-      {!loading && fontes.length === 0 && <p className="py-8 text-center text-sm text-slate-400">Nenhuma fonte de renda cadastrada ainda.</p>}
+      {!loading && fontes.length === 0 && <p className="py-8 text-center text-sm text-slate-500">Nenhuma fonte de renda cadastrada ainda.</p>}
 
       <ul className="space-y-3">
         {fontes.map((fonte) => {
@@ -86,7 +86,7 @@ export function RendaPage() {
                   {encerrada ? (
                     <span className="inline-block rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">Encerrada</span>
                   ) : (
-                    <p className="text-xs text-slate-400">desde {formatDate(fonte.data_inicio)}</p>
+                    <p className="text-xs text-slate-500">desde {formatDate(fonte.data_inicio)}</p>
                   )}
                 </div>
               </div>
@@ -99,7 +99,7 @@ export function RendaPage() {
                   type="button"
                   onClick={() => handleExcluir(fonte.id, fonte.nome)}
                   aria-label="Excluir fonte de renda"
-                  className="ml-auto rounded-full p-1.5 text-slate-400 transition-colors hover:bg-loss/10 hover:text-loss"
+                  className="ml-auto rounded-full p-1.5 text-slate-500 transition-colors hover:bg-loss/10 hover:text-loss"
                 >
                   <IconTrash className="h-4 w-4" />
                 </button>

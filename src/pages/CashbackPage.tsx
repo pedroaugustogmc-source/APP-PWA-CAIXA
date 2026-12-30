@@ -40,7 +40,7 @@ export function CashbackPage() {
 
       <Card className="mb-4 space-y-3">
         <CardLabel>Lançamento manual</CardLabel>
-        <p className="-mt-2 text-xs text-slate-400">
+        <p className="-mt-2 text-xs text-slate-500">
           Cashback de vendas é creditado automaticamente (configure a % padrão em Ajustes). Use isto pra ajustes manuais ou resgates.
         </p>
         <div className="space-y-3">
@@ -86,7 +86,7 @@ export function CashbackPage() {
 
       <Card className="mb-4">
         <CardLabel>Saldo por cliente</CardLabel>
-        {saldosPorCliente.length === 0 && <p className="text-sm text-slate-400">Nenhum saldo de cashback ainda.</p>}
+        {saldosPorCliente.length === 0 && <p className="text-sm text-slate-500">Nenhum saldo de cashback ainda.</p>}
         <ul className="space-y-1.5">
           {saldosPorCliente.map((s) => (
             <li key={s.cliente_contato} className="flex items-center justify-between text-sm">
@@ -99,13 +99,13 @@ export function CashbackPage() {
 
       <Card>
         <CardLabel>Últimos lançamentos</CardLabel>
-        {lancamentos.length === 0 && <p className="text-sm text-slate-400">Nenhum lançamento ainda.</p>}
+        {lancamentos.length === 0 && <p className="text-sm text-slate-500">Nenhum lançamento ainda.</p>}
         <ul className="space-y-2">
           {lancamentos.slice(0, 30).map((l) => (
             <li key={l.id} className="flex items-center justify-between text-sm">
               <div className="min-w-0">
                 <p className="truncate text-slate-700">{l.cliente_contato}</p>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-500">
                   {formatDate(l.created_at.slice(0, 10))}
                   {l.observacoes ? ` · ${l.observacoes}` : ''}
                 </p>

@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { LoadingSpinner } from '../components/LoadingSpinner'
 import { ErrorMessage } from '../components/ErrorMessage'
 import { Button } from '../components/Button'
+import { EditorFotos, type FotoAjustada } from '../components/EditorFotos'
 import { Card, CardLabel } from '../components/Card'
 import { PrecoInteligenteCard } from '../components/PrecoInteligenteCard'
 import { AssistenteDescontoCard } from '../components/AssistenteDescontoCard'
@@ -51,7 +52,10 @@ import {
   type Versao,
 } from '../lib/vitrine'
 import { custoTotalAparelho } from '../lib/calculations'
+import { ModoApresentacao, type ConfigApresentacao } from '../components/ModoApresentacao'
+import { copiarTexto } from '../lib/copiar'
 import { modeloApple } from '../loja/lib/catalogo-apple'
+import { EscolherPrazoReserva, textoPrazoReserva } from '../components/PrazoReserva'
 
 const CAPACIDADES = [64, 128, 256, 512, 1024]
 
@@ -197,7 +201,7 @@ export function VitrineAparelhoPage() {
       )}
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold text-slate-400">{a.codigo}</p>
+          <p className="text-xs font-semibold text-slate-500">{a.codigo}</p>
           <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-slate-900">
             {nomeModelo} {rotuloCapacidade(f.capacidade_gb)} {f.cor}
           </h2>
@@ -225,6 +229,8 @@ export function VitrineAparelhoPage() {
         <span className="rounded-full bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700">{ROTULO_STATUS[a.status]}</span>
       </div>
 
+      <AcoesDoAparelho aparelho={a} fotos={fotos} nomeModelo={nomeModelo} config={v.config} />
+
       <Fotos aparelho={a} fotos={fotos} marca={marca} publicado={a.status !== 'rascunho'} aoMudar={v.recarregar} />
 
       <Video aparelho={a} marca={marca} aoMudar={v.recarregar} />
@@ -242,6 +248,61 @@ export function VitrineAparelhoPage() {
         modelos={[...v.painel.modelos.values()].filter((m) => m.ativo || m.slug === f.modelo_slug)}
         aoSalvar={v.recarregar}
       />
+    </div>
+  )
+}
+
+/** Mostrar ao cliente (modo apresentação) e etiqueta com QR do aparelho. */
+function AcoesDoAparelho({ aparelho, fotos, nomeModelo, config }: { aparelho: VitrineAparelho; fotos: VitrineFoto[]; nomeModelo: string; config: ConfigApresentacao | null }) {
+  const [apresentando, setApresentando] = useState(false)
+  const [etiqueta, setEtiqueta] = useState<'gerando' | 'pronta' | 'erro' | null>(null)
+  const [linkCopiado, setLinkCopiado] = useState<'ok' | 'erro' | null>(null)
+  const nome = `${nomeModelo} ${rotuloCapacidade(aparelho.capacidade_gb)} ${aparelho.cor}`
+  async function gerarEtiqueta() {
+    setEtiqueta('gerando')
+    try {
+      const { gerarEtiquetaPdf } = await import('../lib/etiquetaPdf')
+      const { compartilharPdf } = await import('../lib/notaFiscalApi')
+      const blob = await gerarEtiquetaPdf({
+        codigo: aparelho.codigo,
+        nome,
+        bateria: aparelho.bateria_saude,
+        condicao: aparelho.condicao,
+        link: `${window.location.origin}/estoque/vitrine/${aparelho.id}`,
+        loja: config?.nome_publico?.trim() || 'PhoneItz',
+      })
+      await compartilharPdf(blob, `Etiqueta ${aparelho.codigo} - ${nome.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9 ]/g, '').trim()}.pdf`)
+      setEtiqueta('pronta')
+    } catch {
+      setEtiqueta('erro')
+    }
+  }
+  return (
+    <div className="flex flex-wrap gap-2" data-acoes-aparelho>
+      <button type="button" onClick={() => setApresentando(true)} className="inline-flex min-h-10 items-center rounded-full bg-grafite px-4 text-[14px] font-medium text-creme" data-mostrar-cliente>
+        Mostrar ao cliente
+      </button>
+      <button type="button" onClick={() => void gerarEtiqueta()} disabled={etiqueta === 'gerando'} className="inline-flex min-h-10 items-center rounded-full border border-linha bg-papel px-4 text-[14px] font-medium text-grafite disabled:opacity-60" data-etiqueta-qr>
+        {etiqueta === 'gerando' ? 'Gerando a etiqueta…' : 'Etiqueta com QR'}
+      </button>
+      {aparelho.status !== 'rascunho' && (
+        <a href={`/loja/laudo/${aparelho.slug}`} target="_blank" rel="noopener" className="inline-flex min-h-10 items-center rounded-full border border-linha bg-papel px-4 text-[14px] font-medium text-grafite" data-abrir-laudo>
+          Laudo do aparelho
+        </a>
+      )}
+      {aparelho.status !== 'rascunho' && (
+        <button
+          type="button"
+          onClick={() => void copiarTexto(`${window.location.origin}/loja/laudo/${aparelho.slug}`).then((ok) => setLinkCopiado(ok ? 'ok' : 'erro'))}
+          className="inline-flex min-h-10 items-center rounded-full border border-linha bg-papel px-4 text-[14px] font-medium text-grafite"
+          data-copiar-laudo
+        >
+          {linkCopiado === 'ok' ? 'Link copiado' : 'Copiar link do laudo'}
+        </button>
+      )}
+      {etiqueta === 'pronta' && <span className="self-center text-[12.5px] text-ok" data-etiqueta-pronta>Etiqueta pronta (60 × 40 mm).</span>}
+      {etiqueta === 'erro' && <span className="self-center text-[12.5px] text-loss">Não consegui gerar a etiqueta. Tente de novo.</span>}
+      {apresentando && <ModoApresentacao aparelho={aparelho} fotos={fotos} nomeModelo={nomeModelo} config={config} aoSair={() => setApresentando(false)} />}
     </div>
   )
 }
@@ -272,14 +333,22 @@ function Fotos({
   const entrada = useRef<HTMLInputElement>(null)
   const ocupado = progresso !== null
 
-  async function adicionar(arquivos: FileList | null) {
+  // Fotos padronizadas (25/12/2026): toda foto passa pelo editor (corte 4:5, luz e brilho) antes de subir.
+  const [paraPadronizar, setParaPadronizar] = useState<File[] | null>(null)
+  function adicionar(arquivos: FileList | null) {
     if (!arquivos?.length) return
     setErro(null)
-    const lista = [...arquivos].slice(0, 12)
+    setParaPadronizar([...arquivos].slice(0, 12))
+    if (entrada.current) entrada.current.value = ''
+  }
+
+  async function enviarPadronizadas(lista: FotoAjustada[]) {
+    setParaPadronizar(null)
+    if (!lista.length) return
     let proxima = fotos.length ? Math.max(...fotos.map((x) => x.ordem)) + 1 : 0
-    for (const [i, arq] of lista.entries()) {
+    for (const [i, { arquivo: arq, ajuste }] of lista.entries()) {
       setProgresso(`Preparando e enviando ${i + 1} de ${lista.length}…`)
-      const r = await enviarFoto(aparelho, arq, proxima++, marca)
+      const r = await enviarFoto(aparelho, arq, proxima++, marca, ajuste)
       if (r.erro) {
         setErro(`Foto ${i + 1}: ${r.erro}`)
         break
@@ -354,6 +423,7 @@ function Fotos({
       <Button fullWidth disabled={ocupado} onClick={() => entrada.current?.click()} className="mt-2">
         {progresso ?? 'Adicionar fotos'}
       </Button>
+      {paraPadronizar && <EditorFotos arquivos={paraPadronizar} aoConcluir={(l) => void enviarPadronizadas(l)} aoCancelar={() => setParaPadronizar(null)} />}
     </Card>
   )
 }
@@ -552,6 +622,7 @@ function Formulario({
   const navigate = useNavigate()
   const mercado = usePrecosMercado()
   const [ocupado, setOcupado] = useState(false)
+  const [escolhendoPrazo, setEscolhendoPrazo] = useState(false)
   const [msg, setMsg] = useState<{ tipo: 'ok' | 'erro'; texto: string; falta?: string[] } | null>(null)
   const mudar = (p: Partial<Formulario>) => setF({ ...f, ...p })
   const seminovo = f.condicao === 'seminovo'
@@ -569,14 +640,15 @@ function Formulario({
   const convertido = paraBanco(f)
   const faltando = convertido.erro ? [] : faltaParaPublicar({ ...a, ...convertido.dados } as VitrineAparelho, qtdFotos)
 
-  async function salvar(novoStatus?: StatusVitrine) {
+  async function salvar(novoStatus?: StatusVitrine, prazo?: string) {
     setMsg(null)
     if (convertido.erro) return setMsg({ tipo: 'erro', texto: convertido.erro })
     if (novoStatus === 'disponivel' && a.status === 'rascunho' && faltando.length) {
       return setMsg({ tipo: 'erro', texto: 'Falta preencher antes de publicar.', falta: faltando })
     }
     setOcupado(true)
-    const r = await salvarAparelhoVitrine(a.id, novoStatus ? { ...convertido.dados, status: novoStatus } : convertido.dados)
+    const r = await salvarAparelhoVitrine(a.id, novoStatus ? { ...convertido.dados, status: novoStatus, ...(prazo ? { reserva_ate: prazo } : {}) } : convertido.dados)
+    if (!r.erro) setEscolhendoPrazo(false)
     setOcupado(false)
     if (r.erro) return setMsg({ tipo: 'erro', texto: r.erro, falta: r.falta })
     const textos: Partial<Record<StatusVitrine, string>> = {
@@ -811,7 +883,8 @@ function Formulario({
             </div>
           )}
           {/* Preço inteligente: mercado de Imperatriz + custo → lucro saudável (pedido do Pedro, 24/12/2026). */}
-          {!consignado && (
+          {!consignado && mercado.carregando && <p className="rounded-2xl border border-linha bg-vitrine/50 p-3.5 text-[13px] text-suave" data-preco-carregando>Buscando o preço de mercado…</p>}
+          {!consignado && !mercado.carregando && (
           <PrecoInteligenteCard
             modeloSlug={f.modelo_slug}
             nomeModelo={nomeModelo}
@@ -904,13 +977,19 @@ function Formulario({
               <Button size="sm" disabled={ocupado} onClick={() => confirm('Tirar este aparelho do site?') && salvar('rascunho')}>
                 Tirar do site
               </Button>
-              <Button size="sm" disabled={ocupado} onClick={() => salvar('reservado')}>
+              <Button size="sm" disabled={ocupado} onClick={() => setEscolhendoPrazo(true)} data-reservar>
                 Reservar
               </Button>
               <Button size="sm" variant="primary" disabled={ocupado} onClick={() => salvar()}>
                 Salvar
               </Button>
             </div>
+          )}
+          {a.status === 'disponivel' && escolhendoPrazo && <EscolherPrazoReserva ocupado={ocupado} aoEscolher={(iso) => void salvar('reservado', iso)} aoCancelar={() => setEscolhendoPrazo(false)} />}
+          {a.status === 'reservado' && textoPrazoReserva(a.reserva_ate) && (
+            <p className="rounded-2xl bg-stale/10 px-3 py-2 text-[13px] text-grafite" data-reserva-ate>
+              {textoPrazoReserva(a.reserva_ate)}
+            </p>
           )}
           {a.status === 'reservado' && (
             <div className="grid grid-cols-2 gap-2">

@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Button } from '../components/Button'
 import { ErrorMessage } from '../components/ErrorMessage'
@@ -22,6 +22,9 @@ import {
 } from '../lib/consignacao'
 import { useConsignacoes } from '../hooks/useConsignacoes'
 import { usePrecosMercado } from '../hooks/usePrecosMercado'
+import { enviarFotoConsignacao, LADOS_ENTRADA, type LadoEntrada } from '../lib/consignacaoFotos'
+import { precoContraMercado } from '../lib/saudeEstoque'
+import { lerLojaAtual } from '../lib/vitrineApi'
 
 const real = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 })
 const gb = (g: number) => (g >= 1024 ? `${g / 1024} TB` : `${g} GB`)
@@ -71,6 +74,11 @@ export function ConsignacaoNovaPage() {
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState<string | null>(null)
   const [copiado, setCopiado] = useState(false)
+  // Fotos de entrada obrigatórias, com data (aprovado pelo Pedro, 25/12/2026, noite).
+  const [fotos, setFotos] = useState<Partial<Record<LadoEntrada, File>>>({})
+  const [enviandoFotos, setEnviandoFotos] = useState<string | null>(null)
+  const previas = useMemo(() => Object.fromEntries(Object.entries(fotos).map(([k, f]) => [k, f ? URL.createObjectURL(f) : ''])) as Partial<Record<LadoEntrada, string>>, [fotos])
+  useEffect(() => () => Object.values(previas).forEach((u) => u && URL.revokeObjectURL(u)), [previas])
 
   const modelo = MODELOS_APPLE.find((m) => m.slug === slug) ?? null
   const ordenados = useMemo(() => [...MODELOS_APPLE].sort((a, b) => b.ordem - a.ordem), [])
@@ -101,6 +109,10 @@ export function ConsignacaoNovaPage() {
   if (!Number.isFinite(pct) || pct < 0 || pct > 50) faltas.push('comissão entre 0% e 50%')
   if (minimaC === null) faltas.push('comissão mínima')
   if (!Number.isInteger(prazo) || prazo < 1 || prazo > 180) faltas.push('prazo entre 1 e 180 dias')
+  const fotosFaltando = LADOS_ENTRADA.filter((l) => !fotos[l.id])
+  if (fotosFaltando.length) faltas.push(`fotos de entrada (${fotosFaltando.map((l) => l.titulo.toLowerCase()).join(', ')})`)
+  const mercadoAnuncio = anuncioC && medianaMercado ? precoContraMercado(anuncioC / 100, medianaMercado / 100) : null
+  const mercadoMinimo = minimoC && medianaMercado ? precoContraMercado(minimoC / 100, medianaMercado / 100) : null
   const bloqueioLimite = !lim.cabeQtd
     ? `Já tem ${lim.qtd} ${lim.qtd === 1 ? 'aparelho consignado' : 'aparelhos consignados'} na loja: o limite é ${regras.max_aparelhos}. Venda ou devolva um antes, ou mude o limite em Regras.`
     : !lim.cabeValor
@@ -136,11 +148,26 @@ export function ConsignacaoNovaPage() {
       acompanha: acompanha.trim() || null,
       observacoes: observacoes.trim() || null,
     })
-    setSalvando(false)
     if (r.error) {
+      setSalvando(false)
       setErro(r.error)
       return
     }
+    // Sobe as fotos de entrada (a data é a do envio, posta pelo banco). Se alguma falhar, o cartão mostra o que falta.
+    if (r.id) {
+      const { lojaId } = await lerLojaAtual()
+      if (lojaId) {
+        let i = 0
+        for (const l of LADOS_ENTRADA) {
+          const f = fotos[l.id]
+          if (!f) continue
+          setEnviandoFotos(`Enviando as fotos de entrada… ${++i} de ${LADOS_ENTRADA.length}`)
+          await enviarFotoConsignacao(lojaId, r.id, l.id, f)
+        }
+      }
+    }
+    setEnviandoFotos(null)
+    setSalvando(false)
     navigate('/estoque/consignados', { state: { destacar: r.id ?? '' } })
   }
 
@@ -272,6 +299,32 @@ export function ConsignacaoNovaPage() {
         {tentou && !procedenciaCompleta(proc) && <p className="text-[13px] font-medium text-loss">Falta conferir a procedência. Se algo não bate, não aceite o aparelho.</p>}
       </Secao>
 
+      <Secao titulo="Fotos de entrada" dica="Obrigatórias: a prova do estado em que o aparelho chegou. A data e a hora ficam registradas e as fotos não se trocam nem se apagam.">
+        <div className="grid grid-cols-4 gap-2" data-fotos-entrada-nova>
+          {LADOS_ENTRADA.map((l) => (
+            <label key={l.id} className="min-w-0 cursor-pointer">
+              <input
+                type="file"
+                accept="image/*"
+                capture="environment"
+                className="sr-only"
+                onChange={(e) => {
+                  const f = e.target.files?.[0]
+                  if (f) setFotos((x) => ({ ...x, [l.id]: f }))
+                }}
+                data-foto-entrada-nova={l.id}
+              />
+              <span className={`flex aspect-square items-center justify-center overflow-hidden rounded-xl border ${fotos[l.id] ? 'border-grafite' : tentou ? 'border-dashed border-loss' : 'border-dashed border-linha-forte'} bg-papel`}>
+                {previas[l.id] ? <img src={previas[l.id]} alt={l.titulo} className="h-full w-full object-cover" /> : <span className="text-[20px] text-suave" aria-hidden="true">+</span>}
+              </span>
+              <span className="mt-1 block truncate text-center text-[11.5px] font-medium text-grafite">{l.titulo}</span>
+              <span className="block truncate text-center text-[10.5px] text-suave">{l.dica}</span>
+            </label>
+          ))}
+        </div>
+        {tentou && fotosFaltando.length > 0 && <p className="text-[13px] font-medium text-loss">Faltam as fotos: {fotosFaltando.map((l) => l.titulo).join(', ')}.</p>}
+      </Secao>
+
       <Secao titulo="Preço e prazo" dica={`Regras atuais: ${regras.comissao_pct}% com mínimo de ${real(regras.comissao_minima)}, ${regras.prazo_dias} dias. Dá para mudar só nesta consignação.`}>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Preço de anúncio (R$)">
@@ -298,6 +351,14 @@ export function ConsignacaoNovaPage() {
           </span>
         </label>
         {anuncioC && minimoC && minimoC > anuncioC ? <p className="text-[13px] text-loss">O mínimo não pode passar do preço de anúncio.</p> : null}
+        {/* Preço do dono contra o mercado da cidade (aprovado pelo Pedro, 25/12/2026, noite). */}
+        {(mercadoAnuncio || mercadoMinimo) && (
+          <div className="rounded-2xl bg-vitrine px-3.5 py-2.5 text-[13px] leading-snug" data-consignacao-nova-mercado={mercadoAnuncio?.situacao ?? 'sem'}>
+            {mercadoAnuncio && <p className={mercadoAnuncio.situacao === 'muito_acima' ? 'font-medium text-loss' : mercadoAnuncio.situacao === 'acima' ? 'text-alerta' : 'text-grafite'}>Anúncio: {mercadoAnuncio.texto}</p>}
+            {mercadoMinimo && <p className="text-suave">Mínimo do dono: {mercadoMinimo.texto}</p>}
+          </div>
+        )}
+        {modelo && capacidade && !medianaMercado && anuncioC ? <p className="text-[12.5px] text-suave">Sem preço de mercado deste modelo e capacidade para comparar. Confira 2 ou 3 anúncios da cidade.</p> : null}
       </Secao>
 
       {anuncioC && minimoC && minimoC <= anuncioC ? (
@@ -361,7 +422,7 @@ export function ConsignacaoNovaPage() {
         {erro && <ErrorMessage message={erro} />}
         <div className="flex gap-2">
           <Button type="submit" variant="primary" className="flex-1" disabled={salvando}>
-            {salvando ? 'Salvando…' : 'Aceitar e salvar'}
+            {enviandoFotos ?? (salvando ? 'Salvando…' : 'Aceitar e salvar')}
           </Button>
           <Button type="button" variant="secondary" onClick={() => navigate('/estoque/consignados')} disabled={salvando}>
             Recusar

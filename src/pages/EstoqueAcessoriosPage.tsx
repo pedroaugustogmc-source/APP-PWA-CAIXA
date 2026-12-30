@@ -48,7 +48,7 @@ export function EstoqueAcessoriosPage() {
       {error && <ErrorMessage message={error} />}
       {erroExclusao && <ErrorMessage message={erroExclusao} />}
       {!loading && acessorios.length === 0 && (
-        <p className="py-8 text-center text-sm text-slate-400">Nenhum acessório cadastrado ainda.</p>
+        <p className="py-8 text-center text-sm text-slate-500">Nenhum acessório cadastrado ainda.</p>
       )}
 
       <ul className="space-y-3">

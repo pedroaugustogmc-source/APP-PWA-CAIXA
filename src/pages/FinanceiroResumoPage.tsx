@@ -5,6 +5,7 @@ import type Decimal from 'decimal.js'
 import { Link } from 'react-router-dom'
 import { FinanceiroSubNav } from '../components/FinanceiroSubNav'
 import { PrevisaoCaixaCard } from '../components/PrevisaoCaixaCard'
+import { LimiteMeiCard } from '../components/LimiteMeiCard'
 import { Modal } from '../components/Modal'
 import { Field, inputClass } from '../components/Field'
 import { DateInput } from '../components/DateInput'
@@ -217,6 +218,9 @@ export function FinanceiroResumoPage() {
             )}
           </Secao>
 
+          {/* Limite do MEI (pedido do Pedro, 25/12/2026, noite): faturamento do ano contra o limite permitido */}
+          <LimiteMeiCard vendas={vendas} hoje={hoje} meiAbertoEm={config.mei_aberto_em ?? null} salvar={(data) => salvar({ mei_aberto_em: data })} />
+
           {/* Reserva de garantia */}
           <Secao titulo="Reserva de garantia" acao={<BotaoTexto onClick={() => setAjustando('garantia')}>{garantia ? 'Ajustar' : 'Ligar'}</BotaoTexto>}>
             {garantia ? (
@@ -304,7 +308,7 @@ export function FinanceiroResumoPage() {
                           const { error } = await removerRetirada(r.id)
                           if (error) setErro(error)
                         }}
-                        className="rounded-full p-1.5 text-slate-400 hover:bg-loss/10 hover:text-loss"
+                        className="rounded-full p-1.5 text-slate-500 hover:bg-loss/10 hover:text-loss"
                       >
                         <IconTrash className="h-4 w-4" />
                       </button>

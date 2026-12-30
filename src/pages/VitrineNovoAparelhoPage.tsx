@@ -409,7 +409,7 @@ export function VitrineNovoAparelhoPage() {
             <button
               type="submit"
               disabled={salvando || !pronto}
-              className="inline-flex h-12 w-full items-center justify-center rounded-full bg-grafite px-5 text-[15px] font-medium text-creme hover:bg-black disabled:cursor-not-allowed disabled:bg-[#9a9895]"
+              className="inline-flex h-12 w-full items-center justify-center rounded-full bg-grafite px-5 text-[15px] font-medium text-creme hover:bg-brand-hover disabled:cursor-not-allowed disabled:bg-[#9a9895]"
             >
               {salvando ? 'Criando…' : 'Continuar'}
             </button>

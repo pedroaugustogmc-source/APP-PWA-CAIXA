@@ -108,7 +108,7 @@ export function MesadaPage() {
         </form>
       )}
 
-      {!loading && checklists.length === 0 && <p className="py-8 text-center text-sm text-slate-400">Nenhum checklist de mesada ainda.</p>}
+      {!loading && checklists.length === 0 && <p className="py-8 text-center text-sm text-slate-500">Nenhum checklist de mesada ainda.</p>}
 
       <ul className="space-y-4">
         {checklists.map((checklist) => {
@@ -132,7 +132,7 @@ export function MesadaPage() {
                     type="button"
                     onClick={() => handleExcluir(checklist.id, checklist.nome)}
                     aria-label="Excluir checklist"
-                    className="rounded-full p-1.5 text-slate-400 transition-colors hover:bg-loss/10 hover:text-loss"
+                    className="rounded-full p-1.5 text-slate-500 transition-colors hover:bg-loss/10 hover:text-loss"
                   >
                     <IconTrash className="h-4 w-4" />
                   </button>

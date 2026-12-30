@@ -14,6 +14,7 @@ import { usePrecosMercado } from '../hooks/usePrecosMercado'
 import { MODELOS_APPLE } from '../loja/lib/catalogo-apple'
 import { numerosDoServico, textosDivulgacao } from '../lib/consignacaoServico'
 import { copiarTexto } from '../lib/copiar'
+import { ConsignacaoExtras } from '../components/ConsignacaoExtras'
 import {
   ROTULO_STATUS,
   codigoConsignacao,
@@ -69,6 +70,13 @@ export function ConsignacoesPage() {
   useAbrirPeloEstado('destacar', setDestacada)
   const [aba, setAba] = useState<AbaConsignados>('na_loja')
   const [erroAcao, setErroAcao] = useState<string | null>(null)
+  // Preço do dono contra o mercado da cidade (aprovado pelo Pedro, 25/12/2026, noite).
+  const mercado = usePrecosMercado()
+  const medianaDe = (c: Consignacao): number | null => {
+    const m = MODELOS_APPLE.find((x) => x.nome.toLowerCase() === (c.aparelho?.modelo ?? '').trim().toLowerCase())
+    const p = m && c.aparelho?.capacidade_gb ? mercado.precos.find((x) => x.modelo_slug === m.slug && x.capacidade_gb === c.aparelho!.capacidade_gb) : null
+    return p ? p.mediana_centavos / 100 : null
+  }
 
   useEffect(() => {
     const alvo = destacada ? lista.find((c) => c.id === destacada) : null
@@ -239,7 +247,7 @@ export function ConsignacoesPage() {
           ) : (
             <ul className="space-y-2.5">
               {abaAtual.lista.map((c) => (
-                <Cartao key={c.id} c={c} hoje={hoje} destacada={destacada === c.id} acao={acao} registrarRepasse={registrarRepasse} desfazerRepasse={desfazerRepasse} devolver={devolver} atualizar={atualizar} />
+                <Cartao key={c.id} c={c} hoje={hoje} destacada={destacada === c.id} acao={acao} registrarRepasse={registrarRepasse} desfazerRepasse={desfazerRepasse} devolver={devolver} atualizar={atualizar} mediana={medianaDe(c)} />
               ))}
             </ul>
           )}
@@ -434,7 +442,7 @@ function TextoDivulgar({ regras }: { regras: RegrasConsignacao }) {
 
 type Acoes = Pick<ReturnType<typeof useConsignacoes>, 'registrarRepasse' | 'desfazerRepasse' | 'devolver' | 'atualizar'>
 
-function Cartao({ c, hoje, destacada, acao, registrarRepasse, desfazerRepasse, devolver, atualizar }: { c: Consignacao; hoje: string; destacada: boolean; acao: (p: Promise<{ error: string | null }>) => Promise<void> } & Acoes) {
+function Cartao({ c, hoje, destacada, acao, registrarRepasse, desfazerRepasse, devolver, atualizar, mediana }: { c: Consignacao; hoje: string; destacada: boolean; mediana: number | null; acao: (p: Promise<{ error: string | null }>) => Promise<void> } & Acoes) {
   const [aberto, setAberto] = useState<'repasse' | 'preco' | null>(null)
   const [dataRepasse, setDataRepasse] = useState(hoje)
   const [anuncio, setAnuncio] = useState(centavosParaCampo(Math.round(c.preco_anuncio * 100)))
@@ -518,6 +526,8 @@ function Cartao({ c, hoje, destacada, acao, registrarRepasse, desfazerRepasse, d
           </div>
         </div>
       )}
+
+      <ConsignacaoExtras c={c} mediana={mediana} />
       <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 text-[13.5px]">
         {c.status === 'na_loja' && (
           <>

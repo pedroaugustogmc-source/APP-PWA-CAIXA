@@ -32,7 +32,7 @@ export function CatalogoPublicoPage() {
         {error && <ErrorMessage message={error} />}
 
         {!loading && !error && itens.length === 0 && (
-          <p className="py-12 text-center text-sm text-slate-400">Nenhum aparelho disponível no momento.</p>
+          <p className="py-12 text-center text-sm text-slate-500">Nenhum aparelho disponível no momento.</p>
         )}
 
         <ul className="space-y-3">
@@ -46,7 +46,7 @@ export function CatalogoPublicoPage() {
                     {item.cor ? ` · ${item.cor}` : ''}
                     {item.capacidade_gb ? ` · ${item.capacidade_gb}GB` : ''}
                   </p>
-                  <p className="mt-1 text-xs text-slate-400">
+                  <p className="mt-1 text-xs text-slate-500">
                     {CONDICAO_LABELS[item.condicao] ?? item.condicao}
                     {item.bateria_saude != null ? ` · Bateria ${item.bateria_saude}%` : ''}
                   </p>
@@ -59,7 +59,7 @@ export function CatalogoPublicoPage() {
           ))}
         </ul>
 
-        <p className="mt-8 text-center text-xs text-slate-400">PHONEITZ</p>
+        <p className="mt-8 text-center text-xs text-slate-500">PHONEITZ</p>
       </div>
     </div>
   )

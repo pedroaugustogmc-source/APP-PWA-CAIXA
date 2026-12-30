@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAparelhos } from '../hooks/useAparelhos'
 import { useCategorias } from '../hooks/useCategorias'
 import { useFornecedores } from '../hooks/useFornecedores'
@@ -100,13 +100,18 @@ export function EstoqueAparelhosPage({ aba = 'todos' }: { aba?: 'todos' | 'lacra
   const [categoriaFiltro, setCategoriaFiltro] = useState('')
   const [condicaoFiltro, setCondicaoFiltro] = useState<CondicaoAparelho | 'todas'>('todas')
   // "Cadastrar aparelho" da Vitrine abre o formulário direto.
-  const [showForm, setShowForm] = useState(() => !!(location.state as { novo?: boolean } | null)?.novo)
+  // Atalho do ícone do app ("Cadastrar aparelho") chega com ?novo=1.
+  const [showForm, setShowForm] = useState(() => !!(location.state as { novo?: boolean } | null)?.novo || new URLSearchParams(location.search).get('novo') === '1')
   // JARVIS: "cadastra iPhone 13 128 azul bateria 89 por 2100" abre o formulário já preenchido.
   const [preenchimento, setPreenchimento] = useState(() => (location.state as { preenchimento?: PreenchimentoAparelho } | null)?.preenchimento ?? null)
   // Já usado: tira do histórico, para recarregar a página ou voltar não reabrir o formulário preenchido.
   useEffect(() => {
     const estado = location.state as { novo?: boolean; preenchimento?: unknown } | null
-    if (estado && (estado.novo || estado.preenchimento)) navigate(`${location.pathname}${location.search}`, { replace: true, state: null })
+    const busca = new URLSearchParams(location.search)
+    const veioDoAtalho = busca.get('novo') === '1'
+    if (veioDoAtalho) busca.delete('novo')
+    const resto = busca.toString()
+    if ((estado && (estado.novo || estado.preenchimento)) || veioDoAtalho) navigate(`${location.pathname}${resto ? `?${resto}` : ''}`, { replace: true, state: null })
     // Só ao abrir a tela.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -152,6 +157,9 @@ export function EstoqueAparelhosPage({ aba = 'todos' }: { aba?: 'todos' | 'lacra
           <Button variant="secondary" size="sm" onClick={() => setShowImportar(true)}>
             Importar CSV
           </Button>
+          <Link to="/estoque/aparelhos/lote" className="inline-flex min-h-9 items-center rounded-full border border-linha-forte bg-papel px-3 text-[13px] font-medium text-grafite hover:border-grafite" data-cadastro-lote>
+            Vários por print
+          </Link>
           <Button variant="primary" size="sm" onClick={() => setShowForm(true)}>
             <IconPlus className="h-3.5 w-3.5" /> Novo
           </Button>

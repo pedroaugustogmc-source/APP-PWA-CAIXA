@@ -8,11 +8,9 @@ import { useConfiguracoes } from '../hooks/useConfiguracoes'
 import {
   kpiCapitalPresoEmEstoque,
   kpiCapitalTotalInvestido,
-  kpiGiroEstoqueMedio,
   kpiLucro,
   kpiMargemPorModelo,
   kpiTicketMedio,
-  kpiVariacaoLucroMesAnterior,
   periodoMesAtual,
   periodoSemanaAtual,
   semanasDoMes,
@@ -22,19 +20,35 @@ import {
 import { kpiFluxoCaixa } from '../lib/financeiro'
 import { KpiCard } from '../components/KpiCard'
 import { RankedMargemList } from '../components/RankedMargemList'
-import { MetaMensalCard } from '../components/dashboard/MetaMensalCard'
+import { MesVivoCard } from '../components/dashboard/MesVivoCard'
+import { SaudeDoMesCards } from '../components/dashboard/SaudeDoMesCards'
+import { MargemRealCard, RankingMesCard } from '../components/dashboard/RankingEMargemCards'
+import { PrestacaoContasCard } from '../components/dashboard/PrestacaoContasCard'
+import { LinhaDoTempoMesCard } from '../components/dashboard/LinhaDoTempoMesCard'
 import { MetaSemanalCard } from '../components/dashboard/MetaSemanalCard'
 import { AvisosClientesCard } from '../components/dashboard/AvisosClientesCard'
 import { OQueComprarAtalho } from '../components/dashboard/OQueComprarAtalho'
 import { BotaoOlho } from '../components/dashboard/BotaoOlho'
 import { OndeEstaODinheiroCard } from '../components/dashboard/OndeEstaODinheiroCard'
 import { ResumoInicioGrid } from '../components/dashboard/ResumoInicioGrid'
+import { MesSaudavelInicio } from '../components/dashboard/MesSaudavelInicio'
 import { useValoresOcultos } from '../hooks/useValoresOcultos'
 import { IdentidadeVisualCard } from '../components/IdentidadeVisualCard'
 import { Card, CardLabel } from '../components/Card'
 import { LoadingSpinner } from '../components/LoadingSpinner'
-import { formatBRL, formatDias } from '../lib/format'
+import { formatBRL } from '../lib/format'
 import { metaSemanalEfetiva } from '../lib/metas'
+import { todayISO } from '../lib/calculations'
+import {
+  comparacaoAteOMesmoDia,
+  giroDoCapital,
+  margemMediaPorAparelho,
+  margemRealVsEstimada,
+  metaViva,
+  pontoDeEquilibrio,
+  projecaoFechamento,
+  rankingDoMes,
+} from '../lib/inicioMes'
 
 const MESES_INICIO = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
 
@@ -59,8 +73,17 @@ export function DashboardPage() {
   const metaSemana = metaSemanalEfetiva(config.meta_semanal_lucro, config.meta_mensal_lucro)
   const lucroTotal = kpiLucro(vendas)
   const ticketMedio = kpiTicketMedio(vendas, mesAtual)
-  const variacaoMesAnterior = kpiVariacaoLucroMesAnterior(vendas)
-  const giroMedio = kpiGiroEstoqueMedio(vendas)
+  // O mês vivo (pedido do Pedro, 25/12/2026, noite): tudo com os mesmos números das outras telas.
+  const hoje = todayISO()
+  const nomeMes = MESES_INICIO[Number(mesAtual.inicio.slice(5, 7)) - 1]!
+  const margemMedia = margemMediaPorAparelho(vendas, hoje)
+  const meta = metaViva({ lucroMes: lucroMes.toNumber(), meta: Number(config.meta_mensal_lucro) || 0, margemMedia, hoje })
+  const comparacao = comparacaoAteOMesmoDia(vendas, hoje)
+  const projecao = projecaoFechamento(vendas, hoje)
+  const equilibrio = pontoDeEquilibrio({ vendas, contasPagar, margemMedia, hoje })
+  const giro = giroDoCapital({ vendas, aparelhos, hoje })
+  const rankingMes = rankingDoMes(vendas, mesAtual)
+  const margemReal = margemRealVsEstimada(vendas, mesAtual)
   const capital = kpiCapitalPresoEmEstoque(aparelhos, acessorios)
   const totalInvestido = kpiCapitalTotalInvestido(aparelhos, acessorios, vendas)
   const ranking = kpiMargemPorModelo(vendas)
@@ -81,11 +104,9 @@ export function DashboardPage() {
       {/* Grade do Início (pedido do Pedro, 25/12/2026, adaptada do modelo com lucro, rentabilidade e reserva). */}
       <ResumoInicioGrid vendas={vendas} contasPagar={contasPagar} />
 
-      <MetaMensalCard
-        lucroMes={lucroMes.toNumber()}
-        metaMensal={config.meta_mensal_lucro}
-        variacaoMesAnterior={variacaoMesAnterior}
-      />
+      {/* O mês num cartão só: lucro, meta viva, comparação até o mesmo dia e onde o mês deve fechar. */}
+      <MesVivoCard lucroMes={lucroMes.toNumber()} meta={meta} comparacao={comparacao} projecao={projecao} nomeMes={nomeMes} />
+      <MesSaudavelInicio />
       <MetaSemanalCard
         lucroSemana={lucroSemana.toNumber()}
         metaSemanal={metaSemana.valor}
@@ -94,21 +115,28 @@ export function DashboardPage() {
         vendasSemana={vendasNoPeriodo(vendas, semanaAtual).length}
         ultimaVenda={ultimaVendaConcluida(vendas)}
         semanas={semanasDoMes(vendas)}
-        nomeMes={MESES_INICIO[Number(mesAtual.inicio.slice(5, 7)) - 1]}
+        nomeMes={nomeMes}
       />
+      <PrestacaoContasCard vendas={vendas} aparelhos={aparelhos} contasPagar={contasPagar} contasReceber={contasReceber} />
+
+      {/* Saúde do mês: as contas fixas já se pagaram? O dinheiro está girando? */}
+      <SaudeDoMesCards equilibrio={equilibrio} giro={giro} />
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+        <RankingMesCard ranking={rankingMes} nomeMes={nomeMes} />
+        <MargemRealCard margem={margemReal} nomeMes={nomeMes} />
+      </div>
+
       <OndeEstaODinheiroCard aparelhos={aparelhos} acessorios={acessorios} contasReceber={contasReceber} contasPagar={contasPagar} />
       <OQueComprarAtalho />
 
       <div className="grid grid-cols-2 gap-3">
         <KpiCard label="Lucro total" value={moeda(formatBRL(lucroTotal))} tone={ocultos ? 'neutral' : 'auto'} />
         <KpiCard label="Ticket médio do mês" value={moeda(formatBRL(ticketMedio))} />
-        <KpiCard label="Giro médio de estoque" value={formatDias(Math.round(giroMedio))} />
         <KpiCard label="Capital preso em estoque" value={moeda(formatBRL(capital.total))} />
         <KpiCard
           label="Total investido"
           value={moeda(formatBRL(totalInvestido))}
           helpText="Soma de tudo que já foi gasto comprando aparelhos e acessórios, vendidos ou não"
-          className="col-span-2"
         />
       </div>
 
@@ -143,6 +171,8 @@ export function DashboardPage() {
         <p className="-mt-1 mb-1 text-[13px] text-suave">Média por modelo · data da última venda</p>
         <RankedMargemList itens={ranking} />
       </div>
+
+      <LinhaDoTempoMesCard vendas={vendas} aparelhos={aparelhos} contasPagar={contasPagar} contasReceber={contasReceber} />
 
     </div>
   )
