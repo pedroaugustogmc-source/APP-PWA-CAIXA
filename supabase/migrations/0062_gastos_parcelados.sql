@@ -57,6 +57,9 @@ drop trigger if exists contas_pagar_venda_da_loja on public.contas_pagar;
 create trigger contas_pagar_venda_da_loja before insert or update of venda_id on public.contas_pagar
   for each row execute function public.phoneitz_gasto_venda_da_loja();
 
+-- Reserva de garantia em % do lucro de cada aparelho (pedido do Pedro, 30/12/2026), no lugar do valor fixo.
+alter table public.configuracoes add column if not exists reserva_garantia_pct numeric(5,2) check (reserva_garantia_pct is null or (reserva_garantia_pct > 0 and reserva_garantia_pct <= 50));
+
 -- Cartão de crédito da loja: dia que a fatura fecha e dia que vence.
 alter table public.configuracoes add column if not exists cartao_fecha_dia smallint check (cartao_fecha_dia is null or cartao_fecha_dia between 1 and 31);
 alter table public.configuracoes add column if not exists cartao_vence_dia smallint check (cartao_vence_dia is null or cartao_vence_dia between 1 and 31);
