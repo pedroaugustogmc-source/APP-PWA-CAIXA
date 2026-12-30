@@ -3,7 +3,8 @@ import { NavLink, useLocation } from 'react-router-dom'
 import { CASHBACK_LIGADO } from '../lib/recursos'
 import { souDonoDaLoja } from '../lib/donoDaLoja'
 
-// Abas do Financeiro. "Investimentos" (pedido do Pedro, 25/12/2026) e "Gastos" (26/12/2026) só aparecem para o dono.
+// Abas do Financeiro. Clientes saiu das abas (pedido do Pedro, 30/12/2026: já tem Vendas); a tela continua pela busca e pelo JARVIS.
+// "Investimentos" (pedido do Pedro, 25/12/2026) e "Gastos" (26/12/2026) só aparecem para o dono.
 const ABAS = [
   { to: '/financeiro/resumo', label: 'Resumo' },
   { to: '/financeiro/gastos', label: 'Gastos', soDono: true },
@@ -11,7 +12,6 @@ const ABAS = [
   { to: '/financeiro/receber', label: 'A receber' },
   { to: '/financeiro/investimentos', label: 'Investimentos', soDono: true },
   ...(CASHBACK_LIGADO ? [{ to: '/financeiro/cashback', label: 'Cashback' }] : []),
-  { to: '/financeiro/clientes', label: 'Clientes' },
 ]
 
 export function FinanceiroSubNav() {
