@@ -123,6 +123,7 @@ export type Database = {
           divisao_bezerros_pct: number | null
           divisao_pessoal_pct: number | null
           reserva_garantia_por_aparelho: number | null
+          reserva_garantia_pct: number | null
           reserva_garantia_desde: string | null
           link_avaliacao_google: string | null
           taxa_capital_anual: number | null
@@ -148,6 +149,7 @@ export type Database = {
           divisao_bezerros_pct?: number | null
           divisao_pessoal_pct?: number | null
           reserva_garantia_por_aparelho?: number | null
+          reserva_garantia_pct?: number | null
           reserva_garantia_desde?: string | null
           link_avaliacao_google?: string | null
           taxa_capital_anual?: number | null
@@ -173,6 +175,7 @@ export type Database = {
           divisao_bezerros_pct?: number | null
           divisao_pessoal_pct?: number | null
           reserva_garantia_por_aparelho?: number | null
+          reserva_garantia_pct?: number | null
           reserva_garantia_desde?: string | null
           link_avaliacao_google?: string | null
           taxa_capital_anual?: number | null

@@ -211,6 +211,8 @@ export interface Configuracoes {
   divisao_bezerros_pct?: number | null
   divisao_pessoal_pct?: number | null
   reserva_garantia_por_aparelho?: number | null
+  /** Reserva de garantia em % do lucro de cada aparelho vendido (0062); vale no lugar do valor fixo. */
+  reserva_garantia_pct?: number | null
   reserva_garantia_desde?: string | null
   /** Cartão de crédito da loja (0062): dia que a fatura fecha e dia que vence. */
   cartao_fecha_dia?: number | null
