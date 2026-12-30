@@ -107,6 +107,13 @@ export default defineConfig({
             purpose: 'maskable',
           },
         ],
+        // Segurar o ícone do app (Android e computador) mostra estes atalhos.
+        shortcuts: [
+          { name: 'Nova venda', short_name: 'Vender', description: 'Abrir uma venda nova', url: '/vendas/nova', icons: [{ src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' }] },
+          { name: 'Cadastrar aparelho', short_name: 'Cadastrar', description: 'Cadastrar um aparelho no estoque', url: '/estoque/aparelhos?novo=1', icons: [{ src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' }] },
+          { name: 'JARVIS', short_name: 'JARVIS', description: 'Perguntar ao JARVIS', url: '/?jarvis=1', icons: [{ src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' }] },
+          { name: 'Financeiro', short_name: 'Financeiro', description: 'Caixa, contas e previsão', url: '/financeiro/resumo', icons: [{ src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' }] },
+        ],
       },
       devOptions: {
         enabled: false,
