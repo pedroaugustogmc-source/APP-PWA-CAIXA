@@ -1,4 +1,5 @@
 import type Decimal from 'decimal.js'
+import { useState, type ReactNode } from 'react'
 import { useVendas } from '../hooks/useVendas'
 import { useAparelhos } from '../hooks/useAparelhos'
 import { useAcessorios } from '../hooks/useAcessorios'
@@ -117,6 +118,9 @@ export function DashboardPage() {
         semanas={semanasDoMes(vendas)}
         nomeMes={nomeMes}
       />
+      {/* Visual limpo (pedido do Pedro, 30/12/2026: "plataforma muito poluída"): o dia e o mês ficam à vista;
+          o resto do Início fica em "Mais detalhes", fechado, e o app lembra se ele deixou aberto. */}
+      <DetalhesDoInicio>
       <PrestacaoContasCard vendas={vendas} aparelhos={aparelhos} contasPagar={contasPagar} contasReceber={contasReceber} />
 
       {/* Saúde do mês: as contas fixas já se pagaram? O dinheiro está girando? */}
@@ -131,8 +135,9 @@ export function DashboardPage() {
 
       <div className="grid grid-cols-2 gap-3">
         <KpiCard label="Lucro total" value={moeda(formatBRL(lucroTotal))} tone={ocultos ? 'neutral' : 'auto'} />
-        <KpiCard label="Ticket médio do mês" value={moeda(formatBRL(ticketMedio))} />
-        <KpiCard label="Capital preso em estoque" value={moeda(formatBRL(capital.total))} />
+        {/* Cartão que só mostraria R$ 0,00 não aparece: zero solto parece erro. */}
+        {!ticketMedio.isZero() && <KpiCard label="Ticket médio do mês" value={moeda(formatBRL(ticketMedio))} />}
+        {!capital.total.isZero() && <KpiCard label="Capital preso em estoque" value={moeda(formatBRL(capital.total))} />}
         <KpiCard
           label="Total investido"
           value={moeda(formatBRL(totalInvestido))}
@@ -173,6 +178,7 @@ export function DashboardPage() {
       </div>
 
       <LinhaDoTempoMesCard vendas={vendas} aparelhos={aparelhos} contasPagar={contasPagar} contasReceber={contasReceber} />
+      </DetalhesDoInicio>
 
     </div>
   )
@@ -186,5 +192,41 @@ function LinhaFluxo({ rotulo, valor }: { rotulo: string; valor: Decimal }) {
       <span>{rotulo}</span>
       <span className="tabular-nums">{moeda(formatBRL(valor))}</span>
     </div>
+  )
+}
+
+const CHAVE_DETALHES = 'phoneitz.inicio.detalhes'
+
+/** "Mais detalhes do Início": fechado por padrão; o app lembra se o Pedro deixou aberto. */
+function DetalhesDoInicio({ children }: { children: ReactNode }) {
+  const [aberto, setAberto] = useState(() => {
+    try {
+      return localStorage.getItem(CHAVE_DETALHES) === '1'
+    } catch {
+      return false
+    }
+  })
+  return (
+    <section aria-label="Mais detalhes do Início" data-inicio-detalhes={aberto ? 'aberto' : 'fechado'}>
+      <button
+        type="button"
+        aria-expanded={aberto}
+        onClick={() => {
+          const novo = !aberto
+          setAberto(novo)
+          try {
+            localStorage.setItem(CHAVE_DETALHES, novo ? '1' : '0')
+          } catch {
+            // sem armazenamento: só não lembra
+          }
+        }}
+        className="flex min-h-12 w-full items-center justify-between rounded-2xl border border-linha bg-papel px-4 text-[14.5px] font-medium text-grafite hover:border-linha-forte"
+        data-inicio-detalhes-botao
+      >
+        <span>{aberto ? 'Menos detalhes' : 'Mais detalhes do mês'}</span>
+        <span className="hidden text-[12.5px] font-normal text-suave sm:inline">{aberto ? "Fechar" : "Prestação de contas, giro, ranking, caixa, margem"}</span>
+      </button>
+      {aberto && <div className="mt-5 space-y-5">{children}</div>}
+    </section>
   )
 }

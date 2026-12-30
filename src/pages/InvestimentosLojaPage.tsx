@@ -175,7 +175,7 @@ export default function InvestimentosLojaPage() {
           <h3 className="text-[18px] font-semibold tracking-[-0.01em] text-grafite">Divisão do lucro do mês</h3>
           {!contas.divisao ? (
             <p className="text-[14px] text-suave">
-              Defina quanto do lucro vai para reinvestir, bezerros e você em{' '}
+              Defina quanto do lucro vai para reinvestir e para o seu salário em{' '}
               <Link to="/financeiro/resumo" className="font-medium text-grafite underline underline-offset-2">
                 Financeiro › Resumo
               </Link>
@@ -184,10 +184,9 @@ export default function InvestimentosLojaPage() {
           ) : contas.lucroMes <= 0 ? (
             <p className="text-[14px] text-suave">Lucro líquido do mês: {moeda(real(contas.lucroMes))}. Ainda sem lucro para dividir.</p>
           ) : (
-            <div className="grid grid-cols-3 gap-2 text-center">
+            <div className="grid grid-cols-2 gap-2 text-center">
               <Mini rotulo={`Reinvestir · ${contas.divisao.pcts.reinvestir}%`} valor={moeda(real(contas.divisao.reinvestir.toNumber()))} />
-              <Mini rotulo={`Bezerros · ${contas.divisao.pcts.bezerros}%`} valor={moeda(real(contas.divisao.bezerros.toNumber()))} />
-              <Mini rotulo={`Você · ${contas.divisao.pcts.pessoal}%`} valor={moeda(real(contas.divisao.pessoal.toNumber()))} />
+              <Mini rotulo={`Seu salário · ${contas.divisao.pcts.pessoal}%`} valor={moeda(real(contas.divisao.pessoal.toNumber()))} />
             </div>
           )}
         </section>

@@ -301,7 +301,7 @@ export function VitrineAjustesPage() {
         <CardLabel>Site e painel</CardLabel>
         <div className="space-y-2 text-sm">
           <Interruptor ligado={f.mostrar_vendidos} onChange={(x) => mudar({ mostrar_vendidos: x })}>
-            Mostrar "Vendidos recentemente" no site
+            Mostrar "Aparelhos vendidos" na loja
           </Interruptor>
           <Interruptor ligado={f.marca_nas_fotos} onChange={(x) => mudar({ marca_nas_fotos: x })}>
             Colocar a marca da PhoneItz nas fotos novas

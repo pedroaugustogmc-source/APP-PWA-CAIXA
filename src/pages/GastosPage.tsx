@@ -43,6 +43,7 @@ export function GastosPage() {
   const [editando, setEditando] = useState<ContaPagar | null>(null)
   const [filtro, setFiltro] = useState<CategoriaGasto | 'todas' | 'sem-comprovante'>('todas')
   const [gerandoPdf, setGerandoPdf] = useState(false)
+  const [aba, setAba] = useState<'mes' | 'lancamentos' | 'planejar'>('mes')
   const [busca, setBusca] = useState('')
   const [aberto, setAberto] = useState<string | null>(null)
   const [mensagem, setMensagem] = useState<string | null>(null)
@@ -207,6 +208,33 @@ export function GastosPage() {
 
       {resumo && (
         <div className="space-y-4">
+          {/* Três abas (pedido do Pedro, 30/12/2026: "plataforma muito poluída"): o mês, os lançamentos e o planejamento. */}
+          <div className="grid grid-cols-3 gap-1 rounded-full border border-linha-forte bg-papel p-1" role="tablist" aria-label="Partes dos gastos">
+            {(
+              [
+                { id: 'mes', rotulo: 'Mês' },
+                { id: 'lancamentos', rotulo: 'Lançamentos' },
+                { id: 'planejar', rotulo: 'Planejar' },
+              ] as const
+            ).map((a) => (
+              <button
+                key={a.id}
+                type="button"
+                role="tab"
+                aria-selected={aba === a.id}
+                onClick={() => setAba(a.id)}
+                className={`relative h-10 rounded-full text-[13.5px] font-medium transition-colors ${aba === a.id ? 'bg-grafite text-creme' : 'text-grafite [@media(hover:hover)]:hover:bg-vitrine'}`}
+                data-gastos-aba={a.id}
+              >
+                {a.rotulo}
+                {a.id === 'planejar' && extras && ehMesAtual && (extras.proximas.some((c) => c.data_vencimento <= hoje) || extras.revisao.length > 0) && (
+                  <span className="absolute top-1.5 right-3 h-2 w-2 rounded-full bg-terracota" aria-label="tem coisa para ver" />
+                )}
+              </button>
+            ))}
+          </div>
+
+          {aba === 'mes' && (<>
           {/* Quanto o mês precisa para fechar saudável (pedido do Pedro, 30/12/2026) */}
           {saudavel && <MesSaudavelCard s={saudavel} moeda={moeda} />}
 
@@ -240,7 +268,10 @@ export function GastosPage() {
                   </span>
                 )}
                 {extras && extras.semComp.length > 0 && (
-                  <button type="button" onClick={() => setFiltro('sem-comprovante')} className="rounded-full bg-stale/10 px-3 py-1.5 font-medium text-grafite hover:bg-stale/20" data-gastos-sem-comprovante>
+                  <button type="button" onClick={() => {
+                      setFiltro('sem-comprovante')
+                      setAba('lancamentos')
+                    }} className="rounded-full bg-stale/10 px-3 py-1.5 font-medium text-grafite hover:bg-stale/20" data-gastos-sem-comprovante>
                     {extras.semComp.length} sem comprovante
                   </button>
                 )}
@@ -266,6 +297,15 @@ export function GastosPage() {
             </ul>
           )}
 
+          </>)}
+
+          {aba === 'planejar' && (<>
+          {extras && ehMesAtual && extras.proximas.length === 0 && extras.revisao.length === 0 && (
+            <p className="rounded-3xl border border-linha bg-papel px-5 py-4 text-[14px] text-suave" data-gastos-planejar-vazio>
+              Nenhuma cobrança nos próximos 45 dias. Parcelado, gasto de todo mês ou gasto agendado aparece aqui.
+            </p>
+          )}
+          {extras && !ehMesAtual && <p className="rounded-3xl border border-linha bg-papel px-5 py-4 text-[14px] text-suave">As próximas cobranças aparecem no mês atual.</p>}
           {extras && ehMesAtual && extras.proximas.length > 0 && (
             <ProximasCobrancas
               contas={extras.proximas}
@@ -290,6 +330,9 @@ export function GastosPage() {
             />
           )}
 
+          </>)}
+
+          {aba === 'mes' && (<>
           {/* Por categoria */}
           <SecaoSimples titulo="Por categoria">
             {resumo.categorias.length === 0 ? (
@@ -331,6 +374,9 @@ export function GastosPage() {
           {extras && <Grafico12Meses barras={extras.barras} mes={mes} moeda={moeda} onEscolher={(m) => !(m.ano > atual.ano || (m.ano === atual.ano && m.mes > atual.mes)) && setMes(m)} />}
           {extras && <LucroRealPorIphone linhas={extras.lucroReal} moeda={moeda} />}
 
+          </>)}
+
+          {aba === 'lancamentos' && (<>
           {/* Lançamentos */}
           <SecaoSimples titulo="Lançamentos">
             {doMes.length > 0 && (
@@ -402,7 +448,9 @@ export function GastosPage() {
             )}
           </SecaoSimples>
 
-          {extras && (
+          </>)}
+
+          {aba === 'planejar' && extras && (
             <CartaoEFechamento
               cartao={cartao}
               mesNome={nomeMes(mes, false)}

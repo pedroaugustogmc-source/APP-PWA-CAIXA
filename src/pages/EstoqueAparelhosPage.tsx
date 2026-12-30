@@ -154,9 +154,6 @@ export function EstoqueAparelhosPage({ aba = 'todos' }: { aba?: 'todos' | 'lacra
       <div className="mb-4 flex items-center justify-between gap-2">
         <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-slate-900">{soLacrados ? 'Lacrados' : soSeminovos ? 'Seminovos' : 'Aparelhos'}</h2>
         <div className="flex gap-2">
-          <Button variant="secondary" size="sm" onClick={() => setShowImportar(true)}>
-            Importar CSV
-          </Button>
           <Link to="/estoque/aparelhos/lote" className="inline-flex min-h-9 items-center rounded-full border border-linha-forte bg-papel px-3 text-[13px] font-medium text-grafite hover:border-grafite" data-cadastro-lote>
             Vários por print
           </Link>

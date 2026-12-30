@@ -19,7 +19,7 @@ import { useContasPagar } from '../hooks/useContasPagar'
 import { useContasReceber } from '../hooks/useContasReceber'
 import { useConfiguracoes } from '../hooks/useConfiguracoes'
 import { useRetiradas } from '../hooks/useRetiradas'
-import { periodoMesAtual } from '../lib/dashboard'
+import { margemDaVenda, periodoMesAtual, vendasNoPeriodo } from '../lib/dashboard'
 import type { Configuracoes } from '../types/domain'
 import { formatBRL, formatDate, formatDias } from '../lib/format'
 import { centavosParaCampo, hojeNoBrasil, lerReais } from '../lib/vitrine'
@@ -29,7 +29,7 @@ import {
   caixaNoComecoDoDia,
   diaPrimeiro,
   dinheiroParado,
-  divisaoDoLucro,
+  salarioSugerido,
   mesVizinho,
   nomeDoMes,
   reservaGarantia,
@@ -78,10 +78,19 @@ export function FinanceiroResumoPage() {
     () => ({ vendas, contasPagar, contasReceber, aparelhos, retiradas, config, repasses }),
     [vendas, contasPagar, contasReceber, aparelhos, retiradas, config, repasses],
   )
+  // Lucro médio por venda com aparelho nos últimos 90 dias: base da sugestão da reserva em %.
+  const lucroMedioAparelho = useMemo(() => {
+    const fim = hoje
+    const d = new Date(`${hoje}T12:00:00Z`)
+    d.setUTCDate(d.getUTCDate() - 90)
+    const lista = vendasNoPeriodo(vendas, { inicio: d.toISOString().slice(0, 10), fim }).filter((v) => v.itens.some((i) => i.aparelho_id))
+    if (lista.length === 0) return null
+    return Math.round((lista.reduce((t, v) => t + margemDaVenda(v).toNumber(), 0) / lista.length) * 100) / 100
+  }, [vendas, hoje])
   const mes = useMemo(() => resumoDoMes(entrada, periodo), [entrada, periodo])
   const caixa = useMemo(() => caixaAtual(entrada, hoje), [entrada, hoje])
   const caixaDia1 = useMemo(() => caixaNoComecoDoDia(entrada, periodo.inicio), [entrada, periodo.inicio])
-  const divisao = useMemo(() => divisaoDoLucro(mes.lucroLiquido, config), [mes, config])
+  const salario = useMemo(() => salarioSugerido(entrada, hoje), [entrada, hoje])
   const garantia = useMemo(() => reservaGarantia(entrada, periodo, hoje), [entrada, periodo, hoje])
   const parado = useMemo(() => dinheiroParado(aparelhos, caixa, hoje), [aparelhos, caixa, hoje])
   const fixasPagar = totalFixasPorMes(contasPagar)
@@ -201,21 +210,51 @@ export function FinanceiroResumoPage() {
             <p className="mt-3 text-[12.5px] text-suave">Retirada pessoal não é despesa: sai do caixa, não do lucro.</p>
           </Secao>
 
-          {/* Divisão do lucro */}
-          <Secao titulo="Divisão do lucro" acao={<BotaoTexto onClick={() => setAjustando('divisao')}>{divisao ? 'Ajustar' : 'Definir'}</BotaoTexto>}>
-            {divisao ? (
-              <>
-                {divisao.semLucro && <p className="mb-3 text-[13.5px] text-suave">Sem lucro neste mês, nada para dividir.</p>}
-                {!divisao.fechaEm100 && <p className="mb-3 text-[13.5px] text-alerta">As porcentagens não somam 100%. Ajuste para a divisão bater.</p>}
-                <div className="grid grid-cols-3 gap-2">
-                  <Parte rotulo="Reinvestir na loja" pct={divisao.pcts.reinvestir} valor={divisao.reinvestir} />
-                  <Parte rotulo="Bezerros" pct={divisao.pcts.bezerros} valor={divisao.bezerros} />
-                  <Parte rotulo="Pessoal" pct={divisao.pcts.pessoal} valor={divisao.pessoal} />
-                </div>
-              </>
-            ) : (
-              <p className="text-[14.5px] text-suave">Defina quanto do lucro vai para reinvestir na loja e para você.</p>
-            )}
+          {/* Seu salário (pedido do Pedro, 30/12/2026): a plataforma diz quanto ele deve tirar por mês para a loja
+              continuar saudável e reinvestindo. Substitui a antiga divisão com bezerros. */}
+          <Secao titulo="Seu salário" acao={<BotaoTexto onClick={() => setAjustando('divisao')}>Ajustar</BotaoTexto>}>
+            <div data-salario>
+              {salario.mesesUsados === 0 ? (
+                <p className="text-[14.5px] text-suave" data-salario-sem-historico>
+                  Ainda não há um mês fechado com vendas. No começo do mês que vem eu calculo o seu salário pelo lucro de verdade. Até lá, deixe o lucro na loja.
+                </p>
+              ) : (
+                <>
+                  <p className="text-[13px] text-suave">Pode tirar por mês</p>
+                  <p className="text-[28px] font-semibold leading-tight tabular-nums text-grafite" data-salario-valor>
+                    {formatBRL(salario.salario)}
+                  </p>
+                  <p className="mt-1 text-[13.5px] text-suave">
+                    {salario.pct.toLocaleString('pt-BR')}% do lucro líquido médio de {salario.mesesUsados === 1 ? 'o último mês' : `os últimos ${salario.mesesUsados} meses`} ({formatBRL(salario.lucroMedio)}).
+                    {salario.salario.greaterThan(0) ? ` Os outros ${formatBRL(salario.reinvestir)} voltam para a loja comprar mais aparelho.` : ''}
+                  </p>
+                  <div className="mt-4 grid grid-cols-2 gap-2">
+                    <Parte rotulo="Seu salário" pct={salario.pct} valor={salario.salario} />
+                    <Parte rotulo="Reinvestir na loja" pct={100 - salario.pct} valor={salario.reinvestir} />
+                  </div>
+                </>
+              )}
+              <div className="mt-4 rounded-2xl bg-vitrine px-4 py-3 text-[13.5px]" data-salario-mes>
+                <p className="font-medium text-grafite">Este mês, até hoje</p>
+                <p className="mt-0.5 text-suave">
+                  Lucro líquido {formatBRL(salario.lucroMes)}
+                  {salario.retiradoMes.greaterThan(0) ? ` · você já tirou ${formatBRL(salario.retiradoMes)}` : ''}.{' '}
+                  {salario.podeTirarAgora.greaterThan(0) ? (
+                    <span className="font-medium text-grafite">Já dá para tirar {formatBRL(salario.podeTirarAgora)}.</span>
+                  ) : salario.lucroMes.greaterThan(0) ? (
+                    'Já tirou a sua parte deste mês.'
+                  ) : (
+                    'Ainda sem lucro para tirar.'
+                  )}
+                </p>
+              </div>
+              <p className="mt-3 text-[12.5px] leading-relaxed text-suave">
+                {salario.definidoPeloPedro && salario.pct !== salario.pctSugerido
+                  ? `Você definiu ${salario.pct.toLocaleString('pt-BR')}%. Pela faixa de lucro da loja, eu sugiro ${salario.pctSugerido}%.`
+                  : `Sugestão pela faixa de lucro: até R$ 2.000 por mês, 20%; até R$ 5.000, 30%; acima disso, 40%. Com lucro pequeno, quase tudo volta para o estoque crescer.`}{' '}
+                Registre o que tirar em "Registrar retirada": sai do caixa, não do lucro.
+              </p>
+            </div>
           </Secao>
 
           {/* Limite do MEI (pedido do Pedro, 25/12/2026, noite): faturamento do ano contra o limite permitido */}
@@ -229,12 +268,19 @@ export function FinanceiroResumoPage() {
                 <p className={`text-[26px] font-semibold tabular-nums leading-tight ${garantia.saldo.isNegative() ? 'text-loss' : 'text-grafite'}`}>{formatBRL(garantia.saldo)}</p>
                 <ul className="mt-3 space-y-1.5 text-[13.5px]">
                   <Linha rotulo={`Separe pelas vendas de ${nomeDoMes(periodo).split(' ')[0]}`} valor={garantia.separarNoMes} />
-                  <Linha rotulo={`${garantia.aparelhosVendidos} ${garantia.aparelhosVendidos === 1 ? 'aparelho' : 'aparelhos'} × ${formatBRL(garantia.porAparelho)}`} valor={garantia.acumulado} />
+                  <Linha
+                    rotulo={
+                      garantia.pct
+                        ? `${garantia.pct.toLocaleString('pt-BR')}% do lucro de ${garantia.aparelhosVendidos} ${garantia.aparelhosVendidos === 1 ? 'aparelho' : 'aparelhos'}`
+                        : `${garantia.aparelhosVendidos} ${garantia.aparelhosVendidos === 1 ? 'aparelho' : 'aparelhos'} × ${formatBRL(garantia.porAparelho)}`
+                    }
+                    valor={garantia.acumulado}
+                  />
                   <Linha rotulo='Já usado (contas com categoria "Garantia")' valor={garantia.usado} negativo />
                 </ul>
               </>
             ) : (
-              <p className="text-[14.5px] text-suave">Separe um valor fixo por aparelho vendido para cobrir devolução ou conserto na garantia.</p>
+              <p className="text-[14.5px] text-suave">Separe uma parte do lucro de cada aparelho vendido para cobrir devolução ou conserto na garantia. Sugestão: 10%.</p>
             )}
           </Secao>
 
@@ -332,19 +378,22 @@ export function FinanceiroResumoPage() {
       )}
       {ajustando === 'divisao' && (
         <ModalDivisao
-          r={config.divisao_reinvestir_pct ?? null}
-          b={config.divisao_bezerros_pct ?? null}
           p={config.divisao_pessoal_pct ?? null}
+          sugerido={salario.pctSugerido}
           onClose={() => setAjustando(null)}
-          onSalvar={(divisao_reinvestir_pct, divisao_bezerros_pct, divisao_pessoal_pct) => salvar({ divisao_reinvestir_pct, divisao_bezerros_pct, divisao_pessoal_pct })}
+          onSalvar={(pessoal) =>
+            salvar(pessoal === null ? { divisao_reinvestir_pct: null, divisao_bezerros_pct: null, divisao_pessoal_pct: null } : { divisao_reinvestir_pct: 100 - pessoal, divisao_bezerros_pct: 0, divisao_pessoal_pct: pessoal })
+          }
         />
       )}
       {ajustando === 'garantia' && (
         <ModalGarantia
-          valor={config.reserva_garantia_por_aparelho ?? null}
+          pct={config.reserva_garantia_pct ?? null}
+          valorAntigo={config.reserva_garantia_por_aparelho ?? null}
+          lucroMedio={lucroMedioAparelho}
           desde={config.reserva_garantia_desde ?? hoje}
           onClose={() => setAjustando(null)}
-          onSalvar={(reserva_garantia_por_aparelho, reserva_garantia_desde) => salvar({ reserva_garantia_por_aparelho, reserva_garantia_desde })}
+          onSalvar={(reserva_garantia_pct, reserva_garantia_desde) => salvar({ reserva_garantia_pct, reserva_garantia_por_aparelho: null, reserva_garantia_desde })}
         />
       )}
       {novaRetirada && <ModalRetirada hoje={hoje} onClose={() => setNovaRetirada(false)} onSalvar={criarRetirada} />}
@@ -460,60 +509,124 @@ function ModalCaixa({ inicial, data, onClose, onSalvar }: { inicial: number | nu
   )
 }
 
-function ModalDivisao({ r, b, p, onClose, onSalvar }: { r: number | null; b: number | null; p: number | null; onClose: () => void; onSalvar: (r: number, b: number, p: number) => Promise<{ error: string | null }> }) {
-  const [vr, setVr] = useState(r !== null ? String(r) : '')
-  const [vb, setVb] = useState(b !== null ? String(b) : '')
-  const [vp, setVp] = useState(p !== null ? String(p) : '')
+function ModalDivisao({ p, sugerido, onClose, onSalvar }: { p: number | null; sugerido: number; onClose: () => void; onSalvar: (pessoal: number | null) => Promise<{ error: string | null }> }) {
+  const [vp, setVp] = useState(p !== null ? String(p).replace('.', ',') : String(sugerido))
   const { erro, setErro, enviando, enviar } = useEnviar()
-  const num = (s: string) => Number(s.replace(',', '.'))
-  const soma = [vr, vb, vp].reduce((t, s) => t + (s.trim() ? num(s) : 0), 0)
+  const n = Number(vp.replace(',', '.'))
+  const valido = vp.trim() !== '' && Number.isFinite(n) && n >= 0 && n <= 100
   function submit(e: FormEvent) {
     e.preventDefault()
-    const vals = [vr, vb, vp].map(num)
-    if ([vr, vb, vp].some((s) => !s.trim()) || vals.some((v) => !Number.isFinite(v) || v < 0 || v > 100)) return setErro('Preencha as três porcentagens, de 0 a 100.')
-    if (Math.abs(soma - 100) > 0.001) return setErro(`As três somam ${soma.toLocaleString('pt-BR')}%. Precisam somar 100%.`)
-    void enviar(() => onSalvar(vals[0]!, vals[1]!, vals[2]!), onClose)
+    if (!valido) return setErro('Use uma porcentagem de 0 a 100.')
+    void enviar(() => onSalvar(Math.round(n * 100) / 100), onClose)
   }
   return (
-    <Modal title="Divisão do lucro" onClose={onClose}>
-      <form onSubmit={submit} className="space-y-3">
-        <p className="text-[14px] text-suave">Quanto do lucro líquido de cada mês vai para cada lugar.</p>
-        <div className="grid grid-cols-3 gap-2">
-          <Field label="Reinvestir (%)"><input inputMode="decimal" value={vr} onChange={(e) => setVr(e.target.value)} className={inputClass} /></Field>
-          <Field label="Bezerros (%)"><input inputMode="decimal" value={vb} onChange={(e) => setVb(e.target.value)} className={inputClass} /></Field>
-          <Field label="Pessoal (%)"><input inputMode="decimal" value={vp} onChange={(e) => setVp(e.target.value)} className={inputClass} /></Field>
+    <Modal title="Seu salário" onClose={onClose}>
+      <form onSubmit={submit} className="space-y-4" noValidate>
+        <p className="text-[14px] text-suave">Quanto do lucro líquido de cada mês vira o seu salário. O resto volta para a loja.</p>
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Sugestões">
+          {[20, 30, 40].map((x) => (
+            <button
+              key={x}
+              type="button"
+              role="radio"
+              aria-checked={n === x}
+              onClick={() => setVp(String(x))}
+              className={`h-10 rounded-full border px-4 text-[14px] font-medium tabular-nums ${n === x ? 'border-grafite bg-grafite text-creme' : 'border-linha-forte bg-papel text-grafite'}`}
+              data-salario-pct={x}
+            >
+              {x}%{x === sugerido ? ' · sugerido' : ''}
+            </button>
+          ))}
         </div>
-        <p className={`text-[13px] ${Math.abs(soma - 100) > 0.001 ? 'text-alerta' : 'text-ok'}`}>Soma: {soma.toLocaleString('pt-BR')}%</p>
+        <label className="flex h-12 items-center gap-2 rounded-2xl border border-linha-forte bg-papel px-4 focus-within:border-grafite">
+          <span className="text-[14px] text-suave">Outra</span>
+          <input inputMode="decimal" value={vp} onChange={(e) => setVp(e.target.value)} style={{ outline: 'none' }} className="min-w-0 flex-1 bg-transparent text-right text-[16px] font-medium tabular-nums text-grafite" aria-label="Porcentagem do salário" data-salario-campo />
+          <span className="text-[15px] font-medium text-grafite">%</span>
+        </label>
+        {valido && <p className="text-[13px] text-suave">Reinvestir na loja: {(100 - n).toLocaleString('pt-BR')}%.</p>}
         {erro && <ErrorMessage message={erro} />}
         <Button type="submit" variant="primary" fullWidth disabled={enviando}>{enviando ? 'Salvando…' : 'Salvar'}</Button>
+        {p !== null && (
+          <button type="button" onClick={() => void enviar(() => onSalvar(null), onClose)} className="w-full text-center text-[13.5px] font-medium text-suave underline underline-offset-2">
+            Voltar para a sugestão automática
+          </button>
+        )}
       </form>
     </Modal>
   )
 }
 
-function ModalGarantia({ valor, desde, onClose, onSalvar }: { valor: number | null; desde: string; onClose: () => void; onSalvar: (v: number | null, d: string) => Promise<{ error: string | null }> }) {
-  const [v, setV] = useState(valor !== null ? centavosParaCampo(Math.round(valor * 100)) : '')
+function ModalGarantia({
+  pct,
+  valorAntigo,
+  lucroMedio,
+  desde,
+  onClose,
+  onSalvar,
+}: {
+  pct: number | null
+  valorAntigo: number | null
+  lucroMedio: number | null
+  desde: string
+  onClose: () => void
+  onSalvar: (pct: number | null, d: string) => Promise<{ error: string | null }>
+}) {
+  // Reserva em % do lucro (pedido do Pedro, 30/12/2026). Sugestão: 10%: cobre o conserto mais comum (bateria,
+  // tela de entrada) a cada poucas vendas sem pesar no lucro; ajuste pelo que a garantia gastar de verdade.
+  const [p, setP] = useState(pct !== null ? String(pct).replace('.', ',') : '10')
   const [d, setD] = useState(desde)
   const { erro, setErro, enviando, enviar } = useEnviar()
+  const numero = Number(p.replace(',', '.'))
+  const valido = p.trim() !== '' && Number.isFinite(numero) && numero > 0 && numero <= 50
   function submit(e: FormEvent) {
     e.preventDefault()
-    if (!v.trim()) return void enviar(() => onSalvar(null, d), onClose)
-    const c = lerReais(v)
-    if (c === null) return setErro('Digite o valor, por exemplo 100.')
-    void enviar(() => onSalvar(c / 100, d), onClose)
+    if (!p.trim()) return void enviar(() => onSalvar(null, d), onClose)
+    if (!valido) return setErro('Use uma porcentagem de 1 a 50.')
+    void enviar(() => onSalvar(Math.round(numero * 100) / 100, d), onClose)
   }
   return (
     <Modal title="Reserva de garantia" onClose={onClose}>
-      <form onSubmit={submit} className="space-y-3">
-        <p className="text-[14px] text-suave">Quanto separar de cada aparelho vendido. Quando pagar um conserto ou devolução, lance em A pagar com a categoria "Garantia": sai da reserva. Deixe em branco para desligar.</p>
-        <Field label="Por aparelho vendido (R$)">
-          <input inputMode="decimal" autoFocus value={v} onChange={(e) => setV(e.target.value)} placeholder="100" className={inputClass} />
-        </Field>
+      <form onSubmit={submit} className="space-y-4" noValidate>
+        <p className="text-[14px] text-suave">Quanto do lucro de cada aparelho vendido fica guardado para devolução ou conserto. Gasto de garantia lançado em Gastos sai dessa reserva.</p>
+        <div>
+          <span className="mb-1.5 block text-[14px] font-medium text-grafite">Porcentagem sobre o lucro</span>
+          <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Sugestões">
+            {[5, 10, 15].map((n) => (
+              <button
+                key={n}
+                type="button"
+                role="radio"
+                aria-checked={numero === n}
+                onClick={() => setP(String(n))}
+                className={`h-10 rounded-full border px-4 text-[14px] font-medium tabular-nums transition-colors ${numero === n ? 'border-grafite bg-grafite text-creme' : 'border-linha-forte bg-papel text-grafite'}`}
+                data-garantia-pct={n}
+              >
+                {n}%{n === 10 ? ' · sugerido' : ''}
+              </button>
+            ))}
+          </div>
+          <label className="mt-3 flex h-12 items-center gap-2 rounded-2xl border border-linha-forte bg-papel px-4 focus-within:border-grafite">
+            <span className="text-[14px] text-suave">Outra</span>
+            <input inputMode="decimal" value={p} onChange={(e) => setP(e.target.value)} style={{ outline: 'none' }} className="min-w-0 flex-1 bg-transparent text-right text-[16px] font-medium tabular-nums text-grafite" aria-label="Porcentagem" data-garantia-campo />
+            <span className="text-[15px] font-medium text-grafite">%</span>
+          </label>
+          {valido && lucroMedio !== null && lucroMedio > 0 && (
+            <p className="mt-2 text-[13px] text-suave" data-garantia-exemplo>
+              Com o seu lucro médio de {formatBRL(lucroMedio)} por aparelho, ficam guardados uns {formatBRL(Math.round(lucroMedio * numero) / 100)} por venda.
+            </p>
+          )}
+          {valorAntigo !== null && pct === null && <p className="mt-2 text-[12.5px] text-suave">Hoje está em valor fixo ({formatBRL(valorAntigo)} por aparelho). Ao salvar, passa a ser em %.</p>}
+        </div>
         <Field label="Contar a partir de">
           <DateInput required value={d} onChange={(e) => setD(e.target.value)} />
         </Field>
         {erro && <ErrorMessage message={erro} />}
         <Button type="submit" variant="primary" fullWidth disabled={enviando}>{enviando ? 'Salvando…' : 'Salvar'}</Button>
+        {pct !== null && (
+          <button type="button" onClick={() => void enviar(() => onSalvar(null, d), onClose)} className="w-full text-center text-[13.5px] font-medium text-loss">
+            Desligar a reserva
+          </button>
+        )}
       </form>
     </Modal>
   )
