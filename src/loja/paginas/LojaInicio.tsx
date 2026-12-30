@@ -22,6 +22,7 @@ export function LojaInicio() {
   const aviso = params.get("aviso");
   const [aparelhos, setAparelhos] = useState<AparelhoCompleto[] | null>(null);
   const [vendidosRecentes, setVendidosRecentes] = useState<AparelhoCompleto[]>([]);
+  const [verTodosVendidos, setVerTodosVendidos] = useState(false);
   const [erro, setErro] = useState(false);
   const [tentativa, setTentativa] = useState(0);
 
@@ -168,16 +169,34 @@ export function LojaInicio() {
 
       {vendidos.length > 0 && (
         <section className="mx-auto max-w-6xl px-5 pb-12 pt-4" aria-labelledby="vendidos">
-          <h2 id="vendidos" className="mb-6 text-[22px] font-medium tracking-[-0.02em]">
-            Vendidos recentemente
-          </h2>
-          <ul className="grid grid-cols-2 gap-x-4 gap-y-10 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4">
-            {vendidos.map((a) => (
+          {/* Aparelhos vendidos ficam na loja (pedido do Pedro, 30/12/2026): prova de que a loja vende de verdade. */}
+          <div className="mb-6 flex items-baseline justify-between gap-3">
+            <h2 id="vendidos" className="text-[22px] font-medium tracking-[-0.02em]">
+              Aparelhos vendidos
+            </h2>
+            <span className="text-[14px] text-[var(--loja-suave,#5f5d58)] tabular-nums" data-loja-vendidos-total>
+              {vendidos.length} {vendidos.length === 1 ? "vendido" : "vendidos"}
+            </span>
+          </div>
+          <ul className="grid grid-cols-2 gap-x-4 gap-y-10 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4" data-loja-vendidos>
+            {(verTodosVendidos ? vendidos : vendidos.slice(0, 8)).map((a) => (
               <li key={a.id}>
                 <CartaoAparelho aparelho={a} taxasBp={config.taxas_bp} />
               </li>
             ))}
           </ul>
+          {vendidos.length > 8 && (
+            <div className="mt-8 flex justify-center">
+              <button
+                type="button"
+                onClick={() => setVerTodosVendidos(!verTodosVendidos)}
+                className="inline-flex h-11 items-center rounded-full border border-current/20 px-5 text-[14px] font-medium"
+                data-loja-vendidos-todos
+              >
+                {verTodosVendidos ? "Mostrar menos" : `Ver todos os ${vendidos.length} vendidos`}
+              </button>
+            </div>
+          )}
         </section>
       )}
       {config.whatsapp && <ContatoFlutuante href={linkContato(contato, MENSAGEM_GERAL)} />}
