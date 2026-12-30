@@ -39,6 +39,7 @@ interface Props {
 
 export function VendaResumoCard({ venda, onCancelar, destacada = false, linkAvaliacao, extra, fotos = [], urls = {}, dono = false, aoMudarFotos, onDevolver }: Props) {
   const [cancelando, setCancelando] = useState(false)
+  const [acoesAbertas, setAcoesAbertas] = useState(false)
   const [devolvendo, setDevolvendo] = useState(false)
   const [avisoAvaliacao, setAvisoAvaliacao] = useState<'sem-link' | 'copiado' | null>(null)
   const [erroCancelar, setErroCancelar] = useState<string | null>(null)
@@ -119,11 +120,27 @@ export function VendaResumoCard({ venda, onCancelar, destacada = false, linkAval
       {aoMudarFotos && (
         <div className="mt-3 space-y-2.5 border-t border-linha pt-3" data-pos-venda>
           <ResumoEntrega extra={extra} temAparelho={venda.itens.some((i) => i.aparelho_id)} />
-          <FotoDaEntrega vendaId={venda.id} fotos={fotos} urls={urls} dono={dono} aoMudar={aoMudarFotos} />
+          {acoesAbertas && <FotoDaEntrega vendaId={venda.id} fotos={fotos} urls={urls} dono={dono} aoMudar={aoMudarFotos} />}
         </div>
       )}
 
-      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-linha pt-3">
+      {/* Visual limpo (pedido do Pedro, 30/12/2026): as ações de cada venda ficam guardadas em "Mais ações". */}
+      {!acoesAbertas && (
+        <div className="mt-3 flex justify-end border-t border-linha pt-2.5">
+          <button
+            type="button"
+            onClick={() => setAcoesAbertas(true)}
+            aria-expanded={false}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium text-suave hover:bg-vitrine hover:text-grafite"
+            data-venda-mais
+          >
+            Mais ações
+            <span aria-hidden="true" className="text-[15px] leading-none">⋯</span>
+          </button>
+        </div>
+      )}
+
+      {acoesAbertas && <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-linha pt-3" data-venda-acoes>
         {linkAvaliacao !== undefined &&
           (dadosAvaliacao ? (
             <>
@@ -182,7 +199,10 @@ export function VendaResumoCard({ venda, onCancelar, destacada = false, linkAval
             <ErrorMessage message={erroCancelar} />
           </div>
         )}
-      </div>
+        <button type="button" onClick={() => setAcoesAbertas(false)} className="w-full pt-1 text-right text-[13px] font-medium text-suave underline underline-offset-2" data-venda-menos>
+          Fechar
+        </button>
+      </div>}
     </li>
   )
 }
