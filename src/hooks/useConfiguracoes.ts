@@ -11,6 +11,7 @@ type ConfigValues = Pick<
   | 'dias_estoque_parado_alerta'
   | 'comissao_vendedor_pct_padrao'
   | 'cashback_pct_padrao'
+  | 'link_avaliacao_google'
 >
 
 /** Campos do Financeiro (0049): ficam vazios até o Pedro preencher. */
@@ -23,6 +24,8 @@ export type ConfigFinanceiro = Pick<
   | 'divisao_pessoal_pct'
   | 'reserva_garantia_por_aparelho'
   | 'reserva_garantia_desde'
+  | 'taxa_capital_anual'
+  | 'mei_aberto_em'
 >
 
 const PADRAO: ConfigValues = {
@@ -31,6 +34,7 @@ const PADRAO: ConfigValues = {
   dias_estoque_parado_alerta: 30,
   comissao_vendedor_pct_padrao: 0,
   cashback_pct_padrao: 0,
+  link_avaliacao_google: null,
 }
 
 /** `aoVivo`: atualiza sozinho (metas mudadas em outro aparelho aparecem no Início). Fica desligado no formulário de Ajustes para não mexer no que a pessoa está digitando. */
@@ -62,9 +66,11 @@ export function useConfiguracoes(aoVivo = false) {
   useAtualizacaoAutomatica(atualizarEmSilencio, INTERVALO_PAINEL, aoVivo)
 
   async function salvar(input: Partial<ConfigValues & ConfigFinanceiro>) {
+    // Sessão deste aparelho (sem ida à internet): sem internet, o aviso certo é o de "sem internet", não "sessão expirada".
     const {
-      data: { user },
-    } = await supabase.auth.getUser()
+      data: { session },
+    } = await supabase.auth.getSession()
+    const user = session?.user
     if (!user) return { error: 'Sessão expirada.' }
 
     const { error } = await supabase

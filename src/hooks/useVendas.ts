@@ -92,10 +92,13 @@ export function useVendas() {
       .order('created_at', { ascending: false }),
   )
 
-  const vendas: VendaCompleta[] = data.map(({ trade_in, ...venda }) => ({
+  const todas: VendaCompleta[] = data.map(({ trade_in, ...venda }) => ({
     ...venda,
     tradeIn: normalizarTradeIn(trade_in),
   }))
+  // Venda devolvida (0060) fica no histórico, mas sai de todas as contas: `vendas` é só o que foi concluído.
+  const vendas = todas.filter((v) => v.status === 'concluida')
+  const devolvidas = todas.filter((v) => v.status !== 'concluida')
 
   async function concluirVenda(input: NovaVendaInput) {
     const payload = {
@@ -154,5 +157,12 @@ export function useVendas() {
     return { error: mensagemErroAmigavel(error) }
   }
 
-  return { vendas, loading, error, concluirVenda, cancelarVenda, refetch }
+  /** Devolução sem apagar (0060): a venda fica no histórico como devolvida e o aparelho volta ao estoque. Só o dono. */
+  async function devolverVenda(vendaId: string, e: { motivo: string; valor: number; destino: 'estoque' | 'separado' }) {
+    const { error } = await supabase.rpc('phoneitz_devolver_venda', { p_venda_id: vendaId, p_motivo: e.motivo, p_valor: Math.round(e.valor * 100) / 100, p_destino: e.destino })
+    if (!error) await refetch()
+    return { error: error ? (mensagemErroAmigavel(error) ?? 'Não consegui registrar a devolução.') : null }
+  }
+
+  return { vendas, devolvidas, loading, error, concluirVenda, cancelarVenda, devolverVenda, refetch }
 }

@@ -10,6 +10,12 @@ import { sugestaoParaParado } from '../loja/lib/parados'
 import { custoTotalAparelho } from '../lib/calculations'
 import type { PontoHistorico } from '../lib/mercadoHistorico'
 import { lerAlertaCaixa } from '../lib/previsaoDados'
+import { souDonoDaLoja } from '../lib/donoDaLoja'
+import { lerUltimoBackup } from '../lib/backup'
+import { situacaoMei } from '../lib/vendaExtras'
+import { chaveMes, mesAnterior, mesDe, nomeMes, orcamentosEmAlerta, type CategoriaGasto } from '../lib/gastos'
+import { fixosParaRevisar, gastosQueDispararam } from '../lib/gastosPlano'
+import type { ContaPagar } from '../types/domain'
 import {
   contarImportantes,
   hojeNaLoja,
@@ -74,7 +80,7 @@ async function lerDados(): Promise<{ dados: Dados | null; erro: string | null }>
   const { data: lojaId } = await supabase.rpc('phoneitz_current_loja_id')
 
   const db = supabase as unknown as SupabaseClient
-  const [pagar, receber, estoque, config, programados, enviadas, consignadosRpc, consignacoes, caixaNegativo] = await Promise.all([
+  const [pagar, receber, estoque, config, programados, enviadas, consignadosRpc, consignacoes, caixaNegativo, dono] = await Promise.all([
     supabase.from('contas_pagar').select('id, descricao, valor, data_vencimento, status').eq('status', 'pendente'),
     supabase.from('contas_receber').select('id, descricao, cliente_nome, valor, data_vencimento, status').eq('status', 'pendente'),
     supabase.from('aparelhos').select('id, nome, modelo, data_compra').eq('status', 'em_estoque'),
@@ -89,7 +95,60 @@ async function lerDados(): Promise<{ dados: Dados | null; erro: string | null }>
       .in('status', ['na_loja', 'vendido']),
     // Previsão de caixa (30 dias, sem vender nada): só avisa se ficar negativo.
     lerAlertaCaixa(hojeNaLoja(agora), agora),
+    // Lembrete do backup da semana: só para o dono.
+    souDonoDaLoja(),
   ])
+  // Limite do MEI (só o dono): faturamento do ano, venda devolvida fora.
+  let mei: EntradaAvisos['mei']
+  if (dono) {
+    try {
+      const ano = hojeNaLoja(agora).slice(0, 4)
+      const [vs, cfg] = await Promise.all([
+        db.from('vendas').select('data_venda, status, itens:venda_itens(preco_unitario, quantidade)').gte('data_venda', `${ano}-01-01`),
+        db.from('configuracoes').select('mei_aberto_em').maybeSingle(),
+      ])
+      if (!vs.error) {
+        const s = situacaoMei({
+          hoje: hojeNaLoja(agora),
+          meiAbertoEm: (cfg.data as { mei_aberto_em?: string | null } | null)?.mei_aberto_em ?? null,
+          vendas: ((vs.data ?? []) as { data_venda: string; status: string; itens: { preco_unitario: number | string; quantidade: number }[] | null }[])
+            .filter((v) => v.status === 'concluida')
+            .map((v) => ({ data_venda: v.data_venda, total: (v.itens ?? []).reduce((t, i) => t + Number(i.preco_unitario) * (i.quantidade || 1), 0) })),
+        })
+        mei = { faturado: s.faturado, limite: s.limite, nivel: s.nivel, texto: s.texto, ano: s.ano }
+      }
+    } catch {
+      /* sem o aviso do MEI nesta leitura */
+    }
+  }
+  // Orçamento dos gastos do mês (só o dono): avisa a partir de 80% e quando passa.
+  let orcamentos: EntradaAvisos['orcamentos']
+  let gastosDisparados: EntradaAvisos['gastosDisparados']
+  let fixosRevisar: EntradaAvisos['fixosRevisar']
+  if (dono && lojaId) {
+    try {
+      const hojeLoja = hojeNaLoja(agora)
+      const m = mesDe(hojeLoja)
+      const desde = mesAnterior(mesAnterior(mesAnterior(m)))
+      const [gs, orc] = await Promise.all([
+        db.from('contas_pagar').select('*').eq('loja_id', lojaId).neq('status', 'cancelada').gte('data_vencimento', `${chaveMes(desde)}-01`),
+        db.from('orcamentos_gastos').select('categoria, valor').eq('loja_id', lojaId),
+      ])
+      const lim: Partial<Record<CategoriaGasto, number>> = {}
+      for (const o of (orc.data ?? []) as { categoria: CategoriaGasto; valor: number | string }[]) lim[o.categoria] = Number(o.valor)
+      const contas = (gs.data ?? []) as ContaPagar[]
+      if (!gs.error && Object.keys(lim).length) {
+        orcamentos = orcamentosEmAlerta(contas, m, lim).map((l) => ({ categoria: l.categoria, total: l.total, orcamento: l.orcamento ?? 0, nivel: l.nivel as 'perto' | 'passou', chaveMes: chaveMes(m), mes: nomeMes(m, false) }))
+      }
+      if (!gs.error) {
+        // Gasto que disparou (+30% da média) e fixos que estão há 3 meses sem revisão (30/12/2026).
+        gastosDisparados = gastosQueDispararam(contas, m).map((d) => ({ categoria: d.categoria, total: d.total, media: d.media, acima: d.acima, chaveMes: chaveMes(m), mes: nomeMes(m, false) }))
+        fixosRevisar = fixosParaRevisar(contas, hojeLoja).map((f) => ({ serieId: f.serieId, descricao: f.descricao, valor: f.valor }))
+      }
+    } catch {
+      /* sem o aviso de orçamento nesta leitura */
+    }
+  }
   const idsConsignados = new Set(((consignadosRpc.data ?? []) as { aparelho_id: string }[]).map((c) => c.aparelho_id))
 
   let loja: EntradaAvisos['loja'] = null
@@ -180,6 +239,11 @@ async function lerDados(): Promise<{ dados: Dados | null; erro: string | null }>
         loja,
         mercado,
         caixaNegativo,
+        backup: dono ? { ultimo: null } : undefined,
+        mei,
+        orcamentos,
+        gastosDisparados,
+        fixosRevisar,
         programados: lista,
         consignacoes: ((consignacoes.data ?? []) as unknown as { id: string; numero: number; dono_nome: string; status: string; vence_em: string; repasse: number | string | null; repasse_ate: string | null; aparelho: { nome: string } | null }[]).map((c) => ({
           id: c.id,
@@ -226,7 +290,20 @@ export function AvisosProvider({ children }: { children: ReactNode }) {
     return () => window.clearInterval(t)
   }, [])
 
-  const avisos = useMemo(() => (dados ? montarAvisos({ ...dados.entrada, agora: relogio, hoje: hojeNaLoja(relogio) }) : []), [dados, relogio])
+  // O backup feito agora some com o lembrete na hora.
+  useEffect(() => {
+    const ver = () => setRelogio(Date.now())
+    window.addEventListener('phoneitz-backup', ver)
+    return () => window.removeEventListener('phoneitz-backup', ver)
+  }, [])
+
+  const avisos = useMemo(
+    () =>
+      dados
+        ? montarAvisos({ ...dados.entrada, agora: relogio, hoje: hojeNaLoja(relogio), backup: dados.entrada.backup ? { ultimo: lerUltimoBackup() } : undefined })
+        : [],
+    [dados, relogio],
+  )
 
   const criar = useCallback(
     async (a: NovoAviso) => {

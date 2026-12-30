@@ -40,6 +40,8 @@ export interface Consignacao {
   repassado_em: string | null
   devolvido_em: string | null
   criado_em: string
+  /** Link só de leitura para acompanhar (0059). */
+  token_publico?: string | null
   aparelho: { id: string; nome: string; modelo: string; cor: string | null; capacidade_gb: number | null; bateria_saude: number | null; imei: string | null; imei2: string | null; status: string } | null
   /** Ficha do aparelho na Loja (se tiver). */
   vitrine: { id: string; codigo: string; status: string; preco_centavos: number | null } | null

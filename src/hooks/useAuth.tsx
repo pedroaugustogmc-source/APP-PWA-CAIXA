@@ -2,6 +2,7 @@ import type { AuthChangeEvent, Session } from '@supabase/supabase-js'
 import { createContext, use, useEffect, useRef, useState, type ReactNode } from 'react'
 import { mensagemErroAmigavel, mensagemErroAuth } from '../lib/erros'
 import { definirManterConectado, supabase } from '../lib/supabase'
+import { limparCacheSemInternet } from '../lib/semInternet'
 import { senhaVazada } from '../lib/senhaVazada'
 import { marcarDesbloqueado } from '../lib/biometria'
 
@@ -199,6 +200,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   async function signOut() {
+    // Apaga o que o modo sem internet guardou neste aparelho (criptografado, mas não fica para o próximo).
+    await Promise.race([limparCacheSemInternet(), new Promise((ok) => setTimeout(ok, 1500))])
     await supabase.auth.signOut()
   }
 
