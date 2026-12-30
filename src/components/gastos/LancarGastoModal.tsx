@@ -228,7 +228,7 @@ export function LancarGastoModal({ hoje, existentes, inicial, onClose, onSalvar,
                     setTipo(t.id)
                     setRepetido(null)
                   }}
-                  className={`h-10 rounded-full text-[13.5px] font-medium transition-colors ${tipo === t.id ? 'bg-grafite text-creme' : 'text-grafite hover:bg-vitrine'}`}
+                  className={`h-10 rounded-full text-[13.5px] font-medium transition-colors ${tipo === t.id ? 'bg-grafite text-creme' : 'text-grafite [@media(hover:hover)]:hover:bg-vitrine'}`}
                   data-gasto-tipo={t.id}
                 >
                   {t.rotulo}
