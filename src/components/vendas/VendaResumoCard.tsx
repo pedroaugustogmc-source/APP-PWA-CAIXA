@@ -5,6 +5,11 @@ import { toMoney } from '../../lib/money'
 import type { FormaPagamento, VendaCompleta } from '../../types/domain'
 import { Button } from '../Button'
 import { ErrorMessage } from '../ErrorMessage'
+import { Link } from 'react-router-dom'
+import { linkPedirAvaliacao, mensagemPedirAvaliacao } from '../../lib/avaliacaoGoogle'
+import { copiarTexto } from '../../lib/copiar'
+import { FormDevolucao, FotoDaEntrega, ResumoEntrega } from './PosVenda'
+import type { FotoEntrega, VendaExtra } from '../../lib/vendaExtrasApi'
 
 const FORMA_PAGAMENTO_LABELS: Record<FormaPagamento, string> = {
   dinheiro: 'Dinheiro',
@@ -21,14 +26,25 @@ interface Props {
   onCancelar: (vendaId: string) => Promise<{ error: string | null }>
   /** Marcada por alguns segundos quando chega pela busca universal. */
   destacada?: boolean
+  /** Link de avaliação no Google (Ajustes). undefined = quem vê não é o dono (sem o botão). */
+  linkAvaliacao?: string | null
+  /** Lote "vendas" (0060): checklist, desconto, foto da entrega e devolução. */
+  extra?: VendaExtra
+  fotos?: FotoEntrega[]
+  urls?: Record<string, string>
+  dono?: boolean
+  aoMudarFotos?: () => void
+  onDevolver?: (vendaId: string, e: { motivo: string; valor: number; destino: 'estoque' | 'separado' }) => Promise<{ error: string | null }>
 }
 
-export function VendaResumoCard({ venda, onCancelar, destacada = false }: Props) {
+export function VendaResumoCard({ venda, onCancelar, destacada = false, linkAvaliacao, extra, fotos = [], urls = {}, dono = false, aoMudarFotos, onDevolver }: Props) {
   const [cancelando, setCancelando] = useState(false)
+  const [devolvendo, setDevolvendo] = useState(false)
+  const [avisoAvaliacao, setAvisoAvaliacao] = useState<'sem-link' | 'copiado' | null>(null)
   const [erroCancelar, setErroCancelar] = useState<string | null>(null)
 
   async function handleCancelar() {
-    if (!confirm('Cancelar esta venda? O aparelho volta para o estoque (e para a Loja, se estava publicado) e a venda sai das contas. Não dá para desfazer.')) {
+    if (!confirm('Cancelar esta venda? Use só para venda lançada por engano: ela é apagada, o aparelho volta para o estoque (e para a Loja, se estava publicado) e a venda sai das contas. Não dá para desfazer. Se o cliente devolveu, use "Registrar devolução" (a venda fica no histórico).')) {
       return
     }
     setCancelando(true)
@@ -42,6 +58,13 @@ export function VendaResumoCard({ venda, onCancelar, destacada = false }: Props)
   const total = totalDaVenda(venda)
 
   const margemPositiva = !margem.margemVenda.isNegative()
+  const aparelhoVendido = venda.itens.find((i) => i.aparelho)?.aparelho?.nome ?? null
+  const dadosAvaliacao = linkAvaliacao ? { cliente: venda.cliente_nome, contato: venda.cliente_contato, aparelho: aparelhoVendido, link: linkAvaliacao } : null
+  async function copiarAvaliacao() {
+    if (!dadosAvaliacao) return
+    const ok = await copiarTexto(mensagemPedirAvaliacao(dadosAvaliacao))
+    setAvisoAvaliacao(ok ? 'copiado' : null)
+  }
 
   return (
     <li
@@ -93,12 +116,69 @@ export function VendaResumoCard({ venda, onCancelar, destacada = false }: Props)
         </p>
       )}
 
-      <div className="mt-4 border-t border-linha pt-3">
-        <Button variant="ghost" size="sm" className="text-alerta" onClick={handleCancelar} disabled={cancelando}>
+      {aoMudarFotos && (
+        <div className="mt-3 space-y-2.5 border-t border-linha pt-3" data-pos-venda>
+          <ResumoEntrega extra={extra} temAparelho={venda.itens.some((i) => i.aparelho_id)} />
+          <FotoDaEntrega vendaId={venda.id} fotos={fotos} urls={urls} dono={dono} aoMudar={aoMudarFotos} />
+        </div>
+      )}
+
+      <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-linha pt-3">
+        {linkAvaliacao !== undefined &&
+          (dadosAvaliacao ? (
+            <>
+              <a
+                href={linkPedirAvaliacao(dadosAvaliacao)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex min-h-9 items-center rounded-full border border-linha px-3.5 text-[13.5px] font-medium text-grafite hover:border-linha-forte"
+                data-pedir-avaliacao
+              >
+                Pedir avaliação no Google
+              </a>
+              <button type="button" onClick={() => void copiarAvaliacao()} className="text-[13px] font-medium text-suave underline underline-offset-2" data-copiar-avaliacao>
+                {avisoAvaliacao === 'copiado' ? 'Mensagem copiada' : 'Copiar mensagem'}
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setAvisoAvaliacao('sem-link')}
+              className="inline-flex min-h-9 items-center rounded-full border border-linha px-3.5 text-[13.5px] font-medium text-grafite"
+              data-pedir-avaliacao
+            >
+              Pedir avaliação no Google
+            </button>
+          ))}
+        {dono && onDevolver && !devolvendo && (
+          <Button variant="ghost" size="sm" className="ml-auto" onClick={() => setDevolvendo(true)} data-registrar-devolucao>
+            Registrar devolução
+          </Button>
+        )}
+        <Button variant="ghost" size="sm" className={`${dono && onDevolver && !devolvendo ? '' : 'ml-auto '}text-alerta`} onClick={handleCancelar} disabled={cancelando}>
           {cancelando ? 'Cancelando…' : 'Cancelar venda'}
         </Button>
+        {devolvendo && onDevolver && (
+          <FormDevolucao
+            total={total}
+            aoFechar={() => setDevolvendo(false)}
+            aoConfirmar={async (e) => {
+              const r = await onDevolver(venda.id, e)
+              if (!r.error) setDevolvendo(false)
+              return r
+            }}
+          />
+        )}
+        {avisoAvaliacao === 'sem-link' && (
+          <p className="w-full text-[13px] text-suave" data-avaliacao-sem-link>
+            Falta o link da avaliação.{' '}
+            <Link to="/config#avaliacao" className="font-medium text-grafite underline underline-offset-2">
+              Colocar em Ajustes
+            </Link>
+          </p>
+        )}
         {erroCancelar && (
-          <div className="mt-2">
+          <div className="mt-2 w-full">
             <ErrorMessage message={erroCancelar} />
           </div>
         )}
