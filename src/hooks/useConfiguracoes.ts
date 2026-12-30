@@ -23,6 +23,7 @@ export type ConfigFinanceiro = Pick<
   | 'divisao_bezerros_pct'
   | 'divisao_pessoal_pct'
   | 'reserva_garantia_por_aparelho'
+  | 'reserva_garantia_pct'
   | 'reserva_garantia_desde'
   | 'taxa_capital_anual'
   | 'mei_aberto_em'
