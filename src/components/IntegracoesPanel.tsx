@@ -47,7 +47,7 @@ function Item({
         </span>
         <span className="flex items-center gap-2">
           <Selo situacao={situacao} />
-          <span aria-hidden="true" className="text-slate-400 transition-transform group-open:rotate-180">
+          <span aria-hidden="true" className="text-slate-500 transition-transform group-open:rotate-180">
             ▾
           </span>
         </span>

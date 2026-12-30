@@ -54,6 +54,28 @@ export function EstoqueSubNav() {
           )}
         </NavLink>
       )}
+      {/* Ferramentas do estoque (aprovadas pelo Pedro em 25/12/2026, noite): só o dono vê. */}
+      {dono && (
+        <div className="grid grid-cols-3 gap-2" data-ferramentas-estoque>
+          {[
+            { to: '/estoque/saude', rotulo: 'Saúde' },
+            { to: '/estoque/inventario', rotulo: 'Inventário' },
+            { to: '/estoque/vendedores', rotulo: 'Quem vendeu' },
+          ].map((f) => (
+            <NavLink
+              key={f.to}
+              to={f.to}
+              className={({ isActive }) =>
+                `flex min-h-10 items-center justify-center rounded-full border px-2 text-center text-[13.5px] font-medium transition-colors ${
+                  isActive ? 'border-grafite bg-grafite text-creme' : 'border-linha bg-papel text-grafite hover:border-grafite'
+                }`
+              }
+            >
+              {f.rotulo}
+            </NavLink>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

@@ -21,7 +21,7 @@ export function AcessorioCard({ acessorio, onEditar, onExcluir }: Props) {
         <div className="min-w-0">
           <p className="truncate font-semibold text-slate-900">{acessorio.nome}</p>
           <p className="text-xs text-slate-500">{acessorio.categoria?.nome ?? 'Sem categoria'}</p>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-slate-500">
             custo {formatBRL(acessorio.custo_unitario)} · venda {formatBRL(acessorio.preco_venda)}
           </p>
         </div>
@@ -30,7 +30,7 @@ export function AcessorioCard({ acessorio, onEditar, onExcluir }: Props) {
             type="button"
             onClick={onEditar}
             aria-label="Editar acessório"
-            className="rounded-full p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700"
+            className="rounded-full p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700"
           >
             <IconEdit className="h-4 w-4" />
           </button>
@@ -38,7 +38,7 @@ export function AcessorioCard({ acessorio, onEditar, onExcluir }: Props) {
             type="button"
             onClick={onExcluir}
             aria-label="Excluir acessório"
-            className="rounded-full p-1.5 text-slate-400 transition-colors hover:bg-loss/10 hover:text-loss"
+            className="rounded-full p-1.5 text-slate-500 transition-colors hover:bg-loss/10 hover:text-loss"
           >
             <IconTrash className="h-4 w-4" />
           </button>
@@ -47,7 +47,7 @@ export function AcessorioCard({ acessorio, onEditar, onExcluir }: Props) {
 
       <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-sm">
         <div>
-          <p className="text-xs text-slate-400">Em estoque</p>
+          <p className="text-xs text-slate-500">Em estoque</p>
           <p className={`font-semibold tabular-nums ${estoqueBaixo ? 'text-stale' : 'text-slate-900'}`}>
             {acessorio.quantidade_estoque} un.
           </p>

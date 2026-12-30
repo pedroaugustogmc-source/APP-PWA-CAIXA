@@ -7,6 +7,7 @@ import { Button } from './Button'
 import { TipoRepeticao } from './TipoRepeticao'
 import { todayISO } from '../lib/calculations'
 import type { ContaPagar, Fornecedor } from '../types/domain'
+import { CATEGORIAS_GASTO } from '../lib/gastos'
 import type { ContaPagarInput } from '../hooks/useContasPagar'
 
 interface Props {
@@ -73,13 +74,16 @@ export function ContaPagarFormModal({ fornecedores, contaInicial, onClose, onSub
 
         <div className="grid grid-cols-2 gap-2">
           <Field label="Categoria">
-            <input
-              type="text"
-              placeholder="Ex.: Aluguel, Anúncio, Garantia"
-              value={categoria}
-              onChange={(e) => setCategoria(e.target.value)}
-              className={inputClass}
-            />
+            {/* As mesmas categorias dos Gastos: quando a conta é paga, ela entra no lugar certo. */}
+            <select value={categoria} onChange={(e) => setCategoria(e.target.value)} className={inputClass} data-conta-categoria>
+              <option value="">Escolher…</option>
+              {CATEGORIAS_GASTO.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+              {categoria && !(CATEGORIAS_GASTO as readonly string[]).includes(categoria) && <option value={categoria}>{categoria} (antiga)</option>}
+            </select>
           </Field>
           <Field label="Fornecedor">
             <select value={fornecedorId} onChange={(e) => setFornecedorId(e.target.value)} className={inputClass}>

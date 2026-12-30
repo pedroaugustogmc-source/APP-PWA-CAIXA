@@ -59,7 +59,7 @@ export function EscolherLojaScreen() {
                 </Button>
               </div>
 
-              <div className="relative py-1 text-center text-xs text-slate-400">
+              <div className="relative py-1 text-center text-xs text-slate-500">
                 <span className="relative bg-white px-2">ou</span>
                 <div className="absolute inset-x-0 top-1/2 -z-10 border-t border-slate-200" />
               </div>
@@ -101,7 +101,7 @@ export function EscolherLojaScreen() {
           {error && <ErrorMessage message={error} />}
         </div>
 
-        <button type="button" onClick={signOut} className="mt-4 w-full text-center text-xs text-slate-400 hover:text-slate-600">
+        <button type="button" onClick={signOut} className="mt-4 w-full text-center text-xs text-slate-500 hover:text-slate-600">
           Sair
         </button>
       </div>

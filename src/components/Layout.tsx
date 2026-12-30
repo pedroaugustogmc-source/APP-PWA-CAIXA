@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { Suspense, useEffect, useRef } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { Marca } from './Marca'
 import { useAuth } from '../hooks/useAuth'
@@ -12,6 +12,10 @@ import { BotaoBusca } from './BuscaUniversal'
 import { BotaoJarvis } from './Jarvis'
 import { limparCacheDaBusca } from '../lib/buscaDados'
 import { esquecerDonoDaLoja } from '../lib/donoDaLoja'
+import { marcarPainelAberto } from '../lib/modoEscuro'
+import { AvisoSemInternet } from './AvisoSemInternet'
+import { ErroDeTela } from './ErroDeTela'
+import { LoadingSpinner } from './LoadingSpinner'
 
 const TABS = [
   { to: '/', label: 'Início', Icon: IconHome },
@@ -35,6 +39,11 @@ function abaAtiva(to: string, caminho: string): boolean {
 }
 
 export function Layout() {
+  // Modo escuro só vale dentro do painel: ao sair (loja do cliente, login), volta ao claro.
+  useEffect(() => {
+    marcarPainelAberto(true)
+    return () => marcarPainelAberto(false)
+  }, [])
   return (
     <AvisosProvider>
       <LayoutComAvisos />
@@ -45,7 +54,22 @@ export function Layout() {
 function LayoutComAvisos() {
   const { signOut } = useAuth()
   const { importantes, recarregar } = useAvisos()
-  const { pathname } = useLocation()
+  const { pathname, hash } = useLocation()
+  // Link com #parte (busca e JARVIS: "#entregas", "#mei", "#devolvidas"): rola até a parte quando ela aparecer
+  // (a tela carrega os dados depois) e abre a seção recolhida.
+  useEffect(() => {
+    if (!hash || hash.length < 2) return
+    let tentativas = 0
+    const t = window.setInterval(() => {
+      const alvo = document.getElementById(decodeURIComponent(hash.slice(1)))
+      if (alvo) {
+        if (alvo instanceof HTMLDetailsElement) alvo.open = true
+        alvo.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        window.clearInterval(t)
+      } else if (++tentativas > 40) window.clearInterval(t)
+    }, 150)
+    return () => window.clearInterval(t)
+  }, [pathname, hash])
   // Toda vez que troca de tela, o sino relê os avisos (no máximo a cada 5 s): o que você
   // acabou de fazer em outra tela (pagar conta, vender, publicar) já some do número na hora.
   useEffect(() => esconderDosBuscadores(), [])
@@ -102,7 +126,13 @@ function LayoutComAvisos() {
       </header>
 
       <main className="flex-1 overflow-y-auto px-4 py-4 pb-32 [scroll-padding-bottom:8rem]">
-        <Outlet />
+        <AvisoSemInternet />
+        {/* Cada tela tem a própria rede de segurança (volta ao trocar de tela). */}
+        <ErroDeTela key={pathname}>
+          <Suspense fallback={<LoadingSpinner />}>
+            <Outlet />
+          </Suspense>
+        </ErroDeTela>
       </main>
 
       <nav className="safe-bottom fixed inset-x-0 bottom-0 z-40 flex border-t border-linha bg-papel/95 backdrop-blur-sm">

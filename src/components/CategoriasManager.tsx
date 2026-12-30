@@ -78,7 +78,7 @@ export function CategoriasManager() {
                   type="button"
                   onClick={() => iniciarEdicao(c.id, c.nome)}
                   aria-label={`Editar ${c.nome}`}
-                  className="rounded-full p-1 text-slate-400 transition-colors hover:bg-slate-200 hover:text-slate-700"
+                  className="rounded-full p-1 text-slate-500 transition-colors hover:bg-slate-200 hover:text-slate-700"
                 >
                   <IconEdit className="h-3 w-3" />
                 </button>
@@ -87,14 +87,14 @@ export function CategoriasManager() {
             <button
               type="button"
               onClick={() => handleRemover(c.id)}
-              className="rounded-full p-1 text-base leading-none text-slate-400 transition-colors hover:bg-slate-200 hover:text-loss"
+              className="rounded-full p-1 text-base leading-none text-slate-500 transition-colors hover:bg-slate-200 hover:text-loss"
               aria-label={`Remover ${c.nome}`}
             >
               ×
             </button>
           </li>
         ))}
-        {categorias.length === 0 && <li className="text-sm text-slate-400">Nenhuma categoria ainda.</li>}
+        {categorias.length === 0 && <li className="text-sm text-slate-500">Nenhuma categoria ainda.</li>}
       </ul>
       {error && <ErrorMessage message={error} />}
       {erroAcao && <ErrorMessage message={erroAcao} />}

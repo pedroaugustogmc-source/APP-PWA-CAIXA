@@ -16,6 +16,7 @@ import { BotaoLerPrint } from './BotaoLerPrint'
 import { imeiRepetido, modeloDoCatalogo, sugerirModeloPeloImei, type AparelhoConhecido } from '../lib/imeiCamera'
 import { PrecoInteligenteCard } from './PrecoInteligenteCard'
 import { usePrecosMercado } from '../hooks/usePrecosMercado'
+import { LinhaDoTempoAparelho } from './LinhaDoTempoAparelho'
 
 interface Props {
   categorias: Categoria[]
@@ -519,17 +520,21 @@ export function AparelhoFormModal({
               />
             </Field>
           </div>
+          {mercado.carregando ? (
+            <p className="rounded-2xl border border-linha bg-vitrine/50 p-3.5 text-[13px] text-suave" data-preco-carregando>Buscando o preço de mercado…</p>
+          ) : (
           <PrecoInteligenteCard
-            modeloSlug={doCatalogo?.slug ?? null}
-            nomeModelo={doCatalogo?.nome ?? (modelo.trim() || null)}
-            capacidadeGb={Number(capacidadeGb) || null}
-            condicao={condicao === 'novo' ? 'lacrado' : condicao === 'defeito' ? 'defeito' : 'seminovo'}
-            custoCentavos={custoTotal.toNumber() > 0 ? Math.round(custoTotal.toNumber() * 100) : null}
-            precos={mercado.precos}
-            lucroMinimoCentavos={mercado.lucroMinimo}
-            precoAtualCentavos={precoSugerido ? Math.round(Number(precoSugerido) * 100) : null}
-            aoUsar={(c) => setPrecoSugerido(String(c / 100))}
-          />
+              modeloSlug={doCatalogo?.slug ?? null}
+              nomeModelo={doCatalogo?.nome ?? (modelo.trim() || null)}
+              capacidadeGb={Number(capacidadeGb) || null}
+              condicao={condicao === 'novo' ? 'lacrado' : condicao === 'defeito' ? 'defeito' : 'seminovo'}
+              custoCentavos={custoTotal.toNumber() > 0 ? Math.round(custoTotal.toNumber() * 100) : null}
+              precos={mercado.precos}
+              lucroMinimoCentavos={mercado.lucroMinimo}
+              precoAtualCentavos={precoSugerido ? Math.round(Number(precoSugerido) * 100) : null}
+              aoUsar={(c) => setPrecoSugerido(String(c / 100))}
+            />
+          )}
           <p className="text-[12.5px] leading-snug text-suave">
             O preço sugerido já vem preenchido quando você registrar a venda. O preço que o cliente vê na loja você define na Loja, ao publicar.
           </p>
@@ -537,6 +542,8 @@ export function AparelhoFormModal({
             <textarea value={observacoes} onChange={(e) => setObservacoes(e.target.value)} className={inputClass} rows={2} placeholder="Opcional" />
           </Field>
         </Bloco>
+
+        {aparelhoInicial?.status === 'vendido' && <LinhaDoTempoAparelho aparelho={aparelhoInicial} />}
 
         {error && <ErrorMessage message={error} />}
 

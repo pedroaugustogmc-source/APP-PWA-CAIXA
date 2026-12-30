@@ -73,7 +73,7 @@ export function FornecedoresManager() {
           return (
             <div key={g.tipo} role="group" aria-label={`Fornecedores de ${g.titulo.toLowerCase()}`}>
               <p className="mb-2 text-[13px] font-semibold uppercase tracking-[0.08em] text-slate-500">
-                {g.titulo} <span className="font-medium normal-case tracking-normal text-slate-400">· {lista.length}</span>
+                {g.titulo} <span className="font-medium normal-case tracking-normal text-slate-500">· {lista.length}</span>
               </p>
               <ul className="mb-2.5 flex flex-wrap gap-2">
                 {lista.map((f) => (
@@ -82,7 +82,7 @@ export function FornecedoresManager() {
                     <button
                       type="button"
                       onClick={() => void mover(f, outroTipo)}
-                      className="rounded-full px-1.5 py-1 text-[12px] leading-none text-slate-400 transition-colors hover:bg-slate-200 hover:text-slate-700"
+                      className="rounded-full px-1.5 py-1 text-[12px] leading-none text-slate-500 transition-colors hover:bg-slate-200 hover:text-slate-700"
                       aria-label={`Mover ${f.nome} para ${g.outro}`}
                       title={`Mover para ${g.outro}`}
                     >
@@ -91,14 +91,14 @@ export function FornecedoresManager() {
                     <button
                       type="button"
                       onClick={() => void tirar(f)}
-                      className="rounded-full p-1 text-base leading-none text-slate-400 transition-colors hover:bg-slate-200 hover:text-loss"
+                      className="rounded-full p-1 text-base leading-none text-slate-500 transition-colors hover:bg-slate-200 hover:text-loss"
                       aria-label={`Remover ${f.nome}`}
                     >
                       ×
                     </button>
                   </li>
                 ))}
-                {lista.length === 0 && <li className="text-sm text-slate-400">Nenhum fornecedor de {g.titulo.toLowerCase()} ainda.</li>}
+                {lista.length === 0 && <li className="text-sm text-slate-500">Nenhum fornecedor de {g.titulo.toLowerCase()} ainda.</li>}
               </ul>
               <form onSubmit={(e) => void adicionar(e, g.tipo)} className="flex gap-2">
                 <input

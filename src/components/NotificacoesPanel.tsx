@@ -24,11 +24,11 @@ export function NotificacoesPanel() {
       </p>
 
       {suporte === 'nao_suportado' && (
-        <p className="text-xs text-slate-400">Seu navegador não suporta notificações push.</p>
+        <p className="text-xs text-slate-500">Seu navegador não suporta notificações push.</p>
       )}
 
       {suporte === 'ios_precisa_instalar' && (
-        <p className="text-xs text-slate-400">
+        <p className="text-xs text-slate-500">
           No iPhone, primeiro adicione o PHONEITZ à tela de início (botão Compartilhar → Adicionar à Tela de Início)
           e abra por esse atalho pra poder ativar notificações.
         </p>

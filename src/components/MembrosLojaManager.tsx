@@ -57,7 +57,7 @@ export function MembrosLojaManager({ embutido = false }: { embutido?: boolean } 
         </p>
 
         {ativos.length === 0 && pendentes.length === 0 && (
-          <p className="text-sm text-slate-400">Nenhum vendedor convidado ainda.</p>
+          <p className="text-sm text-slate-500">Nenhum vendedor convidado ainda.</p>
         )}
 
         {ativos.length > 0 && (

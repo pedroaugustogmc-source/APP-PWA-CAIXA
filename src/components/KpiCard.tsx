@@ -17,7 +17,7 @@ export function KpiCard({ label, value, tone = 'neutral', helpText, className = 
     <Card className={className}>
       <p className="text-xs font-medium text-slate-500">{label}</p>
       <p className={`mt-1 text-xl font-bold tabular-nums ${colorClass}`}>{value}</p>
-      {helpText && <p className="mt-1 text-xs text-slate-400">{helpText}</p>}
+      {helpText && <p className="mt-1 text-xs text-slate-500">{helpText}</p>}
     </Card>
   )
 }

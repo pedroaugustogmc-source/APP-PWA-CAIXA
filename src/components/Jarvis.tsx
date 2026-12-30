@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { normalizar } from '../lib/buscaUniversal'
 import { souDonoDaLoja } from '../lib/donoDaLoja'
 import { useAvisos } from '../hooks/useAvisos'
@@ -245,6 +245,19 @@ export function BotaoJarvis() {
     window.addEventListener('keydown', atalho)
     return () => window.removeEventListener('keydown', atalho)
   }, [dono])
+  // Atalho do ícone do app ("JARVIS") chega com ?jarvis=1 (ou ?jarvis=pergunta): abre já.
+  const location = useLocation()
+  const navigate = useNavigate()
+  useEffect(() => {
+    if (!dono) return
+    const busca = new URLSearchParams(location.search)
+    const pedido = busca.get('jarvis')
+    if (pedido === null) return
+    busca.delete('jarvis')
+    const resto = busca.toString()
+    navigate(`${location.pathname}${resto ? `?${resto}` : ''}`, { replace: true })
+    setAberto(pedido && pedido !== '1' ? { pergunta: pedido.slice(0, 200) } : {})
+  }, [dono, location.pathname, location.search, navigate])
   if (!dono) return null
   // No topo, ao lado da lupa, onde estava antes (pedido do Pedro, 25/12/2026).
   return (
@@ -732,7 +745,7 @@ export function Jarvis({ aoFechar, perguntaInicial }: { aoFechar: () => void; pe
                   if (!e.target.checked) window.speechSynthesis?.cancel()
                 }}
                 data-jarvis-falar={falar ? 'sim' : 'nao'}
-                className="h-5 w-5 accent-[#2c2d2b]"
+                className="h-5 w-5 accent-grafite"
               />
             </label>
             <label className="block text-[13.5px] text-grafite">
@@ -770,7 +783,7 @@ export function Jarvis({ aoFechar, perguntaInicial }: { aoFechar: () => void; pe
                   guardar(CHAVE_VELOCIDADE, e.target.value)
                 }}
                 data-jarvis-velocidade
-                className="w-full accent-[#ad5c30]"
+                className="w-full accent-terracota"
               />
             </label>
             <button type="button" onClick={() => falarEmVoz('Oi, Pedro. É assim que eu falo.', ocultos)} className="min-h-10 rounded-full border border-linha-forte px-4 text-[13.5px] font-medium text-grafite">

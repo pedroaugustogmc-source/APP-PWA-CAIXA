@@ -3,9 +3,10 @@ import { NavLink, useLocation } from 'react-router-dom'
 import { CASHBACK_LIGADO } from '../lib/recursos'
 import { souDonoDaLoja } from '../lib/donoDaLoja'
 
-// Abas do Financeiro. "Investimentos" (pedido do Pedro, 25/12/2026) só aparece para o dono, fora do menu de baixo.
+// Abas do Financeiro. "Investimentos" (pedido do Pedro, 25/12/2026) e "Gastos" (26/12/2026) só aparecem para o dono.
 const ABAS = [
   { to: '/financeiro/resumo', label: 'Resumo' },
+  { to: '/financeiro/gastos', label: 'Gastos', soDono: true },
   { to: '/financeiro/pagar', label: 'A pagar' },
   { to: '/financeiro/receber', label: 'A receber' },
   { to: '/financeiro/investimentos', label: 'Investimentos', soDono: true },

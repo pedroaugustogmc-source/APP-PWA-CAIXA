@@ -71,14 +71,14 @@ export function DepreciacaoModelosManager({ embutido = false }: { embutido?: boo
             <button
               type="button"
               onClick={() => handleRemover(d.id)}
-              className="rounded-full p-1.5 text-lg leading-none text-slate-400 transition-colors hover:bg-loss/10 hover:text-loss"
+              className="rounded-full p-1.5 text-lg leading-none text-slate-500 transition-colors hover:bg-loss/10 hover:text-loss"
               aria-label={`Remover regra de ${d.modelo}`}
             >
               ×
             </button>
           </li>
         ))}
-        {depreciacoes.length === 0 && <li className="text-sm text-slate-400">Nenhuma regra cadastrada ainda.</li>}
+        {depreciacoes.length === 0 && <li className="text-sm text-slate-500">Nenhuma regra cadastrada ainda.</li>}
       </ul>
 
       {error && <ErrorMessage message={error} />}
