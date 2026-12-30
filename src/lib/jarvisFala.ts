@@ -61,7 +61,7 @@ export type Comando =
   | { tipo: 'mensagem_cobranca'; termo: string; variacao?: number }
   | { tipo: 'investir'; valor: number | null; modelo: ModeloApple | null; capacidadeGb: number | null }
   | { tipo: 'retorno_modelos' }
-  | { tipo: 'dividir_lucro'; periodo: Periodo }
+  | { tipo: 'dividir_lucro'; periodo: Periodo ; salario?: boolean }
   // Lote de estoque e de vendas (pedidos do Pedro, 25/12/2026, noite)
   | { tipo: 'custo_parado' }
   | { tipo: 'entregas' }
@@ -583,7 +583,7 @@ function comandosNovos(t: string): Comando | null {
   if (/\b(retirada|retirar|retira|retire|tira|tirar|tirei|saque|sacar|saquei|pro labore|prolabore)\b/.test(t) && !acharModelo(t)) {
     const valor = acharValor(t)
     if (valor || /\bretirada\b/.test(t)) {
-      const motivo = /\b(pro labore|prolabore)\b/.test(t) ? 'Pró-labore' : /\bbezerr/.test(t) ? 'Bezerros' : null
+      const motivo = /\b(pro labore|prolabore)\b/.test(t) ? 'Pró-labore' : null
       return { tipo: 'retirada', valor: valor?.valor ?? null, motivo }
     }
   }
@@ -693,8 +693,8 @@ function comandosNovos(t: string): Comando | null {
   }
 
   // Investimento
-  if (/\b(divi(de|dir|sao|da) (do |o )?lucro|bezerro|quanto (vai|fica|sobra) (pra|para) (mim|os bezerros|reinvestir|a loja)|reinvest)/.test(t)) {
-    return { tipo: 'dividir_lucro', periodo: acharPeriodo(t, 'mes') }
+  if (/\b(divi(de|dir|sao|da) (do |o )?lucro|quanto (vai|fica|sobra) (pra|para) (mim|reinvestir|a loja)|(meu|o meu) salario|quanto (eu )?(posso|devo) (tirar|ganhar)|pro labore|prolabore|reinvest)/.test(t)) {
+    return { tipo: 'dividir_lucro', periodo: acharPeriodo(t, 'mes'), salario: !/\bdivi(de|dir|sao|da)\b/.test(t) }
   }
   if (/(qual|que|quais) (modelo|modelos|iphone|iphones|aparelho|aparelhos).*(retorno|rende|rendem|lucro|da mais|dao mais|gira|giram)|melhor(es)? investimento|onde (investir|colocar|aplicar) (o )?(meu )?dinheiro|retorno (por|de cada) modelo|ranking/.test(t)) {
     return { tipo: 'retorno_modelos' }

@@ -107,7 +107,8 @@ export function mesSaudavel(e: EntradaFinanceiro, m: MesRef, hoje: string, lucro
     margemC = c(lucroMinimo)
     fonte = 'lucro_minimo'
   }
-  const reservaC = c(e.config.reserva_garantia_por_aparelho ?? 0)
+  const pctReserva = Number(e.config.reserva_garantia_pct ?? 0)
+  const reservaC = pctReserva > 0 ? (margemC !== null ? Math.round((margemC * pctReserva) / 100) : 0) : c(e.config.reserva_garantia_por_aparelho ?? 0)
   const porAparelhoC = margemC !== null && margemC - reservaC > 0 ? margemC - reservaC : null
   const quantos = (valorC: number) => (porAparelhoC ? Math.ceil(valorC / porAparelhoC) : null)
 

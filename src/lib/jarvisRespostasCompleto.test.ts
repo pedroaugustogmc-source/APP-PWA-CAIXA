@@ -122,8 +122,13 @@ describe('investimento', () => {
   })
   it('divide o lucro pelas porcentagens', () => {
     const x = r('divide o lucro do mês')
-    expect(x.cartoes?.map((c) => c.rotulo)).toEqual(['Reinvestir na loja', 'Bezerros', 'Para você'])
-    expect(x.cartoes?.map((c) => c.detalhe)).toEqual(['50%', '30%', '20%'])
+    // bezerros saiu (30/12/2026): a % antiga volta para reinvestir
+    expect(x.cartoes?.map((c) => c.rotulo)).toEqual(['Reinvestir na loja', 'Seu salário'])
+    expect(x.cartoes?.map((c) => c.detalhe)).toEqual(['80%', '20%'])
+  })
+  it('"meu salário" responde quanto pode tirar', () => {
+    const x = r('qual meu salario')
+    expect(x.texto).toMatch(/Seu salário|Ainda não há mês fechado/)
   })
 })
 

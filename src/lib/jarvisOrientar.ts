@@ -274,7 +274,7 @@ export function orientar(d: DadosJarvis): Orientacao {
     passos.push({
       id: 'divisao',
       titulo: 'Defina a divisão do lucro do mês',
-      porque: `Já são ${reais0(mes.lucroLiquido.toNumber())} de lucro líquido. Decida quanto vai para reinvestir, bezerros e você.`,
+      porque: `Já são ${reais0(mes.lucroLiquido.toNumber())} de lucro líquido. Veja quanto é o seu salário e quanto volta para a loja.`,
       impacto: 30,
       acao: { rotulo: 'Abrir o Resumo', para: '/financeiro/resumo' },
     })

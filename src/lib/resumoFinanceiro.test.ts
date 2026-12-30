@@ -95,7 +95,9 @@ describe('divisão do lucro', () => {
   })
   it('divide e a soma bate com o lucro', () => {
     const d = divisaoDoLucro(new Decimal(1000.01), { divisao_reinvestir_pct: 50, divisao_bezerros_pct: 30, divisao_pessoal_pct: 20 })!
-    expect(d.reinvestir.plus(d.bezerros).plus(d.pessoal).toNumber()).toBe(1000.01)
+    // bezerros saiu (30/12/2026): a % antiga volta para reinvestir
+    expect(d.pcts).toEqual({ reinvestir: 80, pessoal: 20 })
+    expect(d.reinvestir.plus(d.pessoal).toNumber()).toBe(1000.01)
     expect(d.fechaEm100).toBe(true)
   })
   it('prejuízo: nada para dividir', () => {
@@ -188,5 +190,16 @@ describe('consignação no financeiro', () => {
     const d = dinheiroParado(comConsignado.aparelhos, null, '2026-12-24')
     expect(d.itens.map((i) => i.id)).toEqual(['13', '14'])
     expect(d.total.toNumber()).toBe(4500)
+  })
+})
+
+import { pctSalarioPorFaixa } from './resumoFinanceiro'
+describe('salário sugerido (30/12/2026)', () => {
+  it('faixas: 20% até R$ 2.000, 30% até R$ 5.000, 40% acima', () => {
+    expect(pctSalarioPorFaixa(-100)).toBe(20)
+    expect(pctSalarioPorFaixa(2000)).toBe(20)
+    expect(pctSalarioPorFaixa(2000.01)).toBe(30)
+    expect(pctSalarioPorFaixa(5000)).toBe(30)
+    expect(pctSalarioPorFaixa(8000)).toBe(40)
   })
 })

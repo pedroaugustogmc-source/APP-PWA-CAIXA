@@ -8,7 +8,7 @@ import { custoTotalAparelho, diasEntre } from './calculations'
 import { ABAS_JARVIS, EXEMPLOS_JARVIS, resolverData, resolverDataPassada, type Comando, type Periodo, type QuandoConta, type RascunhoCadastro } from './jarvisFala'
 import { normalizar } from './buscaUniversal'
 import { semanasDoMes } from './dashboard'
-import { divisaoDoLucro, resumoDoMes } from './resumoFinanceiro'
+import { divisaoDoLucro, resumoDoMes, salarioSugerido } from './resumoFinanceiro'
 import { AVISO_INVESTIMENTO, decidirCompra, retornoPorModelo, simularInvestimento } from './jarvisInvest'
 import { linkWhatsapp, mensagemAnuncio, mensagemCobranca, nomeDoAnuncio, type AnuncioJarvis } from './jarvisMensagens'
 import type { AcaoGravar } from './jarvisAcoes'
@@ -816,12 +816,28 @@ function responderBase(cmd: Comando, d: DadosJarvis): RespostaJarvis {
       const resumo = resumoDoMes(d.entrada, filtro)
       const div = divisaoDoLucro(resumo.lucroLiquido, d.entrada.config)
       const acoes = [{ rotulo: 'Abrir o Resumo', para: '/financeiro/resumo' }]
-      if (!div) return { texto: `Lucro líquido ${nome}: ${reais(resumo.lucroLiquido.toNumber())}. Defina a divisão (reinvestir, bezerros e você) no Resumo do financeiro.`, acoes }
+      // Salário sugerido (30/12/2026): responde primeiro quanto o Pedro pode tirar.
+      {
+        const sal = salarioSugerido(d.entrada, d.hoje)
+        if (cmd.salario || !div) {
+          return {
+            texto:
+              sal.mesesUsados > 0
+                ? `Seu salário: ${reais(sal.salario.toNumber())} por mês (${sal.pct}% do lucro líquido médio de ${reais(sal.lucroMedio.toNumber())}). O resto, ${reais(sal.reinvestir.toNumber())}, volta para a loja.`
+                : 'Ainda não há mês fechado para calcular o seu salário. Por enquanto, deixe o lucro na loja.',
+            linhas: [
+              sal.podeTirarAgora.greaterThan(0) ? `Este mês já dá para tirar ${reais(sal.podeTirarAgora.toNumber())}.` : sal.lucroMes.greaterThan(0) ? 'Você já tirou a sua parte deste mês.' : 'Este mês ainda não tem lucro para tirar.',
+              `Lucro líquido ${nome}: ${reais(resumo.lucroLiquido.toNumber())}.`,
+            ],
+            acoes,
+          }
+        }
+      }
+      if (!div) return { texto: `Lucro líquido ${nome}: ${reais(resumo.lucroLiquido.toNumber())}. Veja o seu salário sugerido no Resumo do financeiro.`, acoes }
       if (resumo.lucroLiquido.lessThanOrEqualTo(0)) return { texto: `Lucro líquido ${nome}: ${reais(resumo.lucroLiquido.toNumber())}. Sem lucro para dividir.`, acoes }
       const cartoes: CartaoJarvis[] = [
         { rotulo: 'Reinvestir na loja', valor: reais(div.reinvestir.toNumber()), detalhe: `${div.pcts.reinvestir}%` },
-        { rotulo: 'Bezerros', valor: reais(div.bezerros.toNumber()), detalhe: `${div.pcts.bezerros}%` },
-        { rotulo: 'Para você', valor: reais(div.pessoal.toNumber()), detalhe: `${div.pcts.pessoal}%` },
+        { rotulo: 'Seu salário', valor: reais(div.pessoal.toNumber()), detalhe: `${div.pcts.pessoal}%` },
       ]
       return { texto: `Lucro líquido ${nome}: ${reais(resumo.lucroLiquido.toNumber())}. A divisão fica assim:`, cartoes, linhas: ['Lucro líquido é o lucro das vendas menos as despesas do mês.'], acoes }
     }

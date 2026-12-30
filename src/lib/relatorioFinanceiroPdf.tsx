@@ -177,8 +177,7 @@ export async function gerarRelatorioFinanceiro(dados: { entrada: EntradaFinancei
             <Text style={s.secao} minPresenceAhead={60}>Divisão do lucro</Text>
             <View style={s.bloco}>
               <Linha a={`Reinvestir na loja (${divisao.pcts.reinvestir.toLocaleString('pt-BR')}%)`} b={r$(divisao.reinvestir)} />
-              <Linha a={`Bezerros (${divisao.pcts.bezerros.toLocaleString('pt-BR')}%)`} b={r$(divisao.bezerros)} />
-              <Linha a={`Pessoal (${divisao.pcts.pessoal.toLocaleString('pt-BR')}%)`} b={r$(divisao.pessoal)} ultimo />
+              <Linha a={`Seu salário (${divisao.pcts.pessoal.toLocaleString('pt-BR')}%)`} b={r$(divisao.pessoal)} ultimo />
             </View>
           </>
         )}

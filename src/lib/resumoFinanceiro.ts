@@ -1,6 +1,6 @@
 import Decimal from 'decimal.js'
 import { custoTotalAparelho, diasEntre, todayISO } from './calculations'
-import { dentroDoPeriodo, kpiLucro, vendasNoPeriodo, type PeriodoFiltro } from './dashboard'
+import { dentroDoPeriodo, kpiLucro, margemDaVenda, vendasNoPeriodo, type PeriodoFiltro } from './dashboard'
 import { kpiFluxoCaixa } from './financeiro'
 import { somar, toMoney } from './money'
 import type { Aparelho, Configuracoes, ContaPagar, ContaReceber, Retirada, VendaCompleta } from '../types/domain'
@@ -137,23 +137,24 @@ export function caixaNoComecoDoDia(e: EntradaFinanceiro, dia: string): Decimal |
   return ini.plus(fluxo.saldo).minus(repassesNo(e, periodo)).minus(retiradasNo(e.retiradas, periodo))
 }
 
+// Divisão do lucro em duas partes: reinvestir na loja e o salário do Pedro (bezerros saiu da plataforma,
+// pedido de 30/12/2026; a % antiga de bezerros, se havia, volta para "reinvestir").
 export interface DivisaoLucro {
   reinvestir: Decimal
-  bezerros: Decimal
   pessoal: Decimal
-  pcts: { reinvestir: number; bezerros: number; pessoal: number }
+  pcts: { reinvestir: number; pessoal: number }
   /** false quando as porcentagens não somam 100. */
   fechaEm100: boolean
   /** Lucro do mês zero ou negativo: não há o que dividir. */
   semLucro: boolean
 }
 
-export function pctsDivisao(config: Partial<Configuracoes>): { reinvestir: number; bezerros: number; pessoal: number } | null {
+export function pctsDivisao(config: Partial<Configuracoes>): { reinvestir: number; pessoal: number } | null {
   const r = config.divisao_reinvestir_pct
   const b = config.divisao_bezerros_pct
   const p = config.divisao_pessoal_pct
-  if (r == null || b == null || p == null) return null
-  return { reinvestir: Number(r), bezerros: Number(b), pessoal: Number(p) }
+  if (r == null || p == null) return null
+  return { reinvestir: Number(r) + Number(b ?? 0), pessoal: Number(p) }
 }
 
 export function divisaoDoLucro(lucroLiquido: Decimal, config: Partial<Configuracoes>): DivisaoLucro | null {
@@ -162,11 +163,78 @@ export function divisaoDoLucro(lucroLiquido: Decimal, config: Partial<Configurac
   const base = lucroLiquido.greaterThan(0) ? lucroLiquido : new Decimal(0)
   const parte = (pct: number) => base.times(pct).dividedBy(100).toDecimalPlaces(2)
   const reinvestir = parte(pcts.reinvestir)
-  const bezerros = parte(pcts.bezerros)
   // O que sobrar do arredondamento vai para o pessoal, para a soma bater com o lucro.
-  const soma = pcts.reinvestir + pcts.bezerros + pcts.pessoal
-  const pessoal = Math.abs(soma - 100) < 0.001 ? base.minus(reinvestir).minus(bezerros) : parte(pcts.pessoal)
-  return { reinvestir, bezerros, pessoal, pcts, fechaEm100: Math.abs(soma - 100) < 0.001, semLucro: !lucroLiquido.greaterThan(0) }
+  const soma = pcts.reinvestir + pcts.pessoal
+  const pessoal = Math.abs(soma - 100) < 0.001 ? base.minus(reinvestir) : parte(pcts.pessoal)
+  return { reinvestir, pessoal, pcts, fechaEm100: Math.abs(soma - 100) < 0.001, semLucro: !lucroLiquido.greaterThan(0) }
+}
+
+/* ---------- Salário do Pedro (pedido de 30/12/2026) ---------- */
+
+export interface SalarioSugerido {
+  /** Lucro líquido médio dos últimos meses fechados (lucro das vendas − gastos da loja). */
+  lucroMedio: Decimal
+  mesesUsados: number
+  /** % do lucro que a plataforma sugere como salário, pela faixa de lucro. */
+  pctSugerido: number
+  /** % em uso: a que o Pedro definiu, ou a sugerida. */
+  pct: number
+  definidoPeloPedro: boolean
+  /** Salário mensal: lucro médio × %, arredondado para baixo de 10 em 10. */
+  salario: Decimal
+  /** O que volta para a loja todo mês. */
+  reinvestir: Decimal
+  /** Este mês, até hoje. */
+  lucroMes: Decimal
+  retiradoMes: Decimal
+  /** Quanto já dá para tirar agora neste mês (sem passar do salário). */
+  podeTirarAgora: Decimal
+}
+
+/**
+ * Faixas da sugestão: com lucro pequeno, a loja precisa de quase tudo de volta para crescer o estoque;
+ * conforme o lucro sobe, a parte do Pedro sobe. Até R$ 2.000/mês: 20%; até R$ 5.000: 30%; acima: 40%.
+ */
+export function pctSalarioPorFaixa(lucroMedio: number): number {
+  if (lucroMedio <= 2000) return 20
+  if (lucroMedio <= 5000) return 30
+  return 40
+}
+
+export function salarioSugerido(e: EntradaFinanceiro, hoje = todayISO()): SalarioSugerido {
+  const [a, m] = hoje.split('-').map(Number) as [number, number]
+  const periodoDe = (ano: number, mes: number): PeriodoFiltro => {
+    const fim = new Date(Date.UTC(ano, mes, 0)).toISOString().slice(0, 10)
+    return { inicio: `${ano}-${String(mes).padStart(2, '0')}-01`, fim }
+  }
+  const lucros: Decimal[] = []
+  for (let i = 1; i <= 3; i++) {
+    const total = a * 12 + (m - 1) - i
+    const p = periodoDe(Math.floor(total / 12), (total % 12) + 1)
+    const r = resumoDoMes(e, p)
+    if (r.qtdVendas > 0 || r.despesas.greaterThan(0)) lucros.push(r.lucroLiquido)
+  }
+  const lucroMedio = lucros.length ? somar(lucros).dividedBy(lucros.length).toDecimalPlaces(2) : new Decimal(0)
+  const pctSugerido = pctSalarioPorFaixa(lucroMedio.toNumber())
+  const definido = e.config.divisao_pessoal_pct
+  const pct = definido != null ? Number(definido) : pctSugerido
+  const base = Decimal.max(0, lucroMedio)
+  const salario = base.times(pct).dividedBy(100).dividedBy(10).floor().times(10)
+  const atual = resumoDoMes(e, { inicio: `${a}-${String(m).padStart(2, '0')}-01`, fim: hoje })
+  const parteMes = Decimal.max(0, atual.lucroLiquido).times(pct).dividedBy(100).toDecimalPlaces(2)
+  const limite = salario.greaterThan(0) ? Decimal.min(parteMes, salario) : parteMes
+  return {
+    lucroMedio,
+    mesesUsados: lucros.length,
+    pctSugerido,
+    pct,
+    definidoPeloPedro: definido != null,
+    salario,
+    reinvestir: base.minus(salario),
+    lucroMes: atual.lucroLiquido,
+    retiradoMes: atual.retiradas,
+    podeTirarAgora: Decimal.max(0, limite.minus(atual.retiradas)),
+  }
 }
 
 export interface ReservaGarantia {
@@ -178,16 +246,23 @@ export interface ReservaGarantia {
   saldo: Decimal
   /** Quanto separar pelas vendas do mês escolhido. */
   separarNoMes: Decimal
+  /** Reserva em % do lucro de cada aparelho; null quando é valor fixo. */
+  pct: number | null
 }
 
 export function reservaGarantia(e: EntradaFinanceiro, periodoMes: PeriodoFiltro, hoje = todayISO()): ReservaGarantia | null {
   const valor = e.config.reserva_garantia_por_aparelho
-  if (valor === null || valor === undefined || Number(valor) <= 0) return null
+  const pct = Number(e.config.reserva_garantia_pct ?? 0)
+  const temPct = pct > 0
+  if (!temPct && (valor === null || valor === undefined || Number(valor) <= 0)) return null
   const desde = e.config.reserva_garantia_desde ?? null
   const periodo = { inicio: desde ?? '0000-01-01', fim: hoje }
-  const porAparelho = toMoney(valor)
   const vendidos = aparelhosVendidosNo(e.vendas, periodo)
-  const acumulado = porAparelho.times(vendidos)
+  // Em %: cada venda com aparelho separa a % do lucro dela (venda sem lucro não separa nada).
+  const separarPct = (p: PeriodoFiltro) =>
+    somar(vendasNoPeriodo(e.vendas, p).filter((v) => v.itens.some((i) => i.aparelho_id)).map((v) => Decimal.max(0, margemDaVenda(v)).times(pct).div(100).toDecimalPlaces(2)))
+  const acumulado = temPct ? separarPct(periodo) : toMoney(valor!).times(vendidos)
+  const porAparelho = temPct ? (vendidos > 0 ? acumulado.div(vendidos).toDecimalPlaces(2) : new Decimal(0)) : toMoney(valor!)
   const usado = somar(
     e.contasPagar
       .filter((c) => c.status === 'quitada' && c.data_pagamento && dentroDoPeriodo(c.data_pagamento, periodo) && CATEGORIA_GARANTIA.test(c.categoria ?? ''))
@@ -200,7 +275,8 @@ export function reservaGarantia(e: EntradaFinanceiro, periodoMes: PeriodoFiltro,
     acumulado,
     usado,
     saldo: acumulado.minus(usado),
-    separarNoMes: porAparelho.times(aparelhosVendidosNo(e.vendas, periodoMes)),
+    separarNoMes: temPct ? separarPct(periodoMes) : porAparelho.times(aparelhosVendidosNo(e.vendas, periodoMes)),
+    pct: temPct ? pct : null,
   }
 }
 
