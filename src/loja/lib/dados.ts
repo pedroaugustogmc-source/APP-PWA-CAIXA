@@ -75,6 +75,12 @@ export async function buscarVendidosRecentes(loja: LojaVitrine, limite = 48): Pr
   return aparelhosDaVitrine(data as unknown as Record<string, unknown>[])
 }
 
+/** Tira um vendido da lista da loja (vai para a lixeira do painel; a venda e o estoque não mudam). Só funciona logado. */
+export async function tirarVendidoDaLoja(id: string): Promise<void> {
+  const { error } = await db.from('vitrine_aparelhos').update({ excluido_em: new Date().toISOString() }).eq('id', id).eq('status', 'vendido')
+  if (error) throw new Error('Não deu para tirar agora. Tente de novo.')
+}
+
 /** Um aparelho pelo endereço. Reservado não abre para o cliente; rascunho só abre na prévia. */
 export async function buscarAparelhoPorSlug(loja: LojaVitrine, slug: string, previa: boolean): Promise<AparelhoCompleto | null> {
   if (!/^[a-z0-9-]{1,120}$/.test(slug)) return null
