@@ -1,3 +1,4 @@
+import { useAoMudarDados } from '../../lib/sincronia'
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { agendarEntrega, LEMBRETES_ENTREGA, lerEntregas, mensagemEntrega, mudarEntrega, quandoISO, textoQuando, type Entrega } from '../../lib/vendaExtrasApi'
@@ -26,6 +27,7 @@ export function FilaEntregas({ aparelhos }: { aparelhos: Aparelho[] }) {
     setLista(r.lista)
     setErro(r.erro)
   }, [])
+  useAoMudarDados(carregar)
   useEffect(() => {
     void carregar()
     const t = window.setInterval(() => setAgora(Date.now()), 60_000)
