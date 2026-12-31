@@ -1,3 +1,4 @@
+import { useAoMudarDados } from '../lib/sincronia'
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { lerLojaAtual } from '../lib/vitrineApi'
@@ -59,6 +60,7 @@ export function usePrecosMercado() {
       setCarregando(false)
     }
   }, [])
+  useAoMudarDados(recarregar)
 
   useEffect(() => {
     void recarregar()

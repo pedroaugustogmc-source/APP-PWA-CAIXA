@@ -1,3 +1,4 @@
+import { useAoMudarDados } from '../lib/sincronia'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
@@ -128,6 +129,7 @@ export function useConferenciaCompra(aparelhoId: string | undefined) {
       setCarregando(false)
     }
   }, [aparelhoId, setConferencia])
+  useAoMudarDados(recarregar)
 
   useEffect(() => {
     void recarregar()

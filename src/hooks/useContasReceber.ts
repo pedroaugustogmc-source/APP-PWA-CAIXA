@@ -9,7 +9,8 @@ export interface ContaReceberInput {
   cliente_contato: string | null
   descricao: string
   valor: number
-  data_vencimento: string
+  /** null = sem data (0063). */
+  data_vencimento: string | null
   /** Mensal (fixa) ou avulsa. */
   recorrente?: boolean
   observacoes: string | null
@@ -22,9 +23,12 @@ export interface ContaReceberInput {
 }
 
 export function useContasReceber() {
-  const { data, loading, error, refetch } = useSupabaseList<ContaReceber>(async () =>
-    supabase.from('contas_receber').select('*').order('data_vencimento'),
+  const { data: todas, loading, error, refetch } = useSupabaseList<ContaReceber | (Omit<ContaReceber, 'data_vencimento'> & { data_vencimento: null })>(async () =>
+    supabase.from('contas_receber').select('*').order('data_vencimento', { nullsFirst: false }) as never,
   )
+  // Conta sem data (pedido do Pedro, 30/12/2026): fica à parte; o resto do app só vê contas com dia.
+  const data = todas.filter((c): c is ContaReceber => !!c.data_vencimento)
+  const semData = todas.filter((c) => !c.data_vencimento) as (Omit<ContaReceber, 'data_vencimento'> & { data_vencimento: null })[]
 
   /** Uma entrada ou várias de uma vez (as parcelas de uma parcelada entram juntas ou nenhuma entra). */
   async function criar(input: ContaReceberInput | ContaReceberInput[]) {
@@ -67,5 +71,5 @@ export function useContasReceber() {
     return { error: mensagemErroExclusao(error) }
   }
 
-  return { contas: data, loading, error, criar, editar, marcarRecebida, reabrir, cancelar, remover, refetch }
+  return { contas: data, semData, loading, error, criar, editar, marcarRecebida, reabrir, cancelar, remover, refetch }
 }

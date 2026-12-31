@@ -1,3 +1,5 @@
+import { lerEntregas } from '../lib/vendaExtrasApi'
+import { enderecoPublico } from '../lib/enderecoPublico'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
@@ -81,8 +83,8 @@ async function lerDados(): Promise<{ dados: Dados | null; erro: string | null }>
 
   const db = supabase as unknown as SupabaseClient
   const [pagar, receber, estoque, config, programados, enviadas, consignadosRpc, consignacoes, caixaNegativo, dono] = await Promise.all([
-    supabase.from('contas_pagar').select('id, descricao, valor, data_vencimento, status').eq('status', 'pendente'),
-    supabase.from('contas_receber').select('id, descricao, cliente_nome, valor, data_vencimento, status').eq('status', 'pendente'),
+    supabase.from('contas_pagar').select('id, descricao, valor, data_vencimento, status').eq('status', 'pendente').not('data_vencimento', 'is', null),
+    supabase.from('contas_receber').select('id, descricao, cliente_nome, valor, data_vencimento, status').eq('status', 'pendente').not('data_vencimento', 'is', null),
     supabase.from('aparelhos').select('id, nome, modelo, data_compra').eq('status', 'em_estoque'),
     supabase.from('configuracoes').select('dias_estoque_parado_alerta').maybeSingle(),
     supabase.from('avisos_programados').select('id, titulo, detalhe, area, quando, repetir, concluido_em').is('concluido_em', null).order('quando'),
@@ -98,6 +100,10 @@ async function lerDados(): Promise<{ dados: Dados | null; erro: string | null }>
     // Lembrete do backup da semana: só para o dono.
     souDonoDaLoja(),
   ])
+  // Entregas agendadas (0060): entram nos Avisos. Se a tabela ainda não existir, segue sem elas.
+  const entregas = await lerEntregas()
+    .then((r) => r.lista.filter((x) => x.status === 'agendada').map((x) => ({ id: x.id, cliente_nome: x.cliente_nome, descricao: x.descricao, quando: x.quando, local: x.local, status: x.status })))
+    .catch(() => [])
   // Limite do MEI (só o dono): faturamento do ano, venda devolvida fora.
   let mei: EntradaAvisos['mei']
   if (dono) {
@@ -205,7 +211,7 @@ async function lerDados(): Promise<{ dados: Dados | null; erro: string | null }>
         reservasEsquecidas: aparelhos
           .filter((a) => a.status === 'reservado' && a.reservado_em && agora - Date.parse(a.reservado_em) > 24 * 3_600_000)
           .map((a) => ({ id: a.id, aparelho_id: a.aparelho_id, codigo: a.codigo, reservado_em: a.reservado_em, nome: `${nomeModelo(a.modelo_slug)} ${rotuloCapacidade(a.capacidade_gb)} ${a.cor}` })),
-        clientes: avisosNaTela(pendentes, aparelhos, linha, window.location.origin).map((aviso) => ({ aviso, oque: oque(aviso.pedido) })),
+        clientes: avisosNaTela(pendentes, aparelhos, linha, enderecoPublico()).map((aviso) => ({ aviso, oque: oque(aviso.pedido) })),
         desfechos: avisosDeDesfecho(pedidos, aparelhos, linha, nomeModelo, rotuloCapacidade).filter((d) => !mandados.has(d.chave)),
         whatsappFaltando: !vl.data.whatsapp,
         lucroMinimo: vpriv.data?.lucro_minimo_centavos ?? 25_000,
@@ -232,8 +238,8 @@ async function lerDados(): Promise<{ dados: Dados | null; erro: string | null }>
       entrada: {
         hoje: hojeNaLoja(agora),
         agora,
-        contasPagar: pagar.data ?? [],
-        contasReceber: receber.data ?? [],
+        contasPagar: ((pagar.data ?? []) as { id: string; descricao: string; valor: number; data_vencimento: string; status: string }[]),
+        contasReceber: ((receber.data ?? []) as { id: string; descricao: string; cliente_nome: string | null; valor: number; data_vencimento: string; status: string }[]),
         aparelhosEmEstoque: (estoque.data ?? []).filter((a) => !idsConsignados.has(a.id)),
         diasParado: config.data?.dias_estoque_parado_alerta ?? 30,
         loja,
@@ -244,6 +250,7 @@ async function lerDados(): Promise<{ dados: Dados | null; erro: string | null }>
         orcamentos,
         gastosDisparados,
         fixosRevisar,
+        entregas,
         programados: lista,
         consignacoes: ((consignacoes.data ?? []) as unknown as { id: string; numero: number; dono_nome: string; status: string; vence_em: string; repasse: number | string | null; repasse_ate: string | null; aparelho: { nome: string } | null }[]).map((c) => ({
           id: c.id,

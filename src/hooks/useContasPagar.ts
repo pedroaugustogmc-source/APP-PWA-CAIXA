@@ -10,15 +10,19 @@ export interface ContaPagarInput {
   descricao: string
   categoria: string | null
   valor: number
-  data_vencimento: string
+  /** null = sem data (0063). */
+  data_vencimento: string | null
   recorrente: boolean
   observacoes: string | null
 }
 
 export function useContasPagar() {
-  const { data, loading, error, refetch } = useSupabaseList<ContaPagarRow>(async () =>
-    supabase.from('contas_pagar').select('*, fornecedor:fornecedores(*)').order('data_vencimento'),
+  const { data: todas, loading, error, refetch } = useSupabaseList<ContaPagarRow | (Omit<ContaPagarRow, 'data_vencimento'> & { data_vencimento: null })>(async () =>
+    supabase.from('contas_pagar').select('*, fornecedor:fornecedores(*)').order('data_vencimento', { nullsFirst: false }) as never,
   )
+  // Conta sem data (pedido do Pedro, 30/12/2026): fica à parte; o resto do app só vê contas com dia.
+  const data = todas.filter((c): c is ContaPagarRow => !!c.data_vencimento)
+  const semData = todas.filter((c) => !c.data_vencimento) as (Omit<ContaPagarRow, 'data_vencimento'> & { data_vencimento: null })[]
 
   async function criar(input: ContaPagarInput) {
     const { error } = await supabase.from('contas_pagar').insert(input)
@@ -60,5 +64,5 @@ export function useContasPagar() {
     return { error: mensagemErroExclusao(error) }
   }
 
-  return { contas: data, loading, error, criar, editar, marcarQuitada, reabrir, cancelar, remover, refetch }
+  return { contas: data, semData, loading, error, criar, editar, marcarQuitada, reabrir, cancelar, remover, refetch }
 }
