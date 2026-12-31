@@ -66,8 +66,9 @@ export async function lerEntradaFinanceira(): Promise<{ entrada: EntradaFinancei
       .from('vendas')
       .select('*, itens:venda_itens(*, aparelho:aparelhos(*), acessorio:acessorios(*)), pagamentos:venda_pagamentos(*), trade_in:venda_trade_ins(*, aparelho_recebido:aparelhos(*))'),
     supabase.from('aparelhos').select('*'),
-    supabase.from('contas_pagar').select('*'),
-    supabase.from('contas_receber').select('*'),
+    // Conta sem data (0063) não entra na previsão nem nas contas por dia: não tem dia.
+    supabase.from('contas_pagar').select('*').not('data_vencimento', 'is', null),
+    supabase.from('contas_receber').select('*').not('data_vencimento', 'is', null),
     supabase.from('retiradas').select('*'),
     supabase.from('configuracoes').select('*').maybeSingle(),
     db().from('consignacoes').select('repasse, repassado_em').eq('status', 'repassado'),

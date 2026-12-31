@@ -34,8 +34,8 @@ export async function lerDadosDaBusca(): Promise<{ itens: ItemBusca[]; falhas: s
       .order('data_venda', { ascending: false })
       .limit(1000),
     clientes: supabase.from('clientes').select('id, nome, contato, cpf, email, created_at').eq('loja_id', lojaId),
-    pagar: supabase.from('contas_pagar').select('id, descricao, categoria, valor, data_vencimento, status').eq('loja_id', lojaId),
-    receber: supabase.from('contas_receber').select('id, descricao, cliente_nome, cliente_contato, valor, data_vencimento, status').eq('loja_id', lojaId),
+    pagar: supabase.from('contas_pagar').select('id, descricao, categoria, valor, data_vencimento, status').eq('loja_id', lojaId).not('data_vencimento', 'is', null),
+    receber: supabase.from('contas_receber').select('id, descricao, cliente_nome, cliente_contato, valor, data_vencimento, status').eq('loja_id', lojaId).not('data_vencimento', 'is', null),
   }
   const nomes = Object.keys(pedidos) as (keyof typeof pedidos)[]
   const respostas = await Promise.allSettled(nomes.map((n) => pedidos[n] as unknown as Promise<Lista<unknown>>))

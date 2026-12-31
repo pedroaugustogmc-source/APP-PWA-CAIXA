@@ -238,3 +238,9 @@ describe('interpretarComando', () => {
     expect(tipo('')).toBe('nao_entendi')
   })
 })
+
+describe('ajuda em frase livre', () => {
+  it.each(['Me fale o que tanto você pode fazer', 'o que mais você faz?', 'quais suas funções', 'me diz o que você consegue fazer', 'o que o jarvis sabe fazer'])('%s', (f) => {
+    expect(interpretarComando(f).tipo).toBe('ajuda')
+  })
+})

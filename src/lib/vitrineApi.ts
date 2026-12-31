@@ -247,13 +247,15 @@ export function mudarPreco(id: string, centavos: number): Promise<Resultado> {
 }
 
 /** Tira da vitrine e manda para a lixeira (o aparelho continua no estoque; dá para restaurar por 30 dias). */
-export function mandarParaLixeira(id: string): Promise<Resultado> {
-  return salvarAparelhoVitrine(id, { excluido_em: agoraISO(), status: 'rascunho' })
+export function mandarParaLixeira(id: string, vendido = false): Promise<Resultado> {
+  // Vendido continua vendido (só some da loja): a venda e o estoque não mudam.
+  return salvarAparelhoVitrine(id, vendido ? { excluido_em: agoraISO() } : { excluido_em: agoraISO(), status: 'rascunho' })
 }
 
 /** Volta da lixeira como rascunho, com fotos e dados como estavam. */
-export function restaurarDaLixeira(id: string): Promise<Resultado> {
-  return salvarAparelhoVitrine(id, { excluido_em: null, status: 'rascunho' })
+export function restaurarDaLixeira(id: string, vendido = false): Promise<Resultado> {
+  // Vendido volta para a lista de vendidos da loja do jeito que estava.
+  return salvarAparelhoVitrine(id, vendido ? { excluido_em: null } : { excluido_em: null, status: 'rascunho' })
 }
 
 export const DIAS_NA_LIXEIRA = 30

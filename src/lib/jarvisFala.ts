@@ -782,6 +782,7 @@ export function interpretarComando(bruto: string, dono = true, anterior?: Comand
   if (seguida) return seguida
 
   if (/^(ajuda|socorro|comandos|o que (voce|vc|tu)? ?(faz|sabe fazer|pode fazer|consegue)|como (funciona|usar|te uso)|me ajuda)\b/.test(t)) return { tipo: 'ajuda' }
+  if (/\b(o que|oq|quais?)( (mais|tanto|todo|tudo))? ?(voce|vc|tu|o jarvis)? ?(faz|sabe fazer|pode fazer|consegue fazer|consegue|sabe)\b|\b(suas|tuas) (funcoes|funcionalidades|habilidades)\b|\bcomo (eu )?(te uso|uso voce|usar o jarvis)\b|\bme (fala|fale|diz|diga|mostra|mostre) (o que|oq|tudo que|quais)\b.*\b(faz|pode|consegue|sabe)\b/.test(t)) return { tipo: 'ajuda' }
   if (/^(oi|ola|opa|bom dia|boa tarde|boa noite|e ai|eae|salve|jarvis|fala|tudo bem|beleza)( jarvis)?$/.test(t)) return { tipo: 'saudacao' }
 
   const abrir = RE_ABRIR.exec(t)

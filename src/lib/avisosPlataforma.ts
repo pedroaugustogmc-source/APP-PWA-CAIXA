@@ -114,6 +114,8 @@ export interface EntradaAvisos {
   gastosDisparados?: { categoria: string; total: number; media: number; acima: number; chaveMes: string; mes: string }[]
   /** Gastos fixos há 3 meses sem revisão ("ainda usa?") (0062). */
   fixosRevisar?: { serieId: string; descricao: string; valor: number }[]
+  /** Entregas agendadas (0060): aparecem nos Avisos (pedido do Pedro, 30/12/2026). `quando` em ISO com hora. */
+  entregas?: { id: string; cliente_nome: string; descricao: string; quando: string; local: string; status: string }[]
 }
 
 const PESO_NIVEL: Record<NivelAviso, number> = { urgente: 0, atencao: 1, info: 2 }
@@ -278,6 +280,30 @@ export function montarAvisos(e: EntradaAvisos): AvisoPlataforma[] {
       quando: new Date(e.agora).toISOString(),
       link: '/financeiro/gastos',
       rotuloLink: 'Revisar',
+    })
+  }
+
+  /* ---------- Entregas agendadas ---------- */
+  const hojeEntregas = hojeNaLoja(e.agora)
+  for (const en of e.entregas ?? []) {
+    if (en.status !== 'agendada' || !en.quando) continue
+    const ms = Date.parse(en.quando)
+    if (Number.isNaN(ms)) continue
+    const diaEntrega = hojeNaLoja(ms)
+    const hora = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Araguaina', hour: '2-digit', minute: '2-digit' }).format(new Date(ms))
+    const atrasada = ms < e.agora - 30 * 60_000
+    const ehHoje = diaEntrega === hojeEntregas
+    const amanha = diasEntre(hojeEntregas, diaEntrega) === 1
+    const quem = [en.cliente_nome, en.descricao].filter(Boolean).join(' · ')
+    saida.push({
+      chave: `entrega:${en.id}:${atrasada ? 'atrasada' : ehHoje ? 'hoje' : 'agendada'}`,
+      area: 'clientes',
+      nivel: atrasada || ehHoje ? 'urgente' : amanha ? 'atencao' : 'info',
+      titulo: atrasada ? 'Entrega atrasada' : ehHoje ? `Entrega hoje às ${hora}` : amanha ? `Entrega amanhã às ${hora}` : `Entrega em ${dataCurta(diaEntrega)} às ${hora}`,
+      texto: `${quem}${en.local ? ` · ${en.local}` : ''}${atrasada ? `. Era para ${dataCurta(diaEntrega)} às ${hora}: marque como feita ou remarque.` : ''}`,
+      quando: new Date(ms).toISOString(),
+      link: '/vendas',
+      rotuloLink: 'Ver entregas',
     })
   }
 

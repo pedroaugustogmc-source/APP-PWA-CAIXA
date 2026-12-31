@@ -56,8 +56,9 @@ describe('backup criptografado', () => {
     await expect(descriptografar(JSON.stringify({ ...e, compressao: 'nenhuma' }), 'senha-muito-boa-123')).rejects.toBeInstanceOf(ErroBackup)
   })
 
-  it('recusa senha curta e arquivo que não é backup', async () => {
-    await expect(criptografar(dados(), 'curta', RAPIDO)).rejects.toMatchObject({ motivo: 'senha' })
+  it('senha vazia é recusada, senha curta é escolha de quem usa; recusa arquivo que não é backup', async () => {
+    await expect(criptografar(dados(), '', RAPIDO)).rejects.toMatchObject({ motivo: 'senha' })
+    await expect(criptografar(dados(), '12', RAPIDO)).resolves.toBeTypeOf('string')
     expect(() => lerEnvelope('isso não é json')).toThrow(ErroBackup)
     expect(() => lerEnvelope(JSON.stringify({ formato: 'outra-coisa' }))).toThrow(ErroBackup)
     expect(() => lerEnvelope(JSON.stringify({ formato: 'phoneitz-backup', versao: 1, kdf: { nome: 'PBKDF2', hash: 'SHA-256', iteracoes: 10, sal: 'x' } }))).toThrow(ErroBackup)

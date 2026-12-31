@@ -73,6 +73,27 @@ describe('montarAvisos', () => {
     expect(r[1]).toMatchObject({ titulo: 'Recebe em 2 dias', nivel: 'info' })
   })
 
+  it('entregas agendadas aparecem nos Avisos: hoje e atrasada são urgentes; feita não aparece', () => {
+    const r = montarAvisos(
+      entrada({
+        entregas: [
+          { id: 'e1', cliente_nome: 'Ana', descricao: 'iPhone 13', quando: '2026-12-24T16:30:00-03:00', local: 'Shopping', status: 'agendada' },
+          { id: 'e2', cliente_nome: 'Bia', descricao: 'iPhone 14', quando: '2026-12-25T10:00:00-03:00', local: '', status: 'agendada' },
+          { id: 'e3', cliente_nome: 'Caio', descricao: 'iPhone 12', quando: '2026-12-24T08:00:00-03:00', local: 'Loja', status: 'agendada' },
+          { id: 'e4', cliente_nome: 'Davi', descricao: 'iPhone 11', quando: '2026-12-28T10:00:00-03:00', local: '', status: 'agendada' },
+          { id: 'e5', cliente_nome: 'Eva', descricao: 'iPhone 15', quando: '2026-12-24T18:00:00-03:00', local: '', status: 'feita' },
+        ],
+      }),
+    )
+    const t = (id: string) => r.find((a) => a.chave.startsWith(`entrega:${id}:`))
+    expect(t('e1')).toMatchObject({ titulo: 'Entrega hoje às 16:30', nivel: 'urgente', link: '/vendas' })
+    expect(t('e1')!.texto).toBe('Ana · iPhone 13 · Shopping')
+    expect(t('e2')).toMatchObject({ titulo: 'Entrega amanhã às 10:00', nivel: 'atencao' })
+    expect(t('e3')).toMatchObject({ titulo: 'Entrega atrasada', nivel: 'urgente' })
+    expect(t('e4')).toMatchObject({ titulo: 'Entrega em 28/12 às 10:00', nivel: 'info' })
+    expect(t('e5')).toBeUndefined()
+  })
+
   it('parados viram um aviso só, com os mais antigos primeiro', () => {
     const r = montarAvisos(
       entrada({

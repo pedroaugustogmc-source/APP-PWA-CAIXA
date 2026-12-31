@@ -39,14 +39,67 @@ export function imeiDoTextoLido(texto: string): string | null {
   return achados[0] ?? null
 }
 
-/** A leitura de texto só vale quando o mesmo número aparece em duas leituras seguidas. */
+/**
+ * A leitura de texto só vale quando o mesmo número aparece duas vezes nas últimas leituras
+ * (o IMEI ainda passa pelo dígito verificador). Antes exigia duas seguidas: com a imagem
+ * alternando entre recortes e tratamentos, "duas nas últimas quatro" acha mais rápido sem perder a segurança.
+ */
 export class ConfirmacaoDeLeitura {
-  private ultimo: string | null = null
+  private recentes: string[] = []
   ver(imei: string | null): string | null {
-    if (!imei) return null
-    if (imei === this.ultimo) return imei
-    this.ultimo = imei
-    return null
+    if (!imei) {
+      this.recentes = [...this.recentes, ''].slice(-4)
+      return null
+    }
+    const viu = this.recentes.includes(imei)
+    this.recentes = [...this.recentes, imei].slice(-4)
+    return viu ? imei : null
+  }
+}
+
+/**
+ * Prepara a imagem para o leitor de número: tons de cinza, inverte tela escura (modo escuro do iPhone,
+ * letra branca no fundo preto) e deixa preto e branco pelo limiar de Otsu. Mexe direto nos pixels.
+ */
+export function prepararParaLeitura(px: Uint8ClampedArray, inverter: 'auto' | 'sim' | 'nao' = 'auto'): void {
+  const n = px.length / 4
+  if (!n) return
+  const cinza = new Uint8Array(n)
+  const hist = new Array<number>(256).fill(0)
+  let soma = 0
+  for (let i = 0; i < n; i++) {
+    const g = Math.round(px[i * 4]! * 0.299 + px[i * 4 + 1]! * 0.587 + px[i * 4 + 2]! * 0.114)
+    cinza[i] = g
+    hist[g] = hist[g]! + 1
+    soma += g
+  }
+  const inverte = inverter === 'sim' || (inverter === 'auto' && soma / n < 110)
+  // Otsu: o limiar que melhor separa letra e fundo.
+  let total = 0
+  for (let t = 0; t < 256; t++) total += t * hist[t]!
+  let pesoFundo = 0
+  let somaFundo = 0
+  let melhor = 0
+  let limiar = 128
+  for (let t = 0; t < 256; t++) {
+    pesoFundo += hist[t]!
+    if (!pesoFundo) continue
+    const pesoFrente = n - pesoFundo
+    if (!pesoFrente) break
+    somaFundo += t * hist[t]!
+    const m1 = somaFundo / pesoFundo
+    const m2 = (total - somaFundo) / pesoFrente
+    const v = pesoFundo * pesoFrente * (m1 - m2) * (m1 - m2)
+    if (v > melhor) {
+      melhor = v
+      limiar = t
+    }
+  }
+  for (let i = 0; i < n; i++) {
+    let b = cinza[i]! > limiar ? 255 : 0
+    if (inverte) b = 255 - b
+    px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = b
+    px[i * 4 + 3] = 255
   }
 }
 

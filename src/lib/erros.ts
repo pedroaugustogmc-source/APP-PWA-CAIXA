@@ -19,6 +19,9 @@ export function mensagemErroAmigavel(error: { message: string; code?: string } |
   // tentando de novo sem nunca funcionar.
   if (error.code === '23505') return 'Já existe um registro com esse valor: confira se não é duplicado.'
   if (error.code === '23514') return 'Algum campo não está no formato esperado. Confira os dados e tente de novo.'
+  // Coluna ou função que o banco ainda não tem: falta aplicar uma atualização do banco (migration).
+  if (error.code === 'PGRST204' || error.code === '42703' || error.code === 'PGRST202' || error.code === '42883')
+    return 'Essa função precisa de uma atualização do banco que ainda não foi aplicada. Nada foi salvo.'
   return FALLBACK
 }
 

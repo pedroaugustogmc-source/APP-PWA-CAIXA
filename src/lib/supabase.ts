@@ -1,6 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import type { Database } from '../types/database'
 import { criarFetchComCache } from './semInternet'
+import { avisarDadosMudaram, ehGravacao } from './sincronia'
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
@@ -39,9 +40,24 @@ const storageHibrido = {
   },
 }
 
+// Toda gravação que dá certo avisa as outras telas e abas para atualizarem na hora.
+function avisarAoGravar(base: typeof fetch): typeof fetch {
+  return async (entrada: RequestInfo | URL, init?: RequestInit) => {
+    const r = await base(entrada, init)
+    try {
+      const url = typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url
+      const metodo = init?.method ?? (entrada instanceof Request ? entrada.method : 'GET')
+      if (r.ok && ehGravacao(url, metodo)) avisarDadosMudaram()
+    } catch {
+      /* nunca atrapalha a gravação */
+    }
+    return r
+  }
+}
+
 // Modo sem internet: leituras guardadas (criptografadas) neste aparelho; gravar fica bloqueado sem internet.
 export const supabase = createClient<Database>(supabaseUrl, supabaseAnonKey, {
   auth: { storage: storageHibrido },
-  global: { fetch: criarFetchComCache() },
+  global: { fetch: avisarAoGravar(criarFetchComCache()) },
 })
 

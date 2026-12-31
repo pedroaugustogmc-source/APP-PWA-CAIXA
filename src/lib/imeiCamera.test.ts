@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ConfirmacaoDeLeitura, imeiDoTexto, imeiDoTextoLido, imeiRepetido, modeloDoCatalogo, sugerirModeloPeloImei } from './imeiCamera'
+import { ConfirmacaoDeLeitura, imeiDoTexto, imeiDoTextoLido, imeiRepetido, prepararParaLeitura, modeloDoCatalogo, sugerirModeloPeloImei } from './imeiCamera'
 
 describe('IMEI pela câmera', () => {
   it('acha o IMEI válido no que o código de barras leu', () => {
@@ -62,7 +62,7 @@ describe('ConfirmacaoDeLeitura', () => {
     expect(c.ver('356938035643809')).toBeNull()
     expect(c.ver('356938035643809')).toBe('356938035643809')
   })
-  it('número diferente recomeça a conferência', () => {
+  it('número diferente não confirma sozinho', () => {
     const c = new ConfirmacaoDeLeitura()
     expect(c.ver('356938035643809')).toBeNull()
     expect(c.ver('490154203237518')).toBeNull()
@@ -71,3 +71,38 @@ describe('ConfirmacaoDeLeitura', () => {
   })
 })
 
+
+describe('ConfirmacaoDeLeitura em janela', () => {
+  it('aceita o mesmo número duas vezes nas últimas quatro leituras', () => {
+    const c = new ConfirmacaoDeLeitura()
+    expect(c.ver('353317877637349')).toBeNull()
+    expect(c.ver(null)).toBeNull()
+    expect(c.ver('490154203237518')).toBeNull()
+    expect(c.ver('353317877637349')).toBe('353317877637349')
+  })
+  it('esquece leitura antiga (mais de quatro atrás)', () => {
+    const c = new ConfirmacaoDeLeitura()
+    c.ver('353317877637349')
+    c.ver(null)
+    c.ver(null)
+    c.ver(null)
+    c.ver(null)
+    expect(c.ver('353317877637349')).toBeNull()
+  })
+})
+
+describe('prepararParaLeitura', () => {
+  const px = (valores: number[]) => new Uint8ClampedArray(valores.flatMap((v) => [v, v, v, 255]))
+  it('tela escura (modo escuro): número claro vira preto no fundo branco', () => {
+    const p = px([20, 20, 20, 20, 160, 160])
+    prepararParaLeitura(p)
+    expect(p[0]).toBe(255)
+    expect(p[16]).toBe(0)
+  })
+  it('tela clara fica preto no branco sem inverter', () => {
+    const p = px([240, 240, 240, 240, 30, 30])
+    prepararParaLeitura(p)
+    expect(p[0]).toBe(255)
+    expect(p[16]).toBe(0)
+  })
+})

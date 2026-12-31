@@ -68,7 +68,8 @@ export const NOMES_TABELAS: Partial<Record<(typeof TABELAS_BACKUP)[number], stri
 export const ITERACOES_PADRAO = 600_000
 const FORMATO = 'phoneitz-backup'
 export const EXTENSAO = '.phoneitz'
-export const SENHA_MINIMA = 10
+/** A senha do arquivo protegido é escolha de quem usa (pedido do Pedro, 30/12/2026): só não pode ficar vazia. */
+export const SENHA_MINIMA = 1
 
 export interface DadosBackup {
   formato: 'phoneitz-backup-dados'
@@ -133,7 +134,7 @@ async function chaveDaSenha(senha: string, sal: Uint8Array, iteracoes: number, u
 }
 
 export async function criptografar(dados: DadosBackup, senha: string, iteracoes = ITERACOES_PADRAO): Promise<string> {
-  if (senha.length < SENHA_MINIMA) throw new ErroBackup('senha', `A senha do backup precisa ter pelo menos ${SENHA_MINIMA} caracteres.`)
+  if (senha.length < SENHA_MINIMA) throw new ErroBackup('senha', 'Escolha uma senha para o arquivo.')
   const sal = globalThis.crypto.getRandomValues(new Uint8Array(16))
   const iv = globalThis.crypto.getRandomValues(new Uint8Array(12))
   let bytes: Uint8Array = new TextEncoder().encode(JSON.stringify(dados))
