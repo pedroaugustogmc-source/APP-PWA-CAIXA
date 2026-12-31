@@ -25,7 +25,7 @@ import type { ContaReceberInput } from '../hooks/useContasReceber'
 // tipo Mensal, Avulsa ou Parcelada, valor sempre igual ou que muda, e quando avisar.
 
 interface Props {
-  contaInicial?: ContaReceber | null
+  contaInicial?: (Omit<ContaReceber, 'data_vencimento'> & { data_vencimento: string | null }) | null
   /** Valores sugeridos para uma entrada nova (ex.: o que falta receber de uma venda). */
   padrao?: Partial<ContaReceberInput>
   onClose: () => void
@@ -78,6 +78,8 @@ export function ContaReceberFormModal({ contaInicial, padrao, onClose, onSubmit 
   })
   const [valor, setValor] = useState(contaInicial?.valor ?? padrao?.valor ?? 0)
   const [data, setData] = useState(contaInicial?.data_vencimento ?? todayISO())
+  // Sem data (pedido do Pedro, 30/12/2026): só para entrada avulsa.
+  const [semData, setSemData] = useState(!!contaInicial && !contaInicial.data_vencimento)
   const [tipo, setTipo] = useState<TipoEntrada>(tipoInicial)
   const [variavel, setVariavel] = useState(contaInicial?.valor_variavel ?? false)
   const [parcelas, setParcelas] = useState(2)
@@ -107,7 +109,8 @@ export function ContaReceberFormModal({ contaInicial, padrao, onClose, onSubmit 
       setError('Informe um valor maior que zero.')
       return
     }
-    if (!data) {
+    const usarSemData = semData && tipo === 'avulsa' && !eraParcela
+    if (!data && !usarSemData) {
       setError(tipo === 'mensal' ? 'Escolha o primeiro mês.' : 'Escolha a data.')
       return
     }
@@ -153,7 +156,7 @@ export function ContaReceberFormModal({ contaInicial, padrao, onClose, onSubmit 
         ...comum,
         descricao: doQue.trim() || descricaoPadrao(tipo),
         valor,
-        data_vencimento: data,
+        data_vencimento: usarSemData ? null : data,
         recorrente: tipo === 'mensal',
         valor_variavel: tipo === 'mensal' && variavel,
       }
@@ -195,9 +198,27 @@ export function ContaReceberFormModal({ contaInicial, padrao, onClose, onSubmit 
             <CampoReais valor={valor} onValor={setValor} data-campo="valor" />
           </Field>
           <Field label={rotuloData}>
-            <DateInput required value={data} onChange={(e) => setData(e.target.value)} data-campo="data" />
+            {semData && tipo === 'avulsa' && !eraParcela ? (
+              <div className="flex min-h-11 items-center rounded-2xl border border-dashed border-linha-forte bg-vitrine/60 px-3.5 text-[15px] text-suave" data-campo="sem-data">
+                Sem data
+              </div>
+            ) : (
+              <DateInput required value={data} onChange={(e) => setData(e.target.value)} data-campo="data" />
+            )}
           </Field>
         </div>
+
+        {tipo === 'avulsa' && !eraParcela && (
+          <button
+            type="button"
+            aria-pressed={semData}
+            onClick={() => setSemData((v) => !v)}
+            className={`-mt-1 min-h-10 rounded-full border px-4 text-[14px] font-medium transition-colors ${semData ? 'border-grafite bg-grafite text-creme' : 'border-linha-forte bg-papel text-grafite hover:border-grafite'}`}
+            data-botao-sem-data
+          >
+            {semData ? '✓ Sem data' : 'Sem data'}
+          </button>
+        )}
 
         {eraParcela ? (
           <p className="rounded-2xl bg-vitrine px-4 py-3 text-[13.5px] text-grafite" data-aviso-parcela>
@@ -268,8 +289,17 @@ export function ContaReceberFormModal({ contaInicial, padrao, onClose, onSubmit 
 
         {!eraParcela && (
           <div className="rounded-2xl bg-vitrine px-4 py-3.5" data-resumo-entrada>
-            <p className="text-[15px] font-semibold text-grafite">{resumo.titulo}</p>
-            <p className="mt-0.5 text-[14px] leading-relaxed text-suave">{resumo.texto}</p>
+            {semData && tipo === 'avulsa' ? (
+              <>
+                <p className="text-[15px] font-semibold text-grafite">Uma vez só, sem data</p>
+                <p className="mt-0.5 text-[14px] leading-relaxed text-suave">Fica na lista como &quot;Sem data&quot; e soma no total para receber. Não entra na previsão nem nos avisos de atraso. Quando combinar o dia, é só editar.</p>
+              </>
+            ) : (
+              <>
+                <p className="text-[15px] font-semibold text-grafite">{resumo.titulo}</p>
+                <p className="mt-0.5 text-[14px] leading-relaxed text-suave">{resumo.texto}</p>
+              </>
+            )}
           </div>
         )}
 

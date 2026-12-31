@@ -9,7 +9,7 @@ interface Props {
 export function Card({ as: Tag = 'div', className = '', children }: Props) {
   return (
     <Tag
-      className={`rounded-3xl border border-linha bg-papel p-5 ${className}`}
+      className={`rounded-3xl border border-linha bg-papel p-5 shadow-[0_2px_10px_-6px_rgba(44,45,43,0.18)] ${className}`}
     >
       {children}
     </Tag>

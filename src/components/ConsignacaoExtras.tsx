@@ -1,3 +1,4 @@
+import { useAoMudarDados } from '../lib/sincronia'
 import { useCallback, useEffect, useState } from 'react'
 import { enviarFotoConsignacao, ladosFaltando, LADOS_ENTRADA, lerFotosConsignacao, linkAcompanhamento, type FotoConsignacao, type LadoEntrada } from '../lib/consignacaoFotos'
 import { precoContraMercado } from '../lib/saudeEstoque'
@@ -24,6 +25,7 @@ export function ConsignacaoExtras({ c, mediana }: { c: { id: string; loja_id: st
     setFotos(r.fotos)
     setUrls(r.urls)
   }, [c.id])
+  useAoMudarDados(carregar)
   useEffect(() => {
     void carregar()
   }, [carregar])

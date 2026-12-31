@@ -1,3 +1,4 @@
+import { useAoMudarDados } from '../lib/sincronia'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { inputClass } from './Field'
 import { CampoReais } from './CampoReais'
@@ -123,6 +124,7 @@ export function NotaFiscal() {
       setCarregandoHistorico(false)
     }
   }, [])
+  useAoMudarDados(recarregarHistorico)
   useEffect(() => {
     void recarregarHistorico()
   }, [recarregarHistorico])

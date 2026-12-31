@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from './Button'
-import { ConfirmacaoDeLeitura, imeiDoTexto, imeiDoTextoLido } from '../lib/imeiCamera'
+import { ConfirmacaoDeLeitura, imeiDoTexto, imeiDoTextoLido, prepararParaLeitura } from '../lib/imeiCamera'
 
 function mensagemDaCamera(e: unknown): string {
   const nome = e instanceof DOMException ? e.name : e instanceof Error ? e.message : ''
@@ -26,6 +26,17 @@ export default function LeitorImei({ titulo, aoLer, aoFechar }: { titulo: string
   const [dica, setDica] = useState<string | null>(null)
   const [abrindo, setAbrindo] = useState(true)
   const [lendoNumero, setLendoNumero] = useState(false)
+  const [fotografando, setFotografando] = useState(false)
+  const lerFotoRef = useRef<(() => Promise<boolean>) | null>(null)
+
+  async function tirarFoto() {
+    if (!lerFotoRef.current || fotografando) return
+    setFotografando(true)
+    setDica('Lendo a foto…')
+    const achou = await lerFotoRef.current()
+    setFotografando(false)
+    if (!achou) setDica('Não achei um IMEI válido na foto. Chegue mais perto, deixe só o número dentro do retângulo e tente de novo.')
+  }
 
   useEffect(() => {
     let vivo = true
@@ -102,22 +113,57 @@ export default function LeitorImei({ titulo, aoLer, aoFechar }: { titulo: string
         const confirmar = new ConfirmacaoDeLeitura()
         const recorte = document.createElement('canvas')
         const rctx = recorte.getContext('2d', { willReadFrequently: true })
+        // Recorta a faixa do meio (alta/larga), aumenta e, se pedir, deixa preto e branco (tela escura vira clara).
+        const recortar = (alturaPct: number, larguraPct: number, tratar: boolean) => {
+          const w = el.videoWidth
+          const h = el.videoHeight
+          if (!w || !h || !rctx) return false
+          const cw = Math.round(w * larguraPct)
+          const ch = Math.round(h * alturaPct)
+          const escala = Math.min(2, 1600 / cw)
+          recorte.width = Math.round(cw * escala)
+          recorte.height = Math.round(ch * escala)
+          rctx.drawImage(el, Math.round((w - cw) / 2), Math.round((h - ch) / 2), cw, ch, 0, 0, recorte.width, recorte.height)
+          if (tratar) {
+            const dados = rctx.getImageData(0, 0, recorte.width, recorte.height)
+            prepararParaLeitura(dados.data, 'auto')
+            rctx.putImageData(dados, 0, 0)
+          }
+          return true
+        }
+        const JEITOS: [number, number, boolean][] = [
+          [0.34, 0.9, true],
+          [0.34, 0.9, false],
+          [0.6, 0.96, true],
+        ]
+        // Botão "Tirar foto e ler": tenta todos os jeitos na mesma imagem; um IMEI com dígito verificador certo basta.
+        lerFotoRef.current = async () => {
+          try {
+            const { lerTexto } = await import('../lib/leitorTexto')
+            for (const [a, l, t] of [...JEITOS, [0.9, 1, true] as [number, number, boolean]]) {
+              if (!vivo) return true
+              if (!recortar(a, l, t)) continue
+              const imei = imeiDoTextoLido(await lerTexto(recorte))
+              if (imei) {
+                achou(imei)
+                return true
+              }
+            }
+          } catch {
+            /* leitor indisponível */
+          }
+          return false
+        }
         void (async () => {
           if (!rctx) return
           try {
             const { lerTexto } = await import('../lib/leitorTexto')
             if (!vivo) return
             setLendoNumero(true)
+            let vez = 0
             while (vivo) {
-              const w = el.videoWidth
-              const h = el.videoHeight
-              if (w && h) {
-                const cw = Math.round(w * 0.9)
-                const ch = Math.round(h * 0.34)
-                const escala = Math.min(2, 1600 / cw)
-                recorte.width = Math.round(cw * escala)
-                recorte.height = Math.round(ch * escala)
-                rctx.drawImage(el, Math.round((w - cw) / 2), Math.round((h - ch) / 2), cw, ch, 0, 0, recorte.width, recorte.height)
+              const [a, l, t] = JEITOS[vez++ % JEITOS.length]!
+              if (recortar(a, l, t)) {
                 const imei = confirmar.ver(imeiDoTextoLido(await lerTexto(recorte)))
                 if (imei) {
                   achou(imei)
@@ -178,6 +224,11 @@ export default function LeitorImei({ titulo, aoLer, aoFechar }: { titulo: string
           <p className="text-[12.5px] text-creme/60" data-lendo-numero={lendoNumero ? 'sim' : 'nao'}>
             {lendoNumero ? 'Lendo o número e o código de barras…' : 'Lendo o código de barras… (preparando a leitura do número)'}
           </p>
+        )}
+        {!erro && !abrindo && (
+          <Button fullWidth onClick={() => void tirarFoto()} disabled={fotografando} data-leitor-foto>
+            {fotografando ? 'Lendo a foto…' : 'Tirar foto e ler'}
+          </Button>
         )}
         <Button variant="secondary" fullWidth onClick={aoFechar}>
           Digitar o IMEI

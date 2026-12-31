@@ -4,7 +4,7 @@ import { Button } from './Button'
 import { ErrorMessage } from './ErrorMessage'
 import { inputClass } from './Field'
 import { useAuth } from '../hooks/useAuth'
-import { codigoAtivo, comecarCodigo, confirmarCodigo, desligarCodigo, enviarLinkNovaSenha, googleLigado, type CodigoCadastro } from '../lib/contaSegura'
+import { codigoAtivo, comecarCodigo, confirmarCodigo, desligarCodigo, enviarLinkNovaSenha, type CodigoCadastro } from '../lib/contaSegura'
 import { aparelhoTemBiometria, biometriaLigada, desligarBiometria, ligarBiometria } from '../lib/biometria'
 
 function Linha({ titulo, texto, children }: { titulo: string; texto: string; children: React.ReactNode }) {
@@ -30,7 +30,6 @@ export function SegurancaContaCard() {
   const [digitado, setDigitado] = useState('')
   const [temBio, setTemBio] = useState(false)
   const [bioLigada, setBioLigada] = useState(() => biometriaLigada(userId))
-  const [google, setGoogle] = useState<boolean | null>(null)
   const [erro, setErro] = useState<string | null>(null)
   const [aviso, setAviso] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
@@ -38,7 +37,6 @@ export function SegurancaContaCard() {
   useEffect(() => {
     void codigoAtivo().then(setCodigo)
     void aparelhoTemBiometria().then(setTemBio)
-    void googleLigado().then(setGoogle)
   }, [])
 
   function limpar() {
@@ -187,16 +185,6 @@ export function SegurancaContaCard() {
           </Button>
         </Linha>
 
-        <Linha
-          titulo="Entrar com Google"
-          texto={google ? 'Ligado: o botão aparece na tela de entrar.' : 'Ainda não ligado. Precisa de um cadastro no Google Cloud (o Claude guia).'}
-        >
-          <span
-            className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${google ? 'bg-ok/10 text-ok' : 'bg-grafite/5 text-suave'}`}
-          >
-            {google === null ? '…' : google ? 'Ligado' : 'Desligado'}
-          </span>
-        </Linha>
       </div>
       {erro && (
         <div className="mt-3">

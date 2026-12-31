@@ -76,6 +76,26 @@ export function BackupCard() {
   const [conferindo, setConferindo] = useState(false)
   const [erroConferir, setErroConferir] = useState<string | null>(null)
   const [conferido, setConferido] = useState<ResumoBackup | null>(null)
+  const [etapaPdf, setEtapaPdf] = useState<string | null>(null)
+  const [erroPdf, setErroPdf] = useState<string | null>(null)
+  const [prontoPdf, setProntoPdf] = useState<string | null>(null)
+
+  async function fazerBackupPdf() {
+    setErroPdf(null)
+    setProntoPdf(null)
+    try {
+      const dados = await lerDadosDaLoja(supabase, (feitas, total) => setEtapaPdf(`Lendo os registros da loja… ${Math.min(feitas + 1, total)} de ${total}`))
+      setEtapaPdf('Montando o PDF…')
+      const { baixarBackupPdf } = await import('../lib/backupPdf')
+      const nome = await baixarBackupPdf(dados)
+      marcarBackupFeito(new Date(dados.criado_em))
+      setProntoPdf(nome)
+    } catch (er) {
+      setErroPdf(er instanceof ErroBackup ? er.message : 'Não consegui montar o PDF agora. Confira a internet e tente de novo.')
+    } finally {
+      setEtapaPdf(null)
+    }
+  }
 
   useEffect(() => {
     const ver = () => setUltimo(lerUltimoBackup())
@@ -87,7 +107,7 @@ export function BackupCard() {
     e.preventDefault()
     setErro(null)
     setPronto(null)
-    if (senha.length < SENHA_MINIMA) return setErro(`Use uma senha com pelo menos ${SENHA_MINIMA} caracteres (uma frase curta é ótima).`)
+    if (senha.length < SENHA_MINIMA) return setErro('Escolha uma senha para o arquivo.')
     if (senha !== repetir) return setErro('As duas senhas não estão iguais.')
     try {
       const dados = await lerDadosDaLoja(supabase, (feitas, total) => setEtapa(`Lendo os registros da loja… ${Math.min(feitas + 1, total)} de ${total}`))
@@ -130,15 +150,36 @@ export function BackupCard() {
         Backup da loja
       </h3>
       <p className="mt-0.5 text-[13px] leading-relaxed text-suave">
-        Um arquivo com todos os registros da loja (estoque, vendas, contas, clientes, consignados e a Loja), trancado com uma senha que só você sabe. Guarde no Google Drive ou no seu e-mail.
+        Um PDF organizado com todos os registros da loja: estoque, vendas, clientes, gastos, contas, consignados e acessórios. Guarde no Google Drive ou no seu e-mail.
       </p>
       <p className={`mt-2 text-[13px] font-medium ${dias === null || dias >= 7 ? 'text-alerta' : 'text-profit'}`} data-backup-ultimo>
         {ultimo ? `Último backup neste aparelho: ${dataHora(ultimo)}${dias === 0 ? ' (hoje)' : dias === 1 ? ' (ontem)' : ` (há ${dias} dias)`}` : 'Nenhum backup feito neste aparelho ainda.'}
       </p>
 
+      <div className="mt-3 space-y-2">
+        <Button variant="primary" size="sm" disabled={!!etapaPdf} onClick={() => void fazerBackupPdf()} data-backup-pdf>
+          {etapaPdf ? 'Fazendo o backup…' : 'Baixar backup em PDF'}
+        </Button>
+        {etapaPdf && (
+          <p className="text-[13px] font-medium text-grafite" role="status" data-backup-pdf-etapa>
+            {etapaPdf}
+          </p>
+        )}
+        {erroPdf && <ErrorMessage message={erroPdf} />}
+        {prontoPdf && (
+          <p className="text-[13px] font-medium text-profit" data-backup-pdf-pronto>
+            Backup pronto: {prontoPdf}
+          </p>
+        )}
+      </div>
+
+      <div className="mt-5 border-t border-linha pt-4">
+        <p className="text-[14px] font-semibold text-grafite">Arquivo protegido (para restaurar)</p>
+        <p className="mt-0.5 text-[12.5px] leading-relaxed text-suave">O PDF é para ler. Para trazer os dados de volta ao sistema se algo der errado, guarde também este arquivo, trancado com uma senha sua.</p>
+      </div>
       {!aberto ? (
-        <Button variant="primary" size="sm" className="mt-3" onClick={() => setAberto(true)} data-backup-abrir>
-          Fazer backup agora
+        <Button variant="secondary" size="sm" className="mt-3" onClick={() => setAberto(true)} data-backup-abrir>
+          Fazer arquivo protegido
         </Button>
       ) : (
         <form onSubmit={fazerBackup} className="mt-3 space-y-3" data-backup-form>
@@ -151,7 +192,7 @@ export function BackupCard() {
             </Field>
           </div>
           <p className="text-[12.5px] leading-relaxed text-suave">
-            Pelo menos {SENHA_MINIMA} caracteres. Anote em lugar seguro: sem essa senha ninguém abre o arquivo, nem a PhoneItz. Ela não fica guardada em lugar nenhum.
+            A senha é você quem escolhe (quanto maior, mais segura). Anote em lugar seguro: sem essa senha ninguém abre o arquivo, nem a PhoneItz. Ela não fica guardada em lugar nenhum.
           </p>
           {erro && <ErrorMessage message={erro} />}
           {etapa && (
@@ -161,7 +202,7 @@ export function BackupCard() {
           )}
           <div className="flex flex-wrap gap-2">
             <Button type="submit" variant="primary" size="sm" disabled={!!etapa} data-backup-baixar>
-              {etapa ? 'Fazendo o backup…' : 'Baixar backup'}
+              {etapa ? 'Fazendo o arquivo…' : 'Baixar arquivo protegido'}
             </Button>
             <Button type="button" variant="ghost" size="sm" disabled={!!etapa} onClick={() => (setAberto(false), setErro(null), setSenha(''), setRepetir(''))}>
               Fechar

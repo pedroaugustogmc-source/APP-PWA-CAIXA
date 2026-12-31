@@ -12,7 +12,7 @@ import type { ContaPagarInput } from '../hooks/useContasPagar'
 
 interface Props {
   fornecedores: Fornecedor[]
-  contaInicial?: ContaPagar | null
+  contaInicial?: (Omit<ContaPagar, 'data_vencimento'> & { data_vencimento: string | null }) | null
   onClose: () => void
   onSubmit: (input: ContaPagarInput) => Promise<{ error: string | null }>
 }
@@ -24,6 +24,8 @@ export function ContaPagarFormModal({ fornecedores, contaInicial, onClose, onSub
   const [valor, setValor] = useState(contaInicial?.valor ?? 0)
   const [dataVencimento, setDataVencimento] = useState(contaInicial?.data_vencimento ?? todayISO())
   const [recorrente, setRecorrente] = useState(contaInicial?.recorrente ?? false)
+  // Sem data (pedido do Pedro, 30/12/2026): só para conta que não se repete.
+  const [semData, setSemData] = useState(!!contaInicial && !contaInicial.data_vencimento)
   const [observacoes, setObservacoes] = useState(contaInicial?.observacoes ?? '')
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
@@ -38,6 +40,11 @@ export function ContaPagarFormModal({ fornecedores, contaInicial, onClose, onSub
       setError('Informe um valor maior que zero.')
       return
     }
+    const usarSemData = semData && !recorrente
+    if (!usarSemData && !dataVencimento) {
+      setError('Escolha o vencimento ou marque Sem data.')
+      return
+    }
     setSubmitting(true)
     setError(null)
 
@@ -46,7 +53,7 @@ export function ContaPagarFormModal({ fornecedores, contaInicial, onClose, onSub
       descricao: descricao.trim(),
       categoria: categoria.trim() || null,
       valor,
-      data_vencimento: dataVencimento,
+      data_vencimento: usarSemData ? null : dataVencimento,
       recorrente,
       observacoes: observacoes.trim() || null,
     }
@@ -110,9 +117,29 @@ export function ContaPagarFormModal({ fornecedores, contaInicial, onClose, onSub
             />
           </Field>
           <Field label="Vencimento">
-            <DateInput required value={dataVencimento} onChange={(e) => setDataVencimento(e.target.value)} />
+            {semData && !recorrente ? (
+              <div className="flex min-h-11 items-center rounded-2xl border border-dashed border-linha-forte bg-vitrine/60 px-3.5 text-[15px] text-suave" data-campo="sem-data">
+                Sem data
+              </div>
+            ) : (
+              <DateInput required value={dataVencimento} onChange={(e) => setDataVencimento(e.target.value)} />
+            )}
           </Field>
         </div>
+        {!recorrente && (
+          <div>
+            <button
+              type="button"
+              aria-pressed={semData}
+              onClick={() => setSemData((v) => !v)}
+              className={`min-h-10 rounded-full border px-4 text-[14px] font-medium transition-colors ${semData ? 'border-grafite bg-grafite text-creme' : 'border-linha-forte bg-papel text-grafite hover:border-grafite'}`}
+              data-botao-sem-data
+            >
+              {semData ? '✓ Sem data' : 'Sem data'}
+            </button>
+            {semData && <p className="mt-1.5 text-[12.5px] text-suave">Fica na lista como &quot;Sem data&quot; e soma no total a pagar. Não entra no calendário nem nos avisos de atraso.</p>}
+          </div>
+        )}
 
         <TipoRepeticao tipo="pagar" fixa={recorrente} onChange={setRecorrente} />
 

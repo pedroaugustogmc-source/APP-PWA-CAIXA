@@ -7,6 +7,7 @@ import { useAvisos } from '../hooks/useAvisos'
 import { ABAS_JARVIS, interpretarComando, lerAnuncioDoPrint, type Comando } from '../lib/jarvisFala'
 import { responder, type AcaoJarvis, type RespostaJarvis } from '../lib/jarvisRespostas'
 import { lerDadosJarvis } from '../lib/jarvisDados'
+import { perguntarIA } from '../lib/jarvisIA'
 import { executarAcao } from '../lib/jarvisAcoes'
 import { hojeNaLoja } from '../lib/avisosPlataforma'
 import { MASCARA_VALOR, useValoresOcultos } from '../hooks/useValoresOcultos'
@@ -365,6 +366,13 @@ export function Jarvis({ aoFechar, perguntaInicial }: { aoFechar: () => void; pe
         comando = comandoPronto ?? interpretarComando(pergunta, true, ultimoComando())
         const dados = await lerDadosJarvis(avisos.map((a) => ({ titulo: a.titulo, nivel: a.nivel, link: a.link })))
         resposta = responder(comando, dados)
+        // Pergunta livre que os comandos não cobrem: pergunta à IA com os dados da loja (se a função estiver ligada).
+        if (comando.tipo === 'nao_entendi') {
+          setPensando('Pensando na sua pergunta…')
+          const conversa = mensagens.slice(-8).map((m) => ({ de: m.de, texto: m.texto }))
+          const ia = await perguntarIA(pergunta, dados, conversa)
+          if (ia) resposta = { texto: ia }
+        }
       } catch {
         resposta = { texto: 'Não consegui ler os dados da loja agora. Confira a internet e tente de novo.' }
       }
@@ -385,7 +393,7 @@ export function Jarvis({ aoFechar, perguntaInicial }: { aoFechar: () => void; pe
         falarEmVoz(fala, ocultos, () => ouvirConversaRef.current())
       } else if (porVoz && falar) falarEmVoz(resposta.falar ?? resposta.texto, ocultos)
     },
-    [avisos, falar, irPara, ocultos, ultimoComando],
+    [avisos, falar, irPara, mensagens, ocultos, ultimoComando],
   )
 
   const perguntar = useCallback(

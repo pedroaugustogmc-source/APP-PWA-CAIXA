@@ -1,3 +1,4 @@
+import { enderecoPublico } from '../lib/enderecoPublico'
 import { useState } from 'react'
 import { Card, CardLabel } from './Card'
 import { IconShare } from './icons'
@@ -7,7 +8,7 @@ export function CatalogoPublicoLink() {
   const [copiado, setCopiado] = useState(false)
 
   // A loja do cliente mora no mesmo app. ?ref=bio conta de onde veio a visita (Vitrine › números).
-  const link = `${window.location.origin}/loja?ref=bio`
+  const link = `${enderecoPublico()}/loja?ref=bio`
 
   async function copiarLink() {
     if (await copiarTexto(link)) {
