@@ -1,3 +1,4 @@
+import { enderecoPublico } from '../../lib/enderecoPublico'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import QRCode from 'qrcode'
@@ -35,7 +36,7 @@ export function LojaLaudo() {
       .then(async (a) => {
         if (!vivo) return
         if (!a) return setEstado({ tipo: 'sumiu' })
-        const qr = await QRCode.toDataURL(`${window.location.origin}/loja/laudo/${a.slug}`, { margin: 0, width: 220, errorCorrectionLevel: 'M', color: { dark: '#2C2D2B', light: '#FFFFFF' } })
+        const qr = await QRCode.toDataURL(`${enderecoPublico()}/loja/laudo/${a.slug}`, { margin: 0, width: 220, errorCorrectionLevel: 'M', color: { dark: '#2C2D2B', light: '#FFFFFF' } })
         if (!vivo) return
         setEstado({ tipo: 'ok', aparelho: a, qr })
         definirTitulo(`Laudo · ${nomeAparelho(a, a.modelo)}`)
