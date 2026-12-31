@@ -1,3 +1,4 @@
+import { enderecoPublico } from '../../lib/enderecoPublico'
 import { Link } from 'react-router-dom'
 import { useVitrine } from '../../hooks/useVitrine'
 import { avisosDeDesfecho, avisosNaTela } from '../../lib/avisosChegaram'
@@ -8,7 +9,7 @@ export function AvisosClientesCard() {
   const v = useVitrine(true, true)
   const p = v.painel
   if (!p) return null
-  const chegaram = avisosNaTela(p.avisos, p.aparelhos, (s) => p.modelos.get(s)?.linha, window.location.origin).filter((a) => a.chegou).length
+  const chegaram = avisosNaTela(p.avisos, p.aparelhos, (s) => p.modelos.get(s)?.linha, enderecoPublico()).filter((a) => a.chegou).length
   const desfechos = avisosDeDesfecho(p.avisos, p.aparelhos, (s) => p.modelos.get(s)?.linha, (s) => p.modelos.get(s)?.nome ?? s, rotuloCapacidade).length
   if (chegaram === 0 && desfechos === 0) return null
   const partes = [
