@@ -933,7 +933,7 @@ export type Database = {
           categoria: string | null
           created_at: string
           data_pagamento: string | null
-          data_vencimento: string
+          data_vencimento: string | null
           descricao: string
           fornecedor_id: string | null
           id: string
@@ -960,7 +960,7 @@ export type Database = {
           categoria?: string | null
           created_at?: string
           data_pagamento?: string | null
-          data_vencimento: string
+          data_vencimento: string | null
           descricao: string
           fornecedor_id?: string | null
           id?: string
@@ -987,7 +987,7 @@ export type Database = {
           categoria?: string | null
           created_at?: string
           data_pagamento?: string | null
-          data_vencimento?: string
+          data_vencimento?: string | null
           descricao?: string
           fornecedor_id?: string | null
           id?: string
@@ -1039,7 +1039,7 @@ export type Database = {
           cliente_nome: string | null
           created_at: string
           data_recebimento: string | null
-          data_vencimento: string
+          data_vencimento: string | null
           descricao: string
           id: string
           loja_id: string
@@ -1061,7 +1061,7 @@ export type Database = {
           cliente_nome?: string | null
           created_at?: string
           data_recebimento?: string | null
-          data_vencimento: string
+          data_vencimento: string | null
           descricao: string
           id?: string
           loja_id?: string
@@ -1083,7 +1083,7 @@ export type Database = {
           cliente_nome?: string | null
           created_at?: string
           data_recebimento?: string | null
-          data_vencimento?: string
+          data_vencimento?: string | null
           descricao?: string
           id?: string
           loja_id?: string
