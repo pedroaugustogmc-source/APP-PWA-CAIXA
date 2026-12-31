@@ -1,3 +1,4 @@
+import { enderecoPublico } from '../lib/enderecoPublico'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { LoadingSpinner } from '../components/LoadingSpinner'
@@ -129,7 +130,7 @@ export function VitrinePage() {
   const lucroMinimo = v.privado?.lucro_minimo_centavos ?? 25_000
   const aparelhos = p?.aparelhos ?? []
   const avisosPendentes = (p?.avisos ?? []).filter((a) => !a.avisado_em)
-  const avisos = p ? avisosNaTela(avisosPendentes, p.aparelhos, (slug) => p.modelos.get(slug)?.linha, window.location.origin) : []
+  const avisos = p ? avisosNaTela(avisosPendentes, p.aparelhos, (slug) => p.modelos.get(slug)?.linha, enderecoPublico()) : []
   const avisosQueChegaram = avisos.filter((x) => x.chegou)
   const desfechos = p
     ? avisosDeDesfecho(p.avisos, p.aparelhos, (slug) => p.modelos.get(slug)?.linha, nomeModelo, rotuloCapacidade)
@@ -208,7 +209,7 @@ export function VitrinePage() {
     <div className="space-y-6">
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-slate-900">Loja</h2>
+        <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-grafite">Loja</h2>
         <div className="flex flex-wrap gap-2">
           <Link
             to="/estoque/vitrine/nota-fiscal"

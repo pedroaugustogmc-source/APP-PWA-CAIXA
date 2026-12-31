@@ -152,7 +152,7 @@ export function VitrineAjustesPage() {
   return (
     <div className="space-y-4 pb-24">
       <Voltar />
-      <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-slate-900">Configurações</h2>
+      <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-grafite">Configurações</h2>
 
       <Card>
         <CardLabel>A loja</CardLabel>

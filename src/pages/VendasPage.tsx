@@ -1,3 +1,4 @@
+import { useAoMudarDados } from '../lib/sincronia'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useAparelhos } from '../hooks/useAparelhos'
 import { FilaEntregas } from '../components/vendas/FilaEntregas'
@@ -48,6 +49,17 @@ function agruparPorMes(vendas: VendaCompleta[]): GrupoMes[] {
   }))
 }
 
+const CHAVE_MESES = 'phoneitz-vendas-meses'
+
+function lerMesesAbertos(): Record<string, boolean> {
+  try {
+    const v: unknown = JSON.parse(localStorage.getItem(CHAVE_MESES) ?? '{}')
+    return v && typeof v === 'object' ? (v as Record<string, boolean>) : {}
+  } catch {
+    return {}
+  }
+}
+
 export function VendasPage() {
   const { vendas, devolvidas, loading, error, cancelarVenda, devolverVenda } = useVendas()
   const { aparelhos } = useAparelhos()
@@ -59,11 +71,24 @@ export function VendasPage() {
     setExtras(e)
     setFotos(f)
   }, [])
+  useAoMudarDados(carregarPosVenda)
   useEffect(() => {
     void carregarPosVenda()
   }, [carregarPosVenda, vendas.length])
   const navigate = useNavigate()
   const grupos = useMemo(() => agruparPorMes(vendas), [vendas])
+  // Cada mês abre e fecha na setinha. Sem escolha salva, só o mês mais recente fica aberto.
+  const [meses, setMeses] = useState<Record<string, boolean>>(lerMesesAbertos)
+  const alternarMes = (chave: string, abrir: boolean) =>
+    setMeses((atual) => {
+      const novo = { ...atual, [chave]: abrir }
+      try {
+        localStorage.setItem(CHAVE_MESES, JSON.stringify(novo))
+      } catch {
+        // sem armazenamento, a escolha vale só enquanto a tela estiver aberta
+      }
+      return novo
+    })
   const [dono, setDono] = useState(false)
   // Avaliação no Google: com o link salvo, todos veem o botão; sem link, só o dono (para ir colocar em Ajustes).
   const { config } = useConfiguracoes()
@@ -90,7 +115,7 @@ export function VendasPage() {
     <div className="space-y-5">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-slate-900">Vendas</h2>
+          <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-grafite">Vendas</h2>
           {!loading && vendas.length > 0 && (
             <p className="mt-1 text-[14px] text-suave">
               {vendas.length} {vendas.length === 1 ? 'venda registrada' : 'vendas registradas'}
@@ -122,16 +147,33 @@ export function VendasPage() {
         </div>
       )}
 
-      {grupos.map((g) => (
+      {grupos.map((g, i) => {
+        // Venda escolhida pela busca abre o mês dela mesmo que esteja fechado.
+        const aberto = g.vendas.some((v) => v.id === destacada) || (meses[g.chave] ?? i === 0)
+        return (
         <section key={g.chave} aria-labelledby={`mes-${g.chave}`} className="space-y-2.5">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 px-1">
-            <h3 id={`mes-${g.chave}`} className="text-[13px] font-semibold uppercase tracking-[0.06em] text-suave">
-              {g.titulo} ({g.vendas.length})
-            </h3>
-            <p className="text-[13px] tabular-nums text-suave">
-              {formatBRL(g.total)} · lucro <span className={g.lucro < 0 ? 'font-medium text-loss' : 'font-medium text-profit'}>{formatBRL(g.lucro)}</span>
-            </p>
-          </div>
+          <h3 id={`mes-${g.chave}`}>
+            <button
+              type="button"
+              aria-expanded={aberto}
+              onClick={() => alternarMes(g.chave, !aberto)}
+              className="flex w-full items-center gap-3 rounded-2xl border border-linha bg-papel px-4 py-3 text-left transition-colors hover:border-linha-forte"
+              data-mes={g.chave}
+            >
+              <span className="min-w-0 flex-1">
+                <span className="block text-[13px] font-semibold uppercase tracking-[0.06em] text-grafite">
+                  {g.titulo} ({g.vendas.length})
+                </span>
+                <span className="mt-0.5 block text-[13px] tabular-nums text-suave">
+                  {formatBRL(g.total)} · lucro <span className={g.lucro < 0 ? 'font-medium text-loss' : 'font-medium text-profit'}>{formatBRL(g.lucro)}</span>
+                </span>
+              </span>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true" className={`h-5 w-5 shrink-0 text-suave transition-transform ${aberto ? 'rotate-180' : ''}`}>
+                <path d="m6 9 6 6 6-6" strokeLinecap="round" strokeLinejoin="round" />
+              </svg>
+            </button>
+          </h3>
+          {aberto && (
           <ul className="space-y-2.5">
             {g.vendas.map((venda) => (
               <VendaResumoCard
@@ -149,8 +191,10 @@ export function VendasPage() {
               />
             ))}
           </ul>
+          )}
         </section>
-      ))}
+        )
+      })}
 
       {devolvidas.length > 0 && (
         <details id="devolvidas" className="scroll-mt-24 rounded-3xl border border-linha bg-papel px-5 py-4" data-vendas-devolvidas={devolvidas.length}>

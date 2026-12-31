@@ -104,7 +104,7 @@ export function AvisosPage() {
     <div className="space-y-5">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-slate-900">Avisos</h2>
+          <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-grafite">Avisos</h2>
           <p className="mt-1 text-[14px] text-suave">
             {s.carregando
               ? 'O que pede sua atenção agora, separado por área.'

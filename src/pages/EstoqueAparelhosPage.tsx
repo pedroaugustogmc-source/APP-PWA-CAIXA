@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useAparelhos } from '../hooks/useAparelhos'
 import { useCategorias } from '../hooks/useCategorias'
 import { useFornecedores } from '../hooks/useFornecedores'
@@ -152,11 +152,8 @@ export function EstoqueAparelhosPage({ aba = 'todos' }: { aba?: 'todos' | 'lacra
       <EstoqueSubNav />
 
       <div className="mb-4 flex items-center justify-between gap-2">
-        <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-slate-900">{soLacrados ? 'Lacrados' : soSeminovos ? 'Seminovos' : 'Aparelhos'}</h2>
+        <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-grafite">{soLacrados ? 'Lacrados' : soSeminovos ? 'Seminovos' : 'Aparelhos'}</h2>
         <div className="flex gap-2">
-          <Link to="/estoque/aparelhos/lote" className="inline-flex min-h-9 items-center rounded-full border border-linha-forte bg-papel px-3 text-[13px] font-medium text-grafite hover:border-grafite" data-cadastro-lote>
-            Vários por print
-          </Link>
           <Button variant="primary" size="sm" onClick={() => setShowForm(true)}>
             <IconPlus className="h-3.5 w-3.5" /> Novo
           </Button>

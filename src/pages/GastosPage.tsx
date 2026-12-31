@@ -1,3 +1,4 @@
+import { useAoMudarDados } from '../lib/sincronia'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Navigate, useSearchParams } from 'react-router-dom'
 import { FinanceiroSubNav } from '../components/FinanceiroSubNav'
@@ -21,7 +22,7 @@ import { somarDias } from '../lib/previsaoCaixa'
 import { CATEGORIAS_GASTO, categoriaDoGasto, chaveMes, gastosDoMes, mesAnterior, mesDe, mesmoMes, mesSeguinte, nomeMes, resumoGastos, rotuloForma, type CategoriaGasto, type LinhaCategoria, type MesRef } from '../lib/gastos'
 import { anexarComprovante, cancelarGasto, cancelarParcelasRestantes, editarGasto, lancarGastoPlanejado, lerGastos, linkComprovante, marcarFixoRevisado, nomesUsados, pagarCobranca, pararFixo, salvarCartaoLoja, salvarOrcamento, salvarOrcamentos, type DadosGastos } from '../lib/gastosApi'
 import { anuncioPorVenda, faltaDoParcelado, fixosParaRevisar, gastosQueDispararam, lucroRealPorVenda, ondeMaisGasta, orcamentoSugerido, proximasCobrancas, semComprovante, ultimos12Meses, type CartaoLoja } from '../lib/gastosPlano'
-import { CartaoEFechamento, GastosDisparados, Grafico12Meses, LucroRealPorIphone, OndeMaisGasta, ProximasCobrancas, RevisaoDosFixos } from '../components/gastos/GastosExtras'
+import { CartaoEFechamento, GastosDisparados, Grafico12Meses, OndeMaisGasta, ProximasCobrancas, RevisaoDosFixos } from '../components/gastos/GastosExtras'
 import { margemDaVenda } from '../lib/dashboard'
 import type { ContaPagar } from '../types/domain'
 
@@ -61,6 +62,7 @@ export function GastosPage() {
       setDados(r.dados)
     }
   }, [])
+  useAoMudarDados(carregar)
 
   useEffect(() => {
     let vivo = true
@@ -372,7 +374,6 @@ export function GastosPage() {
 
           {extras && <OndeMaisGasta linhas={extras.onde} total={resumo.total} moeda={moeda} />}
           {extras && <Grafico12Meses barras={extras.barras} mes={mes} moeda={moeda} onEscolher={(m) => !(m.ano > atual.ano || (m.ano === atual.ano && m.mes > atual.mes)) && setMes(m)} />}
-          {extras && <LucroRealPorIphone linhas={extras.lucroReal} moeda={moeda} />}
 
           </>)}
 

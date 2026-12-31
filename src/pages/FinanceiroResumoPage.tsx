@@ -19,6 +19,10 @@ import { useContasPagar } from '../hooks/useContasPagar'
 import { useContasReceber } from '../hooks/useContasReceber'
 import { useConfiguracoes } from '../hooks/useConfiguracoes'
 import { useRetiradas } from '../hooks/useRetiradas'
+import { useValoresOcultos } from '../hooks/useValoresOcultos'
+import { LucroRealPorIphone } from '../components/gastos/GastosExtras'
+import { lucroRealPorVenda } from '../lib/gastosPlano'
+import { gastosDoMes, mesDe } from '../lib/gastos'
 import { margemDaVenda, periodoMesAtual, vendasNoPeriodo } from '../lib/dashboard'
 import type { Configuracoes } from '../types/domain'
 import { formatBRL, formatDate, formatDias } from '../lib/format'
@@ -43,12 +47,26 @@ export function FinanceiroResumoPage() {
   const hoje = hojeNoBrasil()
   const [mesInicio, setMesInicio] = useState(periodoMesAtual(hoje).inicio)
   const periodo = periodoMesAtual(mesInicio)
+  const { moeda } = useValoresOcultos()
   const ehMesAtual = periodo.inicio === periodoMesAtual(hoje).inicio
   const ateHoje = ehMesAtual ? hoje : periodo.fim
 
   const { vendas, loading: l1 } = useVendas()
   const { aparelhos, loading: l2 } = useAparelhos()
   const { contas: contasPagar, loading: l3 } = useContasPagar()
+  const lucroReal = useMemo(() => {
+    const gastos = gastosDoMes(contasPagar, mesDe(periodo.inicio)).reduce((t, g) => t + Number(g.valor), 0)
+    return lucroRealPorVenda(
+      vendasNoPeriodo(vendas, periodo).map((v) => ({
+        id: v.id,
+        titulo: [v.itens.map((i) => i.aparelho?.nome || i.acessorio?.nome).filter(Boolean).join(', ') || 'Venda', v.cliente_nome].filter(Boolean).join(' · '),
+        data: v.data_venda,
+        lucro: margemDaVenda(v).toNumber(),
+      })),
+      Math.round(gastos * 100) / 100,
+    )
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [contasPagar, vendas, periodo.inicio])
   const { contas: contasReceber, loading: l4 } = useContasReceber()
   const { config: configBruta, salvar, loading: l5 } = useConfiguracoes(true)
   const config = configBruta as Partial<Configuracoes>
@@ -209,6 +227,9 @@ export function FinanceiroResumoPage() {
             )}
             <p className="mt-3 text-[12.5px] text-suave">Retirada pessoal não é despesa: sai do caixa, não do lucro.</p>
           </Secao>
+
+          {/* Lucro real por iPhone (pedido do Pedro, 30/12/2026): fica no Resumo, não em Gastos. */}
+          <LucroRealPorIphone linhas={lucroReal} moeda={moeda} />
 
           {/* Seu salário (pedido do Pedro, 30/12/2026): a plataforma diz quanto ele deve tirar por mês para a loja
               continuar saudável e reinvestindo. Substitui a antiga divisão com bezerros. */}

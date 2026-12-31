@@ -49,7 +49,7 @@ export function VitrineNumerosPage() {
         ← Loja
       </Link>
       <div>
-        <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-slate-900">Números da loja</h2>
+        <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-grafite">Números da loja</h2>
         <p className="mt-1 text-[14px] text-suave">Quem entrou na loja, de onde veio e quem chamou no WhatsApp.</p>
         {v.dono && (
           <Link to="/vendas/origem" className="mt-1 inline-block text-[13.5px] font-medium text-terracota underline underline-offset-2" data-link-origem>

@@ -3,6 +3,7 @@ import { useAparelhos } from '../hooks/useAparelhos'
 import { EstoqueSubNav } from '../components/EstoqueSubNav'
 import { LoadingSpinner } from '../components/LoadingSpinner'
 import { BotaoLerImei } from '../components/BotaoLerImei'
+import { RestricaoImei } from '../components/RestricaoImei'
 import { imeiValido } from '../lib/integracoes'
 import { inventario } from '../lib/saudeEstoque'
 
@@ -26,6 +27,7 @@ export function InventarioPage() {
   const [lidos, setLidos] = useState<string[]>(lerGuardado)
   const [digitado, setDigitado] = useState('')
   const [aviso, setAviso] = useState<{ tipo: 'ok' | 'erro' | 'repetido'; texto: string } | null>(null)
+  const [ultimo, setUltimo] = useState<{ imei: string; aparelhoId: string | null } | null>(null)
 
   useEffect(() => {
     try {
@@ -41,9 +43,10 @@ export function InventarioPage() {
   function registrar(imeiBruto: string) {
     const imei = imeiBruto.replace(/\D/g, '')
     if (!imeiValido(imei)) return setAviso({ tipo: 'erro', texto: 'IMEI inválido: confira os 15 números.' })
+    const a = aparelhos.find((x) => x.imei === imei || x.imei2 === imei)
+    setUltimo({ imei, aparelhoId: a?.id ?? null })
     if (lidos.includes(imei)) return setAviso({ tipo: 'repetido', texto: 'Esse IMEI já foi lido.' })
     setLidos((l) => [imei, ...l])
-    const a = aparelhos.find((x) => x.imei === imei || x.imei2 === imei)
     const naLoja = a && (a.status === 'em_estoque' || a.status === 'reservado')
     setAviso(naLoja ? { tipo: 'ok', texto: `Conferido: ${a!.nome}` } : { tipo: 'erro', texto: a ? `${a.nome} não devia estar aqui (está como ${a.status.replace(/_/g, ' ')})` : 'Esse IMEI não está no estoque' })
   }
@@ -60,7 +63,7 @@ export function InventarioPage() {
       <EstoqueSubNav />
       <div>
         <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-grafite">Inventário</h2>
-        <p className="mt-0.5 text-[13.5px] leading-snug text-suave">Leia o IMEI de cada aparelho que está com você (código de barras da caixa ou o número na tela Sobre). O app confere com o estoque na hora.</p>
+        <p className="mt-0.5 text-[13.5px] leading-snug text-suave">Leia o IMEI de cada aparelho que está com você (código de barras da caixa ou o número na tela Sobre). O app confere com o estoque e mostra a restrição na hora.</p>
       </div>
 
       <section className="rounded-3xl border border-linha bg-papel p-4 sm:p-5" data-inventario>
@@ -69,7 +72,7 @@ export function InventarioPage() {
             {r.conferidos.length} de {totalNaLoja} conferidos
           </p>
           {lidos.length > 0 && (
-            <button type="button" onClick={() => (setLidos([]), setAviso(null))} className="text-[13px] font-medium text-suave underline underline-offset-2" data-inventario-recomecar>
+            <button type="button" onClick={() => (setLidos([]), setAviso(null), setUltimo(null))} className="text-[13px] font-medium text-suave underline underline-offset-2" data-inventario-recomecar>
               Começar de novo
             </button>
           )}
@@ -98,6 +101,7 @@ export function InventarioPage() {
             {aviso.texto}
           </p>
         )}
+        {ultimo && <RestricaoImei key={ultimo.imei} imei={ultimo.imei} aparelhoId={ultimo.aparelhoId} />}
       </section>
 
       {r.sobrando.length > 0 && (

@@ -4,6 +4,7 @@ import { FinanceiroSubNav } from '../components/FinanceiroSubNav'
 import { CampoReais } from '../components/CampoReais'
 import { LoadingSpinner } from '../components/LoadingSpinner'
 import OQueComprarPage from './OQueComprarPage'
+import { PrecosMercadoCard } from '../components/PrecosMercadoCard'
 import { souDonoDaLoja } from '../lib/donoDaLoja'
 import { lerDadosJarvis } from '../lib/jarvisDados'
 import { entradaComprar, previsao } from '../lib/jarvisRespostas'
@@ -89,6 +90,13 @@ export default function InvestimentosLojaPage() {
       {dono && (
         <section id="comprar" className="scroll-mt-24">
           <OQueComprarPage embutido />
+        </section>
+      )}
+
+      {/* Preços de mercado de Imperatriz (pedido do Pedro, 30/12/2026): atualizados toda semana pela Tabela Semanal. */}
+      {dono && (
+        <section className="scroll-mt-24" data-investimentos-precos>
+          <PrecosMercadoCard />
         </section>
       )}
 

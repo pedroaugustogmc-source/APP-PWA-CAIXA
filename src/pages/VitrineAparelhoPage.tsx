@@ -202,7 +202,7 @@ export function VitrineAparelhoPage() {
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold text-slate-500">{a.codigo}</p>
-          <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-slate-900">
+          <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-grafite">
             {nomeModelo} {rotuloCapacidade(f.capacidade_gb)} {f.cor}
           </h2>
           {estoque && <p className="text-xs text-slate-500">No estoque: {estoque.nome}</p>}
@@ -1010,16 +1010,17 @@ function Formulario({
             type="button"
             disabled={ocupado}
             onClick={async () => {
-              if (!confirm('Tirar este aparelho da loja e mandar para a lixeira? Ele continua no estoque e dá para restaurar por 30 dias.')) return
+              const vendido = a.status === 'vendido'
+              if (!confirm(vendido ? 'Tirar este aparelho da lista de vendidos da loja? A venda e o estoque não mudam, e dá para restaurar pela lixeira.' : 'Tirar este aparelho da loja e mandar para a lixeira? Ele continua no estoque e dá para restaurar por 30 dias.')) return
               setOcupado(true)
-              const r = await mandarParaLixeira(a.id)
+              const r = await mandarParaLixeira(a.id, vendido)
               setOcupado(false)
               if (r.erro) setMsg({ tipo: 'erro', texto: r.erro })
               else navigate('/estoque/vitrine')
             }}
             className="mt-1 w-full py-2 text-center text-[13.5px] font-medium text-alerta underline underline-offset-4 disabled:opacity-50"
           >
-            Mandar para a lixeira
+            {a.status === 'vendido' ? 'Tirar dos vendidos da loja' : 'Mandar para a lixeira'}
           </button>
         </div>
       </div>

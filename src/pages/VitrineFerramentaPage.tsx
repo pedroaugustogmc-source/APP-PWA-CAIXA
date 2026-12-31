@@ -43,7 +43,7 @@ export function VitrineFerramentaPage({ ferramenta }: { ferramenta: FerramentaLo
         ← Loja
       </Link>
       <div>
-        <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-slate-900">{f.titulo}</h2>
+        <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-grafite">{f.titulo}</h2>
         <p className="mt-1 text-[14px] text-suave">{f.descricao}.</p>
       </div>
       <Card as="section">

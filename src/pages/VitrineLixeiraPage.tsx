@@ -1,3 +1,4 @@
+import { useAoMudarDados } from '../lib/sincronia'
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { LoadingSpinner } from '../components/LoadingSpinner'
@@ -21,6 +22,7 @@ export function VitrineLixeiraPage() {
     setItens(r.itens)
     setErro(r.erro)
   }, [v.lojaId])
+  useAoMudarDados(carregar)
 
   useEffect(() => {
     void carregar()
@@ -30,7 +32,7 @@ export function VitrineLixeiraPage() {
     setOcupado(i.aparelho.id)
     setErro(null)
     setOk(null)
-    const r = await restaurarDaLixeira(i.aparelho.id)
+    const r = await restaurarDaLixeira(i.aparelho.id, i.aparelho.status === 'vendido')
     setOcupado(null)
     if (r.erro) return setErro(r.erro)
     setOk(`${i.aparelho.codigo} voltou para a loja como rascunho.`)
@@ -44,7 +46,7 @@ export function VitrineLixeiraPage() {
       <Link to="/estoque/vitrine" className="-ml-1 inline-flex min-h-11 items-center rounded-2xl px-1 text-[17px] font-semibold text-slate-700 hover:text-slate-900">
         ← Loja
       </Link>
-      <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-slate-900">Lixeira</h2>
+      <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-grafite">Lixeira</h2>
       <p className="text-[14px] text-suave">{`O que foi tirado da loja fica aqui por ${DIAS_NA_LIXEIRA} dias. O aparelho continua no estoque; só sai da loja.`}</p>
       {erro && <ErrorMessage message={erro} />}
       {ok && (

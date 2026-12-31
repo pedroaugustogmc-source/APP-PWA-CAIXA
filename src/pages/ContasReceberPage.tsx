@@ -17,7 +17,7 @@ import { ErrorMessage } from '../components/ErrorMessage'
 import { IconPlus, IconTrash } from '../components/icons'
 
 export function ContasReceberPage() {
-  const { contas, loading, error, criar, editar, marcarRecebida, reabrir, cancelar, remover } = useContasReceber()
+  const { contas, semData, loading, error, criar, editar, marcarRecebida, reabrir, cancelar, remover } = useContasReceber()
   const [mostrarCanceladas, setMostrarCanceladas] = useState(false)
   const [filtroTipo, setFiltroTipo] = useState<'todas' | 'fixas' | 'avulsas'>('todas')
   const [showForm, setShowForm] = useState(false)
@@ -28,8 +28,11 @@ export function ContasReceberPage() {
 
   const resumo = resumoContas(contas)
   const fixas = totalFixasPorMes(contas)
-  const visiveis = contas.filter((c) => (mostrarCanceladas ? true : c.status !== 'cancelada')).filter((c) => (filtroTipo === 'todas' ? true : filtroTipo === 'fixas' ? !!c.recorrente : !c.recorrente))
-  const editando = contas.find((c) => c.id === editandoId) ?? null
+  // Sem data (0063): no fim da lista e somando no total pendente.
+  const semDataPendente = semData.filter((c) => c.status === 'pendente').reduce((t, c) => t + Number(c.valor), 0)
+  const todas = [...contas, ...semData] as (Omit<(typeof contas)[number], 'data_vencimento'> & { data_vencimento: string | null })[]
+  const visiveis = todas.filter((c) => (mostrarCanceladas ? true : c.status !== 'cancelada')).filter((c) => (filtroTipo === 'todas' ? true : filtroTipo === 'fixas' ? !!c.recorrente : !c.recorrente))
+  const editando = todas.find((c) => c.id === editandoId) ?? null
 
   function fechar() {
     setShowForm(false)
@@ -55,7 +58,8 @@ export function ContasReceberPage() {
       <div className="mb-4 grid grid-cols-2 gap-3">
         <Card>
           <p className="text-xs font-medium text-slate-500">Total pendente</p>
-          <p className="mt-1 text-xl font-bold tabular-nums text-slate-900">{formatBRL(resumo.totalPendente)}</p>
+          <p className="mt-1 text-xl font-bold tabular-nums text-slate-900">{formatBRL(resumo.totalPendente.plus(semDataPendente))}</p>
+          {semDataPendente > 0 && <p className="mt-0.5 text-[12px] text-suave">{formatBRL(semDataPendente)} sem data</p>}
         </Card>
         <Card>
           <p className="text-xs font-medium text-slate-500">Atrasado ({resumo.quantidadeAtrasada})</p>
@@ -128,7 +132,7 @@ export function ContasReceberPage() {
                 </p>
                 <p className="text-xs text-slate-500">
                   {conta.cliente_nome ? `${conta.cliente_nome} · ` : ''}
-                  Vence {formatDate(conta.data_vencimento)}
+                  {conta.data_vencimento ? `Vence ${formatDate(conta.data_vencimento)}` : 'Sem data'}
                   {conta.data_recebimento ? ` · recebido em ${formatDate(conta.data_recebimento)}` : ''}
                 </p>
               </div>

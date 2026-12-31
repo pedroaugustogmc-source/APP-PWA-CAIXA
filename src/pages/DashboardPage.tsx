@@ -93,7 +93,7 @@ export function DashboardPage() {
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-slate-900">Início</h2>
+        <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-grafite">Início</h2>
         <BotaoOlho />
       </div>
 

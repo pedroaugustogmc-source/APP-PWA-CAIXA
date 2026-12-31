@@ -9,7 +9,9 @@ import { CatalogoPublicoLink } from '../components/CatalogoPublicoLink'
 import { LoadingSpinner } from '../components/LoadingSpinner'
 import { SegurancaContaCard } from '../components/SegurancaContaCard'
 import { AparenciaCard } from '../components/AparenciaCard'
+import { ModoTelaCard } from '../components/ModoTelaCard'
 import { BackupCard } from '../components/BackupCard'
+import { ContatosLojaCard } from '../components/ContatosLojaCard'
 import { IdentidadeVisualCard } from '../components/IdentidadeVisualCard'
 
 export function ConfiguracoesPage() {
@@ -26,9 +28,11 @@ export function ConfiguracoesPage() {
 
   return (
     <div className="space-y-5">
-      <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-slate-900">Ajustes</h2>
+      <h2 className="text-[22px] font-semibold tracking-[-0.01em] text-grafite">Ajustes</h2>
       <IdentidadeVisualCard />
+      <ModoTelaCard />
       <AparenciaCard />
+      {souDono && <ContatosLojaCard />}
       <InstalarAppCard />
       <SegurancaContaCard />
       {souDono && <AjustesForm />}
