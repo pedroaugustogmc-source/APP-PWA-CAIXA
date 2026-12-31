@@ -182,3 +182,9 @@ body {
 .sem-barra::-webkit-scrollbar {
   display: none;
 }
+
+/* Acabamento igual em todas as telas: títulos equilibrados, números alinhados e seleção na cor da marca. */
+h1, h2, h3 { text-wrap: balance; }
+p { text-wrap: pretty; }
+body { font-variant-numeric: tabular-nums; }
+::selection { background: color-mix(in srgb, var(--color-terracota) 24%, transparent); }
