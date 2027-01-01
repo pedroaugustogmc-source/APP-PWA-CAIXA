@@ -367,9 +367,14 @@ function Fotos({
 
   // Fotos padronizadas (25/12/2026): toda foto passa pelo editor (corte 4:5, luz e brilho) antes de subir.
   const [paraPadronizar, setParaPadronizar] = useState<File[] | null>(null)
+  // Fotos que não subiram (internet caiu, por exemplo): ficam guardadas, já enquadradas, para tentar de novo.
+  const [faltaram, setFaltaram] = useState<FotoAjustada[]>([])
+  const [aviso, setAviso] = useState<string | null>(null)
   function adicionar(arquivos: FileList | null) {
     if (!arquivos?.length) return
     setErro(null)
+    setFaltaram([])
+    setAviso(arquivos.length > 12 ? `Você escolheu ${arquivos.length} fotos. Vão 12 por vez; depois escolha as outras.` : null)
     setParaPadronizar([...arquivos].slice(0, 12))
     if (entrada.current) entrada.current.value = ''
   }
@@ -377,15 +382,23 @@ function Fotos({
   async function enviarPadronizadas(lista: FotoAjustada[]) {
     setParaPadronizar(null)
     if (!lista.length) return
+    setErro(null)
+    setFaltaram([])
     let proxima = fotos.length ? Math.max(...fotos.map((x) => x.ordem)) + 1 : 0
-    for (const [i, { arquivo: arq, ajuste }] of lista.entries()) {
+    const falhas: FotoAjustada[] = []
+    const motivos: string[] = []
+    for (const [i, item] of lista.entries()) {
       setProgresso(`Preparando e enviando ${i + 1} de ${lista.length}…`)
-      const r = await enviarFoto(aparelho, arq, proxima++, marca, ajuste)
+      let r = await enviarFoto(aparelho, item.arquivo, proxima, marca, item.ajuste)
+      // Falha de envio costuma ser a internet oscilando: tenta mais uma vez antes de desistir desta foto.
+      if (r.erro?.startsWith('A foto não subiu')) r = await enviarFoto(aparelho, item.arquivo, proxima, marca, item.ajuste)
       if (r.erro) {
-        setErro(`Foto ${i + 1}: ${r.erro}`)
-        break
-      }
+        falhas.push(item)
+        motivos.push(`Foto ${i + 1}: ${r.erro}`)
+      } else proxima++
     }
+    setFaltaram(falhas)
+    if (motivos.length) setErro(motivos.join(' '))
     setProgresso(null)
     if (entrada.current) entrada.current.value = ''
     await aoMudar()
@@ -452,6 +465,12 @@ function Fotos({
         onChange={(e) => adicionar(e.target.files)}
       />
       {erro && <ErrorMessage message={erro} />}
+      {aviso && <p className="text-xs text-slate-500">{aviso}</p>}
+      {faltaram.length > 0 && !ocupado && (
+        <Button fullWidth onClick={() => void enviarPadronizadas(faltaram)} className="mt-2" data-foto-tentar>
+          Tentar de novo {faltaram.length === 1 ? 'a foto que faltou' : `as ${faltaram.length} fotos que faltaram`}
+        </Button>
+      )}
       <Button fullWidth disabled={ocupado} onClick={() => entrada.current?.click()} className="mt-2">
         {progresso ?? 'Adicionar fotos'}
       </Button>
