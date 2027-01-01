@@ -152,6 +152,7 @@ export function LojaInicio() {
       ) : (
         <Suspense fallback={<div className="min-h-[60vh]" aria-busy="true" />}>
           <Catalogo
+            mostrarVendidos={config.mostrar_vendidos}
             aparelhos={aparelhos}
             taxasBp={config.taxas_bp}
             contato={contato}
@@ -248,7 +249,8 @@ export function LojaInicio() {
         </Link>
       </div>
 
-      {vendidos.length > 0 && (
+      {/* Na aba "Vendidos" a lista já está lá em cima: não repetir aqui embaixo. */}
+      {vendidos.length > 0 && params.get("cat") !== "vendidos" && (
         <section
           className="mx-auto max-w-6xl px-5 pb-12 pt-4"
           aria-labelledby="vendidos"

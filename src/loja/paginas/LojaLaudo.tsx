@@ -23,6 +23,8 @@ function dataBr(iso: string | null): string | null {
   return dia
 }
 
+import { FaixaVendido } from '../components/loja/FaixaVendido'
+
 export function LojaLaudo() {
   const { slug = '' } = useParams<{ slug: string }>()
   const { loja, config, previa } = useLoja()
@@ -90,7 +92,12 @@ export function LojaLaudo() {
         <img src={estado.qr} alt="QR deste laudo" className="h-20 w-20 shrink-0" data-laudo-qr />
       </div>
 
-      {foto && <img src={urlFoto(foto.caminho_media)} alt={nome} className="mt-5 aspect-[4/5] w-full max-w-sm rounded-3xl object-cover print:max-w-[45%]" />}
+      {foto && (
+        <div className="relative mt-5 w-full max-w-sm overflow-hidden rounded-3xl print:max-w-[45%]">
+          <img src={urlFoto(foto.caminho_media)} alt={nome} className="aspect-[4/5] w-full object-cover" />
+          {a.status === 'vendido' && <FaixaVendido />}
+        </div>
+      )}
 
       <dl className="mt-5 divide-y divide-[#e3dfd6] rounded-3xl border border-[#e3dfd6] bg-[#fffefb] px-4" data-laudo-ficha>
         {ficha.map((l) => (
