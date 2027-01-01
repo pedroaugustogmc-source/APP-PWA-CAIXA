@@ -14,6 +14,8 @@ import {
 import { BotaoAviso } from "../components/loja/PedirAviso";
 import { Bloco } from "../components/comum/Esqueleto";
 import { linkContato } from "../lib/contato";
+import { vendidosNas48h } from "../lib/extras";
+import Link from "../nav";
 import {
   buscarCatalogo,
   buscarVendidosRecentes,
@@ -154,6 +156,7 @@ export function LojaInicio() {
             taxasBp={config.taxas_bp}
             contato={contato}
             vendidos={vendidos}
+            recentes={vendidosNas48h(vendidos, Date.now())}
             aoTirarVendido={
               equipe
                 ? async (id) => {
@@ -223,6 +226,27 @@ export function LojaInicio() {
           <BotaoAviso className="shrink-0">Me avise quando chegar</BotaoAviso>
         </div>
       </section>
+
+      {aparelhos && aparelhos.length > 0 && (
+        <nav aria-label="Por modelo" className="mx-auto max-w-6xl px-5 pb-8" data-por-modelo>
+          <p className="text-[11px] font-medium uppercase tracking-[0.14em] text-suave">Por modelo</p>
+          <ul className="mt-3 flex flex-wrap gap-2">
+            {[...new Map(aparelhos.map((a) => [a.modelo.slug, a.modelo.nome])).entries()].map(([slug, nomeModelo]) => (
+              <li key={slug}>
+                <Link href={`/modelo/${slug}`} className="inline-flex h-9 items-center rounded-full border border-linha px-3.5 text-[13.5px] text-grafite hover:border-grafite">
+                  {nomeModelo}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      )}
+
+      <div className="mx-auto max-w-6xl px-5 pb-8">
+        <Link href="/vender" className="inline-flex min-h-11 items-center text-[14.5px] text-grafite underline underline-offset-4">
+          Quer vender o seu iPhone?
+        </Link>
+      </div>
 
       {vendidos.length > 0 && (
         <section
