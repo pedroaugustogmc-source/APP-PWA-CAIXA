@@ -73,3 +73,8 @@ export function resumirEventos(eventos: EventoLoja[], dias: number, agora: Date 
     porAparelho,
   }
 }
+
+/** Muito visto e pouco chamado (aprovado em 25/12): costuma ser preço ou foto. */
+export function muitoVistoPoucoChamado<T extends { n: { visitas: number; whatsapp: number } }>(linhas: T[]): T[] {
+  return linhas.filter((l) => l.n.visitas >= 10 && l.n.whatsapp / l.n.visitas < 0.05).sort((a, b) => b.n.visitas - a.n.visitas)
+}

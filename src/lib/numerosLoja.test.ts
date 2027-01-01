@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { diaLocal, resumirEventos, type EventoLoja } from './numerosLoja'
+import { diaLocal, resumirEventos, type EventoLoja, muitoVistoPoucoChamado } from './numerosLoja'
 
 const agora = new Date('2026-12-24T15:00:00Z') // 12h em Imperatriz
 
@@ -43,5 +43,17 @@ describe('resumirEventos', () => {
 
   it('usa o dia de Imperatriz (23h de lá ainda é o mesmo dia)', () => {
     expect(diaLocal(new Date('2026-12-25T01:30:00Z'))).toBe('2026-12-24')
+  })
+})
+
+describe('muito visto e pouco chamado', () => {
+  it('só com 10 visitas ou mais e menos de 5% de contato', () => {
+    const l = [
+      { id: 'a', n: { visitas: 40, whatsapp: 1 } },
+      { id: 'b', n: { visitas: 9, whatsapp: 0 } },
+      { id: 'c', n: { visitas: 20, whatsapp: 4 } },
+      { id: 'd', n: { visitas: 50, whatsapp: 0 } },
+    ]
+    expect(muitoVistoPoucoChamado(l).map((x) => x.id)).toEqual(['d', 'a'])
   })
 })

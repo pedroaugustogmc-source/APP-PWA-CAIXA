@@ -39,6 +39,7 @@ export async function lerDadosJarvis(avisos: DadosJarvis['avisos'], agora = Date
   let anuncios: NonNullable<DadosJarvis['anuncios']> = []
   let historico: PontoHistorico[] = []
   let orcamentos: NonNullable<DadosJarvis['orcamentos']> = {}
+  let taxasBp: (number | null)[] = []
   if (loja.lojaId) {
     const [r, priv, an, hist, orc] = await Promise.all([
       (supabase as unknown as { from: (t: string) => TabelaPrecos }).from('precos_mercado_modelos').select('*').eq('loja_id', loja.lojaId),
@@ -63,6 +64,8 @@ export async function lerDadosJarvis(avisos: DadosJarvis['avisos'], agora = Date
     if (!priv.error && priv.data?.lucro_minimo_centavos != null) lucroMinimo = priv.data.lucro_minimo_centavos / 100
     anuncios = an.error ? [] : ((an.data ?? []) as unknown as NonNullable<DadosJarvis['anuncios']>)
     historico = hist.error ? [] : ((hist.data ?? []) as PontoHistorico[])
+    const tx = await (supabase as unknown as import('@supabase/supabase-js').SupabaseClient).from('vitrine_lojas').select('taxas_bp').eq('loja_id', loja.lojaId).maybeSingle()
+    taxasBp = tx.error ? [] : (((tx.data as { taxas_bp: (number | null)[] | null } | null)?.taxas_bp ?? []) as (number | null)[])
     for (const o of (orc.error ? [] : (orc.data ?? [])) as { categoria: string; valor: number | string }[]) {
       if ((CATEGORIAS_GASTO as readonly string[]).includes(o.categoria)) orcamentos[o.categoria as CategoriaGasto] = Number(o.valor)
     }
@@ -80,6 +83,7 @@ export async function lerDadosJarvis(avisos: DadosJarvis['avisos'], agora = Date
     entregas,
     extrasVendas,
     orcamentos,
+    taxasBp,
   }
   cache = { em: agora, dados }
   return { ...dados, avisos }

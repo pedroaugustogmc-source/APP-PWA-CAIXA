@@ -50,6 +50,8 @@ export interface DadosJarvis {
   extrasVendas?: VendaExtra[]
   /** Orçamento do mês por categoria de gasto (0061, só o dono). */
   orcamentos?: Partial<Record<CategoriaGasto, number>>
+  /** Taxas da maquininha da Loja (1x a 12x), para os textos do cliente. */
+  taxasBp?: (number | null)[]
 }
 
 export interface CartaoJarvis {
