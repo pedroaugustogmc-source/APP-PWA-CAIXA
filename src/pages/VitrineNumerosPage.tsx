@@ -5,7 +5,7 @@ import { ErrorMessage } from '../components/ErrorMessage'
 import { useVitrine } from '../hooks/useVitrine'
 import { lerEventosLoja } from '../lib/vitrineApi'
 import { compararCodigo, rotuloCapacidade } from '../lib/vitrine'
-import { resumirEventos, ROTULO_ORIGEM, type EventoLoja } from '../lib/numerosLoja'
+import { muitoVistoPoucoChamado, resumirEventos, ROTULO_ORIGEM, type EventoLoja } from '../lib/numerosLoja'
 
 type Periodo = 7 | 30 | 90
 const PERIODOS: Periodo[] = [7, 30, 90]
@@ -149,6 +149,27 @@ export function VitrineNumerosPage() {
               <span className="font-medium text-grafite">?ref=story</span> nos stories e <span className="font-medium text-grafite">?ref=whatsapp</span> no WhatsApp.
             </p>
           </section>
+
+          {muitoVistoPoucoChamado(linhas.filter((l) => l.a.status === 'disponivel')).length > 0 && (
+            <section className="rounded-3xl border border-alerta/40 bg-papel p-5" aria-labelledby="pouco-chamado" data-pouco-chamado>
+              <h3 id="pouco-chamado" className="text-[16px] font-semibold text-grafite">
+                Muito visto e pouco chamado
+              </h3>
+              <p className="mt-1 text-[13px] text-suave">Muita gente abre e quase ninguém chama. Costuma ser preço ou foto.</p>
+              <ul className="mt-2 divide-y divide-linha">
+                {muitoVistoPoucoChamado(linhas.filter((l) => l.a.status === 'disponivel')).map(({ a, n }) => (
+                  <li key={a.id} className="flex items-center justify-between gap-3 py-2.5">
+                    <span className="text-[14px] text-grafite">
+                      {a.codigo} · {n.visitas} visitas · {n.whatsapp} no WhatsApp
+                    </span>
+                    <Link to={`/estoque/vitrine/${a.id}`} className="shrink-0 text-[13px] font-medium text-grafite underline underline-offset-2">
+                      Rever anúncio
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           <section aria-labelledby="por-aparelho">
             <h3 id="por-aparelho" className="mb-3 text-[16px] font-semibold text-grafite">

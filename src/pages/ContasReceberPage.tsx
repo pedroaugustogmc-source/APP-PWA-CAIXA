@@ -7,6 +7,7 @@ import { FinanceiroSubNav } from '../components/FinanceiroSubNav'
 import { EtiquetaRepeticao } from '../components/TipoRepeticao'
 import { semSufixoParcela } from '../lib/receberForm'
 import { totalFixasPorMes } from '../lib/resumoFinanceiro'
+import { CobrancaEParte } from '../components/FinanceiroNovo'
 import { StatusContaBadge } from '../components/StatusContaBadge'
 import { ContaReceberFormModal } from '../components/ContaReceberFormModal'
 import { useAbrirPeloEstado } from '../hooks/useAbrirPeloEstado'
@@ -17,7 +18,7 @@ import { ErrorMessage } from '../components/ErrorMessage'
 import { IconPlus, IconTrash } from '../components/icons'
 
 export function ContasReceberPage() {
-  const { contas, semData, loading, error, criar, editar, marcarRecebida, reabrir, cancelar, remover } = useContasReceber()
+  const { contas, semData, loading, error, criar, editar, marcarRecebida, reabrir, cancelar, remover, refetch } = useContasReceber()
   const [mostrarCanceladas, setMostrarCanceladas] = useState(false)
   const [filtroTipo, setFiltroTipo] = useState<'todas' | 'fixas' | 'avulsas'>('todas')
   const [showForm, setShowForm] = useState(false)
@@ -141,6 +142,8 @@ export function ContasReceberPage() {
                 <StatusContaBadge status={conta.status} dataVencimento={conta.data_vencimento} />
               </div>
             </div>
+
+            <CobrancaEParte conta={conta as Parameters<typeof CobrancaEParte>[0]['conta']} aoMudar={refetch} />
 
             <div className="mt-3 flex flex-wrap gap-2">
               {conta.status === 'pendente' && (

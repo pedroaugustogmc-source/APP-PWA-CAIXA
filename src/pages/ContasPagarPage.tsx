@@ -7,6 +7,7 @@ import { formatBRL, formatDate } from '../lib/format'
 import { FinanceiroSubNav } from '../components/FinanceiroSubNav'
 import { EtiquetaRepeticao } from '../components/TipoRepeticao'
 import { totalFixasPorMes } from '../lib/resumoFinanceiro'
+import { QuemPagarPrimeiro } from '../components/FinanceiroNovo'
 import { StatusContaBadge } from '../components/StatusContaBadge'
 import { ContaPagarFormModal } from '../components/ContaPagarFormModal'
 import { CalendarioContas } from '../components/CalendarioContas'
@@ -70,6 +71,8 @@ export function ContasPagarPage() {
           </p>
         </Card>
       </div>
+
+      {!loading && <QuemPagarPrimeiro contas={contas} />}
 
       {/* Calendário do mês (pedido do Pedro, 25/12/2026): bolinha verde paga, âmbar pendente, vermelha atrasada. */}
       {!loading && <CalendarioContas contas={contas} onEditar={setEditandoId} />}

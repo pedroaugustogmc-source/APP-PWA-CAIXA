@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom'
 import { FinanceiroSubNav } from '../components/FinanceiroSubNav'
 import { PrevisaoCaixaCard } from '../components/PrevisaoCaixaCard'
 import { LimiteMeiCard } from '../components/LimiteMeiCard'
+import { DasMei } from '../components/FinanceiroNovo'
 import { Modal } from '../components/Modal'
 import { Field, inputClass } from '../components/Field'
 import { DateInput } from '../components/DateInput'
@@ -53,7 +54,7 @@ export function FinanceiroResumoPage() {
 
   const { vendas, loading: l1 } = useVendas()
   const { aparelhos, loading: l2 } = useAparelhos()
-  const { contas: contasPagar, loading: l3 } = useContasPagar()
+  const { contas: contasPagar, loading: l3, criar: criarContaPagar } = useContasPagar()
   const lucroReal = useMemo(() => {
     const gastos = gastosDoMes(contasPagar, mesDe(periodo.inicio)).reduce((t, g) => t + Number(g.valor), 0)
     return lucroRealPorVenda(
@@ -280,6 +281,7 @@ export function FinanceiroResumoPage() {
 
           {/* Limite do MEI (pedido do Pedro, 25/12/2026, noite): faturamento do ano contra o limite permitido */}
           <LimiteMeiCard vendas={vendas} hoje={hoje} meiAbertoEm={config.mei_aberto_em ?? null} salvar={(data) => salvar({ mei_aberto_em: data })} />
+          <DasMei meiAbertoEm={config.mei_aberto_em ?? null} contas={contasPagar} criar={criarContaPagar} />
 
           {/* Reserva de garantia */}
           <Secao titulo="Reserva de garantia" acao={<BotaoTexto onClick={() => setAjustando('garantia')}>{garantia ? 'Ajustar' : 'Ligar'}</BotaoTexto>}>

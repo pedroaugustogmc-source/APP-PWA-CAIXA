@@ -52,6 +52,8 @@ import {
   type Versao,
 } from '../lib/vitrine'
 import { custoTotalAparelho } from '../lib/calculations'
+import { entregarImagem, gerarStory } from '../lib/storyAnuncio'
+import { maiorParcelamento } from '../loja/lib/dinheiro'
 import { ModoApresentacao, type ConfigApresentacao } from '../components/ModoApresentacao'
 import { copiarTexto } from '../lib/copiar'
 import { modeloApple } from '../loja/lib/catalogo-apple'
@@ -258,6 +260,23 @@ function AcoesDoAparelho({ aparelho, fotos, nomeModelo, config }: { aparelho: Vi
   const [etiqueta, setEtiqueta] = useState<'gerando' | 'pronta' | 'erro' | null>(null)
   const [linkCopiado, setLinkCopiado] = useState<'ok' | 'erro' | null>(null)
   const nome = `${nomeModelo} ${rotuloCapacidade(aparelho.capacidade_gb)} ${aparelho.cor}`
+  const [story, setStory] = useState<'gerando' | 'pronto' | 'erro' | null>(null)
+  async function fazerStory() {
+    const capa = [...fotos].sort((a, b) => a.ordem - b.ordem)[0]
+    if (!capa || !aparelho.preco_centavos) return
+    setStory('gerando')
+    try {
+      const taxas = Array.isArray(config?.taxas_bp) ? (config!.taxas_bp as (number | null)[]) : []
+      const linha = [rotuloCapacidade(aparelho.capacidade_gb), aparelho.cor, aparelho.condicao === 'lacrado' ? 'Lacrado' : 'Seminovo', aparelho.condicao === 'seminovo' && aparelho.bateria_saude ? `Bateria ${aparelho.bateria_saude}%` : '']
+        .filter(Boolean)
+        .join(' · ')
+      const blob = await gerarStory({ nome: nomeModelo, linha, precoCentavos: aparelho.preco_centavos, maior: maiorParcelamento(aparelho.preco_centavos, taxas), foto: urlFoto(capa.caminho_grande) })
+      await entregarImagem(blob, `Story ${nomeModelo.replace(/[^A-Za-z0-9 ]/g, '')} ${aparelho.codigo}.jpg`)
+      setStory('pronto')
+    } catch {
+      setStory('erro')
+    }
+  }
   async function gerarEtiqueta() {
     setEtiqueta('gerando')
     try {
@@ -285,6 +304,19 @@ function AcoesDoAparelho({ aparelho, fotos, nomeModelo, config }: { aparelho: Vi
       <button type="button" onClick={() => void gerarEtiqueta()} disabled={etiqueta === 'gerando'} className="inline-flex min-h-10 items-center rounded-full border border-linha bg-papel px-4 text-[14px] font-medium text-grafite disabled:opacity-60" data-etiqueta-qr>
         {etiqueta === 'gerando' ? 'Gerando a etiqueta…' : 'Etiqueta com QR'}
       </button>
+      {!!aparelho.preco_centavos && fotos.length > 0 && aparelho.status !== 'vendido' && (
+        <button
+          type="button"
+          disabled={story === 'gerando'}
+          onClick={() => void fazerStory()}
+          className="inline-flex min-h-10 items-center rounded-full border border-linha bg-papel px-4 text-[14px] font-medium text-grafite disabled:opacity-60"
+          data-story
+        >
+          {story === 'gerando' ? 'Montando o story…' : 'Story pronto'}
+        </button>
+      )}
+      {story === 'pronto' && <span className="self-center text-[12.5px] text-ok" data-story-pronto>Story pronto.</span>}
+      {story === 'erro' && <span className="self-center text-[12.5px] text-loss">Não consegui montar o story. Tente de novo.</span>}
       {aparelho.status !== 'rascunho' && (
         <a href={`/loja/laudo/${aparelho.slug}`} target="_blank" rel="noopener" className="inline-flex min-h-10 items-center rounded-full border border-linha bg-papel px-4 text-[14px] font-medium text-grafite" data-abrir-laudo>
           Laudo do aparelho
