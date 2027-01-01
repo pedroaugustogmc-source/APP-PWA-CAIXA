@@ -87,6 +87,7 @@ export function Catalogo({
   taxasBp,
   contato,
   vendidos = [],
+  recentes = [],
   aoTirarVendido,
 }: {
   aparelhos: AparelhoCompleto[];
@@ -94,6 +95,8 @@ export function Catalogo({
   contato: Pick<Configuracoes, "whatsapp" | "instagram">;
   /** Aparelhos já vendidos: aba "Vendidos" ao lado de Lacrados (pedido do Pedro, 30/12/2026). */
   vendidos?: AparelhoCompleto[];
+  /** Vendidos nas últimas 48 h: ficam no fim do catálogo, com a faixa, quando não há filtro. */
+  recentes?: AparelhoCompleto[];
   /** Só para quem está logado (equipe): tirar um vendido da lista da loja. */
   aoTirarVendido?: (id: string) => Promise<void>;
 }) {
@@ -129,6 +132,7 @@ export function Catalogo({
     }
   };
   const temVendidos = vendidos.length > 0;
+  const semFiltro = [...params.keys()].every((k) => k === "ref");
   const verVendidos = temVendidos && params.get("cat") === "vendidos";
   const abrirVendidos = () => {
     const ref = params.get("ref");
@@ -389,6 +393,12 @@ export function Catalogo({
                   />
                 </li>
               ))}
+              {semFiltro &&
+                recentes.map((a) => (
+                  <li key={`recente-${a.id}`} data-vendido-recente>
+                    <CartaoAparelho aparelho={a} taxasBp={taxasBp} />
+                  </li>
+                ))}
             </ul>
           )}
         </div>

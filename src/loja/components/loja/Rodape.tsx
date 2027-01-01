@@ -36,6 +36,11 @@ export function Rodape({ config }: { config: Configuracoes }) {
                   </Link>
                 </li>
                 <li>
+                  <Link href="/vender" className={link}>
+                    Vender meu iPhone
+                  </Link>
+                </li>
+                <li>
                   <Link href="/como-comprar" className={link}>
                     Como comprar
                   </Link>

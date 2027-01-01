@@ -16,6 +16,9 @@ import { formatarReaisCurto, tabelaParcelas } from "../../lib/dinheiro";
 import type { AparelhoCompleto, Configuracoes } from "../../lib/tipos";
 import { videoDoAparelho } from "../../lib/video";
 import { mensagemAparelho } from "../../lib/whatsapp";
+import { registrarEvento } from "../../lib/eventos-navegador";
+import { fraseDoPix, mensagemNegociar, perguntasFrequentes } from "../../lib/extras";
+import { copiarTexto } from "../../../lib/copiar";
 import { IconeVoltar } from "../icones";
 import { BotaoCompartilhar } from "./BotaoCompartilhar";
 import { BotaoVerVideo } from "./BotaoVerVideo";
@@ -114,6 +117,11 @@ export function PaginaAparelho({
                 </>
               )}
               {maior ? <SimuladorParcelas parcelas={parcelas} /> : <p className="mt-3 text-[14.5px] text-suave">Parcelamos em até 12x no cartão.</p>}
+              {a.preco_centavos && fraseDoPix(a.preco_centavos, maior) && (
+                <p className="mt-3 text-[13.5px] text-grafite" data-frase-pix>
+                  {fraseDoPix(a.preco_centavos, maior)}
+                </p>
+              )}
 
               <div className="mt-6 hidden gap-3 lg:flex">
                 <BotaoWhatsapp href={link} aparelhoId={idEvento} canal={canal} className="flex-1">
@@ -125,6 +133,23 @@ export function PaginaAparelho({
 
           <div className="mt-6 flex flex-wrap gap-2.5">
             {video && <BotaoVerVideo duracao={video.duracao} />}
+            {!vendido && a.preco_centavos && (
+              <a
+                href={linkContato(config, mensagemNegociar(a))}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => {
+                  // Negociar também é um cliente chamando: entra nos números da loja.
+                  registrarEvento("whatsapp", idEvento);
+                  // No Instagram o link não leva o texto: a mensagem é copiada para colar.
+                  if (!config.whatsapp) void copiarTexto(mensagemNegociar(a));
+                }}
+                className="inline-flex h-9 items-center rounded-full border border-linha-forte px-3.5 text-[13.5px] font-medium text-grafite hover:border-grafite"
+                data-negociar
+              >
+                Negociar
+              </a>
+            )}
             <BotaoCompartilhar
               titulo={`${nome} · PhoneItz`}
               texto={
@@ -186,6 +211,27 @@ export function PaginaAparelho({
           </section>
         </div>
       </div>
+
+      {!vendido && (
+        <section aria-labelledby="perguntas" className="mt-14 max-w-2xl border-t border-linha pt-10" data-perguntas>
+          <h2 id="perguntas" className="text-[20px] font-semibold tracking-[-0.01em]">
+            Perguntas frequentes
+          </h2>
+          <div className="mt-4 divide-y divide-linha">
+            {perguntasFrequentes(a, config, maior).map((q) => (
+              <details key={q.pergunta} className="group">
+                <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 text-[15px] font-medium [&::-webkit-details-marker]:hidden">
+                  {q.pergunta}
+                  <span aria-hidden="true" className="text-suave transition-transform group-open:rotate-180">
+                    ▾
+                  </span>
+                </summary>
+                <p className="whitespace-pre-line pb-4 text-[14.5px] leading-relaxed text-suave">{q.resposta}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+      )}
 
       {outros.length > 0 && (
         <section aria-labelledby="outros" className="mt-14 border-t border-linha pt-10">
