@@ -8,6 +8,7 @@ import { ABAS_JARVIS, interpretarComando, lerAnuncioDoPrint, type Comando } from
 import { responder, type AcaoJarvis, type RespostaJarvis } from '../lib/jarvisRespostas'
 import { lerDadosJarvis } from '../lib/jarvisDados'
 import { perguntarIA } from '../lib/jarvisIA'
+import { ajustarResposta, guardarMemoria, lerMemoria, novidadesUrgentes, perguntaExtra } from '../lib/jarvisExtras'
 import { executarAcao } from '../lib/jarvisAcoes'
 import { hojeNaLoja } from '../lib/avisosPlataforma'
 import { MASCARA_VALOR, useValoresOcultos } from '../hooks/useValoresOcultos'
@@ -75,6 +76,7 @@ const CHAVE_VOZ = 'phoneitz.jarvis.vozNome'
 const CHAVE_VELOCIDADE = 'phoneitz.jarvis.velocidade'
 const CHAVE_CONVERSA = 'phoneitz.jarvis.conversa'
 const CHAVE_RESUMO = 'phoneitz.jarvis.resumoDia'
+const CHAVE_NOVIDADE = 'phoneitz.jarvis.novidadeDia'
 
 function ler(chave: string): string | null {
   try {
@@ -283,7 +285,7 @@ export function BotaoJarvis() {
 
 export function Jarvis({ aoFechar, perguntaInicial }: { aoFechar: () => void; perguntaInicial?: string }) {
   const navigate = useNavigate()
-  const { avisos } = useAvisos()
+  const { avisos, carregando: lendoAvisos } = useAvisos()
   const { ocultos } = useValoresOcultos()
   const hoje = hojeNaLoja()
   const [mensagens, setMensagens] = useState<Mensagem[]>(() => lerConversa(hoje))
@@ -363,11 +365,18 @@ export function Jarvis({ aoFechar, perguntaInicial }: { aoFechar: () => void; pe
       let resposta: RespostaJarvis
       let comando: Comando | undefined
       try {
-        comando = comandoPronto ?? interpretarComando(pergunta, true, ultimoComando())
         const dados = await lerDadosJarvis(avisos.map((a) => ({ titulo: a.titulo, nivel: a.nivel, link: a.link })))
-        resposta = responder(comando, dados)
+        const mem = lerMemoria()
+        const extra = comandoPronto ? null : perguntaExtra(pergunta, dados, mem)
+        if (extra) {
+          if (extra.memoria) guardarMemoria(extra.memoria)
+          resposta = extra.resposta
+        } else {
+          comando = comandoPronto ?? interpretarComando(pergunta, true, ultimoComando())
+          resposta = ajustarResposta(comando.tipo, responder(comando, dados), dados, mem, pergunta)
+        }
         // Pergunta livre que os comandos não cobrem: pergunta à IA com os dados da loja (se a função estiver ligada).
-        if (comando.tipo === 'nao_entendi') {
+        if (comando?.tipo === 'nao_entendi') {
           setPensando('Pensando na sua pergunta…')
           const conversa = mensagens.slice(-8).map((m) => ({ de: m.de, texto: m.texto }))
           const ia = await perguntarIA(pergunta, dados, conversa)
@@ -418,6 +427,22 @@ export function Jarvis({ aoFechar, perguntaInicial }: { aoFechar: () => void; pe
       void perguntar('Resumo do dia', false)
     }
   }, [perguntaInicial, perguntar, hoje])
+
+  // Ao abrir, só fala do que é novo e urgente desde a última vez (sem contar quantos).
+  const jaViu = useRef(false)
+  useEffect(() => {
+    if (jaViu.current || lendoAvisos) return
+    jaViu.current = true
+    const urgentes = avisos.filter((a) => a.nivel === 'urgente').map((a) => a.titulo)
+    const mem = lerMemoria()
+    const novos = novidadesUrgentes(urgentes, mem)
+    // No primeiro acesso do dia o resumo já traz tudo; aqui só nas próximas vezes.
+    if (mem.vistos.length && novos.length && ler(CHAVE_NOVIDADE) === hoje && !perguntaInicial) {
+      setMensagens((m) => [...m, { id: proximoId.current++, de: 'jarvis', texto: 'Desde a última vez apareceu:', linhas: novos.slice(0, 3) }])
+    }
+    guardar(CHAVE_NOVIDADE, hoje)
+    guardarMemoria({ ...mem, vistos: urgentes })
+  }, [avisos, lendoAvisos, hoje, perguntaInicial])
 
   function enviar(e: FormEvent) {
     e.preventDefault()
@@ -916,9 +941,11 @@ export function Jarvis({ aoFechar, perguntaInicial }: { aoFechar: () => void; pe
                       <button type="button" onClick={() => void copiar(m, m.mensagem!.texto)} data-jarvis-copiar-mensagem className="min-h-9 rounded-full bg-grafite px-3.5 text-[13px] font-medium text-creme">
                         {copiado === m.id ? 'Copiada' : 'Copiar mensagem'}
                       </button>
+                      {m.mensagem.whatsapp && (
                       <a href={m.mensagem.whatsapp} target="_blank" rel="noopener noreferrer" data-jarvis-whatsapp className="inline-flex min-h-9 items-center rounded-full border border-linha-forte px-3.5 text-[13px] font-medium text-grafite">
                         Abrir no WhatsApp
                       </a>
+                      )}
                     </div>
                   </div>
                 )}

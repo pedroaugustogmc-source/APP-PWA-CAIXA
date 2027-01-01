@@ -74,7 +74,7 @@ export function ContatosLojaCard() {
   }
 
   return (
-    <div data-contatos-loja>
+    <div data-contatos-loja id="contatos" className="scroll-mt-24">
     <Card as="section">
       <CardLabel>WhatsApp e Instagram da loja</CardLabel>
       <p className="mb-4 text-[13px] text-suave">É o que o cliente vê na loja: no rodapé e nos botões de contato.</p>

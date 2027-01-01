@@ -25,6 +25,7 @@ import { AvisoSemInternet } from "./AvisoSemInternet";
 import { ErroDeTela } from "./ErroDeTela";
 import { LoadingSpinner } from "./LoadingSpinner";
 import { useModoTela } from "../lib/modoTela";
+import { EVENTO_ORDEM, lerOrdemAbas, ordenarAbas } from "../lib/ajustesNovos";
 
 // Menu de baixo enxuto (pedido do Pedro, 30/12/2026: "plataforma muito poluída"): 5 abas, a Loja no centro
 // (pedido de 24/12). Avisos virou o sino do topo, e Ajustes, Ver loja e Sair ficam no botão "Mais" do topo.
@@ -50,6 +51,16 @@ function abaAtiva(to: string, caminho: string): boolean {
   return caminho === to || caminho.startsWith(`${to}/`);
 }
 
+function useAbas() {
+  const [ordem, setOrdem] = useState(lerOrdemAbas);
+  useEffect(() => {
+    const ver = () => setOrdem(lerOrdemAbas());
+    window.addEventListener(EVENTO_ORDEM, ver);
+    return () => window.removeEventListener(EVENTO_ORDEM, ver);
+  }, []);
+  return ordenarAbas(TABS, ordem);
+}
+
 export function Layout() {
   // Modo escuro só vale dentro do painel: ao sair (loja do cliente, login), volta ao claro.
   useEffect(() => {
@@ -64,6 +75,7 @@ export function Layout() {
 }
 
 function LayoutComAvisos() {
+  const abas = useAbas();
   const { signOut } = useAuth();
   const { importantes, recarregar } = useAvisos();
   const { pathname, hash } = useLocation();
@@ -165,7 +177,7 @@ function LayoutComAvisos() {
             <Marca />
           </Link>
           <nav aria-label="Menu" className="mt-8 flex flex-col gap-1">
-            {TABS.map(({ to, label, Icon }) => {
+            {abas.map(({ to, label, Icon }) => {
               const isActive = abaAtiva(to, pathname);
               return (
                 <Link
@@ -229,7 +241,7 @@ function LayoutComAvisos() {
 
       {!pc && (
         <nav className="safe-bottom fixed inset-x-0 bottom-0 z-40 flex border-t border-linha bg-papel/95 backdrop-blur-sm">
-          {TABS.map(({ to, label, Icon }) => {
+          {abas.map(({ to, label, Icon }) => {
             const isActive = abaAtiva(to, pathname);
             const centro = to === "/estoque/vitrine";
             return (

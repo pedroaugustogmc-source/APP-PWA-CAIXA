@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { estoqueParaPrevisao, lerExtrasPrevisao } from '../lib/previsaoDados'
 import { formatBRL } from '../lib/format'
 import { previsaoCaixa, type MovimentoPrevisto, type PontoSaldo, type PrevisaoCaixa, type RepassePendente } from '../lib/previsaoCaixa'
+import { CalendarioDinheiro, PrevistoRealizado } from './FinanceiroNovo'
 import { LIMITE_POR_APARELHO_PCT, type CaixaAtual, type EntradaFinanceiro } from '../lib/resumoFinanceiro'
 
 const ddmm = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
@@ -10,10 +11,10 @@ const reais0 = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', cur
 
 /** Repasses que ainda vão sair (consignação vendida, só o dono lê) e o preço anunciado de cada aparelho na Loja. */
 function useExtrasPrevisao() {
-  const [extras, setExtras] = useState<{ repasses: RepassePendente[]; precoLoja: Map<string, number> }>({ repasses: [], precoLoja: new Map() })
+  const [extras, setExtras] = useState<{ repasses: RepassePendente[]; precoLoja: Map<string, number>; pronto?: boolean }>({ repasses: [], precoLoja: new Map() })
   useEffect(() => {
     let vivo = true
-    void lerExtrasPrevisao().then((x) => vivo && setExtras(x))
+    void lerExtrasPrevisao().then((x) => vivo && setExtras({ ...x, pronto: true }))
     return () => {
       vivo = false
     }
@@ -39,7 +40,7 @@ export function PrevisaoCaixaCard({
   capital: number | null
   hoje: string
 }) {
-  const { repasses, precoLoja } = useExtrasPrevisao()
+  const { repasses, precoLoja, pronto: extrasProntos } = useExtrasPrevisao()
   const { hash } = useLocation()
   const pronto = !!caixa
   useEffect(() => {
@@ -47,9 +48,9 @@ export function PrevisaoCaixaCard({
     const t = window.setTimeout(() => document.getElementById('previsao')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150)
     return () => window.clearTimeout(t)
   }, [hash, pronto])
-  const p = useMemo<PrevisaoCaixa | null>(() => {
+  const base = useMemo(() => {
     if (!caixa) return null
-    return previsaoCaixa({
+    return {
       hoje,
       saldoHoje: caixa.saldo.toNumber(),
       contasPagar: entrada.contasPagar,
@@ -58,8 +59,9 @@ export function PrevisaoCaixaCard({
       reserva,
       vendas: entrada.vendas,
       estoque: estoqueParaPrevisao(entrada.aparelhos, precoLoja),
-    })
+    }
   }, [caixa, hoje, entrada, repasses, precoLoja, reserva])
+  const p = useMemo<PrevisaoCaixa | null>(() => (base ? previsaoCaixa(base) : null), [base])
 
   return (
     <section id="previsao" className="scroll-mt-24 rounded-3xl border border-linha bg-papel p-5" aria-label="Previsão de caixa" data-previsao>
@@ -70,7 +72,13 @@ export function PrevisaoCaixaCard({
       {!p ? (
         <p className="text-[14.5px] text-suave">Informe o caixa acima para ver como ele fica nos próximos 30 dias.</p>
       ) : (
-        <Conteudo p={p} limitePorAparelho={capital && capital > 0 ? Math.floor((capital * LIMITE_POR_APARELHO_PCT) / 100 / 50) * 50 : null} />
+        <>
+          <Conteudo p={p} limitePorAparelho={capital && capital > 0 ? Math.floor((capital * LIMITE_POR_APARELHO_PCT) / 100 / 50) * 50 : null} />
+          <div className="mt-3 space-y-2">
+            <CalendarioDinheiro base={base!} />
+            <PrevistoRealizado entrada={entrada} p={p} hoje={hoje} pronto={!!extrasProntos} />
+          </div>
+        </>
       )}
     </section>
   )
