@@ -159,6 +159,8 @@ function App() {
                 <Route path="/config" element={<ConfiguracoesPage />} />
                 {/* "Minha vida financeira" saiu da plataforma (pedido do Pedro, 24/12/2026). Os dados continuam guardados. */}
                 <Route path="/pessoal/*" element={<Navigate to="/financeiro" replace />} />
+                {/* Endereço digitado errado: volta para o Início em vez de ficar uma tela em branco. */}
+                <Route path="*" element={<Navigate to="/" replace />} />
               </Route>
             </Route>
           </Routes>
