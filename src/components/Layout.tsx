@@ -24,7 +24,7 @@ import { marcarPainelAberto } from "../lib/modoEscuro";
 import { AvisoSemInternet } from "./AvisoSemInternet";
 import { ErroDeTela } from "./ErroDeTela";
 import { LoadingSpinner } from "./LoadingSpinner";
-import { useModoTela } from "../lib/modoTela";
+import { useModoTela, useTelaLargaNoCelular } from "../lib/modoTela";
 import { EVENTO_ORDEM, lerOrdemAbas, ordenarAbas } from "../lib/ajustesNovos";
 
 // Menu de baixo enxuto (pedido do Pedro, 30/12/2026: "plataforma muito poluída"): 5 abas, a Loja no centro
@@ -113,6 +113,7 @@ function LayoutComAvisos() {
   }, [pathname, recarregar]);
 
   const modo = useModoTela();
+  useTelaLargaNoCelular(modo);
   const acoes = (
     <div className="flex items-center gap-2.5">
       <SyncStatusBadge />
