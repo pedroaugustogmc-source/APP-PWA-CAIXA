@@ -1,3 +1,4 @@
+import { lerAvisosExtras } from '../lib/avisosExtrasDados'
 import { lerEntregas } from '../lib/vendaExtrasApi'
 import { enderecoPublico } from '../lib/enderecoPublico'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
@@ -18,6 +19,7 @@ import { situacaoMei } from '../lib/vendaExtras'
 import { chaveMes, mesAnterior, mesDe, nomeMes, orcamentosEmAlerta, type CategoriaGasto } from '../lib/gastos'
 import { fixosParaRevisar, gastosQueDispararam } from '../lib/gastosPlano'
 import type { ContaPagar } from '../types/domain'
+import { acordar, adiar, lerHistorico, lerSoneca, registrarResolvidos, separarSoneca, type Resolvido, type Soneca } from '../lib/avisosExtras'
 import {
   contarImportantes,
   hojeNaLoja,
@@ -51,6 +53,11 @@ interface EstadoAvisos {
   carregando: boolean
   erro: string | null
   avisos: AvisoPlataforma[]
+  /** Avisos adiados para amanhã ("lembrar amanhã"). */
+  adiados: AvisoPlataforma[]
+  historico: Resolvido[]
+  adiar: (chave: string) => void
+  acordar: (chave: string) => void
   importantes: number
   programados: AvisoProgramado[]
   enviadas: NotificacaoEnviada[]
@@ -159,6 +166,7 @@ async function lerDados(): Promise<{ dados: Dados | null; erro: string | null }>
 
   let loja: EntradaAvisos['loja'] = null
   let mercado: EntradaAvisos['mercado']
+  let anunciosDaLoja: { id: string; codigo: string; nome: string; status: string; preco_desde: string | null }[] = []
   if (lojaId) {
     const [vl, va, vpend, vav, vmod, vpriv, custos, historico] = await Promise.all([
       supabase.from('vitrine_lojas').select('loja_id, whatsapp, taxas_bp').eq('loja_id', lojaId).maybeSingle(),
@@ -205,6 +213,13 @@ async function lerDados(): Promise<{ dados: Dados | null; erro: string | null }>
       const mandados = desfechosJaMandados()
       const oque = (p: { modelo_slug: string | null; linha: string | null; capacidade_gb: number | null }) =>
         `${p.modelo_slug ? nomeModelo(p.modelo_slug) : `um ${p.linha ?? 'iPhone'}`}${p.capacidade_gb ? ` de ${rotuloCapacidade(p.capacidade_gb)}` : ''}`
+      anunciosDaLoja = aparelhos.map((a) => ({
+        id: a.id,
+        codigo: a.codigo,
+        nome: `${nomeModelo(a.modelo_slug)} ${rotuloCapacidade(a.capacidade_gb)} ${a.cor}`,
+        status: a.status,
+        preco_desde: a.preco_mudou_em ?? a.publicado_em,
+      }))
       loja = {
         rascunhos: aparelhos.filter((a) => a.status === 'rascunho').length,
         pendencias: vpend.data ?? [],
@@ -230,6 +245,18 @@ async function lerDados(): Promise<{ dados: Dados | null; erro: string | null }>
     }
   }
 
+  const extras =
+    dono && lojaId && loja
+      ? await lerAvisosExtras(
+          lojaId,
+          hojeNaLoja(agora),
+          loja.lucroMinimo ?? 25_000,
+          anunciosDaLoja,
+        )
+      : null
+  // Só com tudo lido o histórico de resolvidos compara (leitura que falha não é aviso resolvido).
+  const completo = !pagar.error && !receber.error && !estoque.error && !programados.error && !consignacoes.error && (!dono || (!!loja && !!extras))
+
   const erroPrincipal = programados.error
   const lista = (programados.data ?? []) as AvisoProgramado[]
   return {
@@ -251,6 +278,9 @@ async function lerDados(): Promise<{ dados: Dados | null; erro: string | null }>
         gastosDisparados,
         fixosRevisar,
         entregas,
+        extras,
+        completo,
+        calendario: true,
         programados: lista,
         consignacoes: ((consignacoes.data ?? []) as unknown as { id: string; numero: number; dono_nome: string; status: string; vence_em: string; repasse: number | string | null; repasse_ate: string | null; aparelho: { nome: string } | null }[]).map((c) => ({
           id: c.id,
@@ -312,6 +342,13 @@ export function AvisosProvider({ children }: { children: ReactNode }) {
     [dados, relogio],
   )
 
+  const [soneca, setSoneca] = useState<Soneca>(lerSoneca)
+  const [historico, setHistorico] = useState<Resolvido[]>(lerHistorico)
+  useEffect(() => {
+    if (dados?.entrada.completo) setHistorico(registrarResolvidos(avisos, new Date().toISOString()))
+  }, [avisos, dados])
+  const { ativos, adiados } = useMemo(() => separarSoneca(avisos, soneca, hojeNaLoja(relogio)), [avisos, soneca, relogio])
+
   const criar = useCallback(
     async (a: NovoAviso) => {
       const { error } = await supabase.from('avisos_programados').insert(a)
@@ -357,8 +394,12 @@ export function AvisosProvider({ children }: { children: ReactNode }) {
   const valor: EstadoAvisos = {
     carregando,
     erro,
-    avisos,
-    importantes: contarImportantes(avisos),
+    avisos: ativos,
+    adiados,
+    historico,
+    adiar: (chave) => setSoneca(adiar(chave, hojeNaLoja())),
+    acordar: (chave) => setSoneca(acordar(chave)),
+    importantes: contarImportantes(ativos),
     programados: dados?.programados ?? [],
     enviadas: dados?.enviadas ?? [],
     recarregar,
