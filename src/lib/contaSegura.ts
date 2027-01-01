@@ -84,7 +84,7 @@ export async function comecarCodigo(): Promise<{ dados: CodigoCadastro | null; e
     if (f.factor_type === 'totp' && f.status !== 'verified') await supabase.auth.mfa.unenroll({ factorId: f.id })
   }
   const { data, error } = await supabase.auth.mfa.enroll({ factorType: 'totp', friendlyName: `PhoneItz ${new Date().toISOString().slice(0, 10)}` })
-  if (error || !data) return { dados: null, error: mensagemErroAuth(error) ?? 'Não deu para começar agora. Tente de novo.' }
+  if (error || !data?.totp) return { dados: null, error: mensagemErroAuth(error) ?? 'Não deu para começar agora. Tente de novo.' }
   return { dados: { factorId: data.id, qrSvg: data.totp.qr_code, segredo: data.totp.secret }, error: null }
 }
 
