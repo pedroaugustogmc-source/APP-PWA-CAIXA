@@ -1,3 +1,4 @@
+import { avisosDeCalendario, avisosExtras, type EntradaExtras } from './avisosExtras'
 import type { AvisoDeDesfecho, AvisoNaTela } from './avisosChegaram'
 import { avisoLancamento, avisosDeMercado, seriesDeMercado, type AnuncioParaMercado, type PontoHistorico } from './mercadoHistorico'
 
@@ -41,6 +42,8 @@ export interface AvisoPlataforma {
   rotuloLink?: string
   /** Link externo (WhatsApp com a mensagem pronta). */
   externo?: { href: string; rotulo: string }
+  /** Conta que dá para pagar ou receber sem sair do aviso. */
+  conta?: { id: string; tipo: 'pagar' | 'receber'; descricao: string; valor: number }
   /** Aviso que o próprio lojista programou: ganha o botão "Feito". */
   programadoId?: string
   repetir?: RepeticaoAviso
@@ -116,6 +119,12 @@ export interface EntradaAvisos {
   fixosRevisar?: { serieId: string; descricao: string; valor: number }[]
   /** Entregas agendadas (0060): aparecem nos Avisos (pedido do Pedro, 30/12/2026). `quando` em ISO com hora. */
   entregas?: { id: string; cliente_nome: string; descricao: string; quando: string; local: string; status: string }[]
+  /** Cadastro incompleto, estoque concentrado, anúncio parado, fora do normal e oportunidade (só o dono). */
+  extras?: EntradaExtras | null
+  /** false = alguma leitura falhou; nesse caso o histórico de resolvidos não é atualizado. */
+  completo?: boolean
+  /** Datas fortes e prazos administrativos (o app sempre liga). */
+  calendario?: boolean
 }
 
 const PESO_NIVEL: Record<NivelAviso, number> = { urgente: 0, atencao: 1, info: 2 }
@@ -170,6 +179,7 @@ export function montarAvisos(e: EntradaAvisos): AvisoPlataforma[] {
       quando: c.data_vencimento,
       link: '/financeiro/pagar',
       rotuloLink: 'Abrir contas a pagar',
+      conta: { id: c.id, tipo: 'pagar', descricao: c.descricao, valor: Number(c.valor) },
     })
   }
   for (const c of e.contasReceber) {
@@ -190,6 +200,16 @@ export function montarAvisos(e: EntradaAvisos): AvisoPlataforma[] {
       quando: c.data_vencimento,
       link: '/financeiro/receber',
       rotuloLink: 'Abrir contas a receber',
+      conta: { id: c.id, tipo: 'receber', descricao: c.descricao, valor: Number(c.valor) },
+      // Sem o telefone na conta: o WhatsApp abre com a mensagem pronta para você escolher o contato.
+      ...(faltam <= 0
+        ? {
+            externo: {
+              href: `https://wa.me/?text=${encodeURIComponent(`Oi${c.cliente_nome?.trim() ? `, ${c.cliente_nome.trim().split(/\s+/)[0]}` : ''}! Passando pra lembrar de ${c.descricao}, ${reais(Number(c.valor))}, com data de ${dataCurta(c.data_vencimento)}.`)}`,
+              rotulo: 'Cobrar no WhatsApp',
+            },
+          }
+        : {}),
     })
   }
 
@@ -502,6 +522,10 @@ export function montarAvisos(e: EntradaAvisos): AvisoPlataforma[] {
       repetir: p.repetir,
     })
   }
+
+  /* ---------- Datas fortes, prazos e os demais (aprovados em 25/12) ---------- */
+  if (e.calendario) saida.push(...avisosDeCalendario(e.hoje))
+  if (e.extras) saida.push(...avisosExtras(e.extras))
 
   return saida.sort(
     (a, b) => PESO_NIVEL[a.nivel] - PESO_NIVEL[b.nivel] || Date.parse(a.quando) - Date.parse(b.quando) || a.chave.localeCompare(b.chave),
