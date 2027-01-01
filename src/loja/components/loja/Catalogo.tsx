@@ -89,12 +89,15 @@ export function Catalogo({
   vendidos = [],
   recentes = [],
   aoTirarVendido,
+  mostrarVendidos = false,
 }: {
   aparelhos: AparelhoCompleto[];
   taxasBp: (number | null)[];
   contato: Pick<Configuracoes, "whatsapp" | "instagram">;
   /** Aparelhos já vendidos: aba "Vendidos" ao lado de Lacrados (pedido do Pedro, 30/12/2026). */
   vendidos?: AparelhoCompleto[];
+  /** A aba "Vendidos" fica sempre à direita, mesmo antes da primeira venda (pedido do Pedro, 01/01/2027). */
+  mostrarVendidos?: boolean;
   /** Vendidos nas últimas 48 h: ficam no fim do catálogo, com a faixa, quando não há filtro. */
   recentes?: AparelhoCompleto[];
   /** Só para quem está logado (equipe): tirar um vendido da lista da loja. */
@@ -133,7 +136,8 @@ export function Catalogo({
   };
   const temVendidos = vendidos.length > 0;
   const semFiltro = [...params.keys()].every((k) => k === "ref");
-  const verVendidos = temVendidos && params.get("cat") === "vendidos";
+  const temAba = mostrarVendidos || temVendidos;
+  const verVendidos = temAba && params.get("cat") === "vendidos";
   const abrirVendidos = () => {
     const ref = params.get("ref");
     navegar(
@@ -208,7 +212,7 @@ export function Catalogo({
           <div
             role="tablist"
             aria-label="Categoria"
-            className="flex gap-7 border-b border-linha"
+            className="flex gap-5 border-b border-linha sm:gap-7"
           >
             {ABAS.map((aba) => {
               const ativo = !verVendidos && filtros.cat === aba.valor;
@@ -231,14 +235,14 @@ export function Catalogo({
                 </button>
               );
             })}
-            {temVendidos && (
+            {temAba && (
               <button
                 role="tab"
                 type="button"
                 aria-selected={verVendidos}
                 onClick={abrirVendidos}
                 data-loja-aba-vendidos
-                className={`-mb-px h-12 border-b-2 text-[15px] transition-colors ${
+                className={`-mb-px ml-auto h-12 border-b-2 text-[15px] transition-colors ${
                   verVendidos
                     ? "border-grafite font-medium text-grafite"
                     : "border-transparent text-suave hover:text-grafite"
@@ -310,6 +314,11 @@ export function Catalogo({
           {erroTirar && (
             <p role="alert" className="mb-4 text-[13.5px] text-loss">
               {erroTirar}
+            </p>
+          )}
+          {!temVendidos && (
+            <p className="rounded-3xl border border-linha bg-papel px-6 py-10 text-center text-[14.5px] text-suave">
+              Os aparelhos vendidos aparecem aqui.
             </p>
           )}
           <ul className="grid grid-cols-2 gap-x-4 gap-y-10 sm:grid-cols-3 sm:gap-x-6 lg:grid-cols-4">

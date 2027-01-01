@@ -68,8 +68,8 @@ export function PaginaAparelho({
       </Link>
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,560px)_minmax(0,1fr)] lg:gap-14">
-        <div className={`min-w-0 lg:sticky lg:top-6 lg:self-start ${vendido ? "opacity-70" : ""}`}>
-          <Galeria fotos={a.fotos} nome={nome} video={video} />
+        <div className={`min-w-0 lg:sticky lg:top-6 lg:self-start`}>
+          <Galeria fotos={a.fotos} nome={nome} video={video} vendido={vendido} />
         </div>
 
         <div>

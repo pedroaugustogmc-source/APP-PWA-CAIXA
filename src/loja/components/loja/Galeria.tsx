@@ -3,12 +3,13 @@ import { urlFoto, urlVideo } from "../../lib/supabase/config";
 import type { Foto } from "../../lib/tipos";
 import { duracaoCurta, EVENTO_VER_VIDEO, type VideoAparelho } from "../../lib/video";
 import { IconeFechar, IconePlay } from "../icones";
+import { FaixaVendido } from "./FaixaVendido";
 
 /**
  * Fotos que passam com o dedo; ao tocar, abre a foto grande (dá para dar zoom com dois dedos).
  * Se o aparelho tiver vídeo, ele entra depois das fotos. Sem vídeo, nada muda.
  */
-export function Galeria({ fotos, nome, video = null }: { fotos: Foto[]; nome: string; video?: VideoAparelho | null }) {
+export function Galeria({ fotos, nome, video = null, vendido = false }: { fotos: Foto[]; nome: string; video?: VideoAparelho | null; vendido?: boolean }) {
   const trilho = useRef<HTMLDivElement>(null);
   const caixa = useRef<HTMLDivElement>(null);
   const faixa = useRef<HTMLDivElement>(null);
@@ -55,7 +56,12 @@ export function Galeria({ fotos, nome, video = null }: { fotos: Foto[]; nome: st
   }, [comVideo, indiceVideo, irPara]);
 
   if (fotos.length === 0) {
-    return <div className="flex aspect-[4/5] items-center justify-center rounded-3xl bg-vitrine text-[14px] text-suave">Fotos em breve</div>;
+    return (
+      <div className="relative flex aspect-[4/5] items-center justify-center overflow-hidden rounded-3xl bg-vitrine text-[14px] text-suave">
+        Fotos em breve
+        {vendido && <FaixaVendido />}
+      </div>
+    );
   }
 
   return (
@@ -77,7 +83,7 @@ export function Galeria({ fotos, nome, video = null }: { fotos: Foto[]; nome: st
               key={f.id}
               type="button"
               onClick={() => setAberta(i)}
-              className="aspect-[4/5] w-full shrink-0 snap-center cursor-zoom-in"
+              className="relative aspect-[4/5] w-full shrink-0 snap-center cursor-zoom-in overflow-hidden"
               aria-label={`Ampliar foto ${i + 1} de ${fotos.length}`}
             >
                             <img
@@ -90,8 +96,9 @@ export function Galeria({ fotos, nome, video = null }: { fotos: Foto[]; nome: st
                 loading={i === 0 ? "eager" : "lazy"}
                 fetchPriority={i === 0 ? "high" : "auto"}
                 decoding="async"
-                className="h-full w-full object-cover"
+                className={`h-full w-full object-cover ${vendido ? "opacity-70" : ""}`}
               />
+              {vendido && <FaixaVendido />}
             </button>
           ))}
           {comVideo && <SlideVideo video={video} nome={nome} visivel={atual === indiceVideo} />}
@@ -112,11 +119,12 @@ export function Galeria({ fotos, nome, video = null }: { fotos: Foto[]; nome: st
               onClick={() => irPara(i)}
               aria-label={`Ver foto ${i + 1}`}
               aria-current={i === atual}
-              className={`size-16 shrink-0 overflow-hidden rounded-xl bg-vitrine ring-offset-2 ring-offset-creme transition ${
-                i === atual ? "ring-2 ring-grafite" : "opacity-80 hover:opacity-100"
+              className={`relative size-16 shrink-0 overflow-hidden rounded-xl bg-vitrine ring-offset-2 ring-offset-creme transition ${
+                i === atual ? "ring-2 ring-grafite" : vendido ? "" : "opacity-80 hover:opacity-100"
               }`}
             >
-                            <img src={urlFoto(f.caminho_miniatura)} alt="" loading="lazy" className="h-full w-full object-cover" />
+                            <img src={urlFoto(f.caminho_miniatura)} alt="" loading="lazy" className={`h-full w-full object-cover ${vendido ? "opacity-70" : ""}`} />
+              {vendido && <FaixaVendido />}
             </button>
           ))}
           {comVideo && (
@@ -140,7 +148,7 @@ export function Galeria({ fotos, nome, video = null }: { fotos: Foto[]; nome: st
         </div>
       )}
 
-      {aberta !== null && <Ampliada fotos={fotos} inicial={aberta} nome={nome} aoFechar={() => setAberta(null)} />}
+      {aberta !== null && <Ampliada fotos={fotos} inicial={aberta} nome={nome} aoFechar={() => setAberta(null)} vendido={vendido} />}
     </div>
   );
 }
@@ -198,7 +206,7 @@ function SlideVideo({ video, nome, visivel }: { video: VideoAparelho; nome: stri
   );
 }
 
-function Ampliada({ fotos, inicial, nome, aoFechar }: { fotos: Foto[]; inicial: number; nome: string; aoFechar: () => void }) {
+function Ampliada({ fotos, inicial, nome, aoFechar, vendido }: { fotos: Foto[]; inicial: number; nome: string; aoFechar: () => void; vendido: boolean }) {
   const caixa = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -222,13 +230,17 @@ function Ampliada({ fotos, inicial, nome, aoFechar }: { fotos: Foto[]; inicial: 
       <div ref={caixa} tabIndex={-1} className="sem-barra flex h-full snap-x snap-mandatory overflow-x-auto outline-none">
         {fotos.map((f, i) => (
           <div key={f.id} className="flex h-full w-full shrink-0 snap-center items-center justify-center" style={{ touchAction: "pan-x pinch-zoom" }}>
-                        <img
-              src={urlFoto(f.caminho_grande)}
-              alt={`${nome}, foto ${i + 1} de ${fotos.length}`}
-              loading={Math.abs(i - inicial) <= 1 ? "eager" : "lazy"}
-              decoding="async"
-              className="max-h-full max-w-full object-contain"
-            />
+            {/* a caixa tem o formato exato da foto, para a faixa ficar no mesmo lugar */}
+            <div className="relative overflow-hidden" style={{ aspectRatio: `${f.largura} / ${f.altura}`, width: `min(100%, calc(100dvh * ${f.largura / f.altura}))` }}>
+              <img
+                src={urlFoto(f.caminho_grande)}
+                alt={`${nome}, foto ${i + 1} de ${fotos.length}`}
+                loading={Math.abs(i - inicial) <= 1 ? "eager" : "lazy"}
+                decoding="async"
+                className={`h-full w-full object-contain ${vendido ? "opacity-70" : ""}`}
+              />
+              {vendido && <FaixaVendido />}
+            </div>
           </div>
         ))}
       </div>

@@ -47,7 +47,7 @@ export function FotosCartao({
     el.scrollTo({ left: destino * el.clientWidth, behavior: "smooth" });
   };
 
-  const seta = "absolute top-1/2 hidden size-8 -translate-y-1/2 place-items-center rounded-full bg-papel/95 text-grafite shadow-sm transition-opacity [@media(hover:hover)]:grid opacity-0 group-hover:opacity-100";
+  const seta = "absolute z-10 top-1/2 hidden size-8 -translate-y-1/2 place-items-center rounded-full bg-papel/95 text-grafite shadow-sm transition-opacity [@media(hover:hover)]:grid opacity-0 group-hover:opacity-100";
 
   return (
     <div className="relative" aria-hidden="true">

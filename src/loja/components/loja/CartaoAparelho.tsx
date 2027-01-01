@@ -5,6 +5,7 @@ import { formatarReaisCurto, maiorParcelamento } from "../../lib/dinheiro";
 import type { AparelhoCompleto } from "../../lib/tipos";
 import { videoDoAparelho } from "../../lib/video";
 import { IconePlay } from "../icones";
+import { FaixaVendido } from "./FaixaVendido";
 import { FotosCartao } from "./FotosCartao";
 
 /** Linha pequena em caixa alta, discreta: "Seminovo · Peças originais". */
@@ -34,11 +35,7 @@ export function CartaoAparelho({ aparelho: a, taxasBp, prioridade = false }: { a
     <Link href={`/aparelho/${a.slug}`} className="group block">
       <div className="relative overflow-hidden rounded-[22px]">
         <FotosCartao fotos={ordenarFotos(a.fotos)} alt={nome} prioridade={prioridade} apagado={vendido} />
-        {vendido && (
-          <span className="absolute left-3 top-3 rounded-full bg-papel/95 px-2.5 py-1 text-[11px] font-medium uppercase tracking-[0.12em] text-terracota">
-            Vendido
-          </span>
-        )}
+        {vendido && <FaixaVendido />}
         {a.status === "rascunho" && (
           <span className="absolute right-3 top-3 rounded-full bg-grafite/90 px-2.5 py-1 text-[11px] font-medium uppercase tracking-[0.12em] text-creme">
             Rascunho
