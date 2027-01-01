@@ -59,6 +59,8 @@ const LojaComoComprar = lazy(() => import('./loja/paginas/LojaTextos').then((m) 
 const LojaGarantiaTrocas = lazy(() => import('./loja/paginas/LojaTextos').then((m) => ({ default: m.LojaGarantiaTrocas })))
 const LojaNaoEncontrada = lazy(() => import('./loja/paginas/LojaTextos').then((m) => ({ default: m.LojaNaoEncontrada })))
 const LojaLaudo = lazy(() => import('./loja/paginas/LojaLaudo').then((m) => ({ default: m.LojaLaudo })))
+const LojaVender = lazy(() => import('./loja/paginas/LojaVender').then((m) => ({ default: m.LojaVender })))
+const LojaModelo = lazy(() => import('./loja/paginas/LojaModelo').then((m) => ({ default: m.LojaModelo })))
 const LojaPrivacidade = lazy(() => import('./loja/paginas/LojaPrivacidade').then((m) => ({ default: m.LojaPrivacidade })))
 const LojaConsignado = lazy(() => import('./loja/paginas/LojaConsignado').then((m) => ({ default: m.LojaConsignado })))
 const SaudeEstoquePage = lazy(() => import('./pages/SaudeEstoquePage').then((m) => ({ default: m.SaudeEstoquePage })))
@@ -102,6 +104,8 @@ function App() {
               <Route path="aparelho/:slug" element={<LojaAparelho />} />
               <Route path="laudo/:slug" element={<LojaLaudo />} />
               <Route path="como-comprar" element={<LojaComoComprar />} />
+              <Route path="vender" element={<LojaVender />} />
+              <Route path="modelo/:slug" element={<LojaModelo />} />
               <Route path="garantia-e-trocas" element={<LojaGarantiaTrocas />} />
               <Route path="privacidade" element={<LojaPrivacidade />} />
               <Route path="*" element={<LojaNaoEncontrada />} />
