@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { manterReserva, mudarPreco, salvarAparelhoVitrine } from '../lib/vitrineApi'
 import { LoadingSpinner } from '../components/LoadingSpinner'
@@ -22,8 +22,22 @@ import {
   type AvisoProgramado,
   type RepeticaoAviso,
 } from '../lib/avisosPlataforma'
+import {
+  ASSUNTOS,
+  ROTULO_ASSUNTO,
+  assuntoDoAviso,
+  frasePorAssunto,
+  guardarPrefResumo,
+  lerPrefResumo,
+  mostrarResumo,
+  type Assunto,
+} from '../lib/avisosExtras'
+import { supabase } from '../lib/supabase'
+import { mensagemErroAmigavel } from '../lib/erros'
+import { todayISO } from '../lib/calculations'
+import { hojeNaLoja } from '../lib/avisosPlataforma'
 
-type Filtro = 'todos' | AreaAviso
+type Filtro = 'todos' | Assunto
 
 const COR_NIVEL: Record<AvisoPlataforma['nivel'], string> = {
   urgente: 'bg-terracota',
@@ -60,6 +74,27 @@ export function AvisosPage() {
   }
   const navigate = useNavigate()
   const agora = Date.now()
+  const [pref, setPref] = useState(lerPrefResumo)
+  const salvarPref = (p: typeof pref) => {
+    guardarPrefResumo(p)
+    setPref(p)
+  }
+
+  async function quitar(c: NonNullable<AvisoPlataforma['conta']>) {
+    const pagar = c.tipo === 'pagar'
+    if (!window.confirm(`${pagar ? 'Marcar como paga' : 'Marcar como recebida'} hoje: ${c.descricao}, ${reaisCurto(Math.round(c.valor * 100))}?`)) return
+    setErroAcao(null)
+    setMensagem(null)
+    setOcupado(true)
+    // Os mesmos campos das telas de Pagar e Receber.
+    const { error } = pagar
+      ? await supabase.from('contas_pagar').update({ status: 'quitada', data_pagamento: todayISO() }).eq('id', c.id)
+      : await supabase.from('contas_receber').update({ status: 'quitada', data_recebimento: todayISO() }).eq('id', c.id)
+    setOcupado(false)
+    if (error) return setErroAcao(mensagemErroAmigavel(error))
+    setMensagem(pagar ? 'Conta marcada como paga.' : 'Conta marcada como recebida.')
+    await s.recarregar()
+  }
 
   async function acaoReserva(r: NonNullable<AvisoPlataforma['reserva']>, tipo: 'disponivel' | 'manter') {
     setErroAcao(null)
@@ -72,16 +107,18 @@ export function AvisosPage() {
     await s.recarregar()
   }
 
-  const porArea = useMemo(() => {
-    const m = new Map<AreaAviso, AvisoPlataforma[]>()
-    for (const a of AREAS) m.set(a, [])
-    for (const a of s.avisos) m.get(a.area)!.push(a)
+  const porAssunto = useMemo(() => {
+    const m = new Map<Assunto, AvisoPlataforma[]>()
+    for (const a of ASSUNTOS) m.set(a, [])
+    for (const a of s.avisos) m.get(assuntoDoAviso(a))!.push(a)
     for (const lista of m.values()) lista.sort((x, y) => PESO_NIVEL[x.nivel] - PESO_NIVEL[y.nivel])
     return m
   }, [s.avisos])
   const urgentes = s.avisos.filter((a) => a.nivel === 'urgente').length
   const futuros = s.programados.filter((p) => Date.parse(p.quando) > agora)
-  const visiveis = filtro === 'todos' ? AREAS : [filtro]
+  const visiveis = filtro === 'todos' ? ASSUNTOS : [filtro]
+  const horaAgora = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Araguaina', hour: '2-digit', minute: '2-digit' }).format(agora)
+  const resumoNaTela = !s.carregando && s.avisos.length > 0 && mostrarResumo(pref, hojeNaLoja(agora), horaAgora)
 
   async function marcarFeito(a: AvisoPlataforma) {
     setErroAcao(null)
@@ -127,8 +164,8 @@ export function AvisosPage() {
 
       <div className="-mx-4 overflow-x-auto px-4">
         <div className="flex w-max gap-2" role="group" aria-label="Área dos avisos">
-          {(['todos', ...AREAS] as Filtro[]).map((f) => {
-            const n = f === 'todos' ? s.avisos.length : porArea.get(f)!.length
+          {(['todos', ...ASSUNTOS.filter((a) => porAssunto.get(a)!.length > 0 || a === filtro)] as Filtro[]).map((f) => {
+            const n = f === 'todos' ? s.avisos.length : porAssunto.get(f)!.length
             return (
               <button
                 key={f}
@@ -139,7 +176,7 @@ export function AvisosPage() {
                   filtro === f ? 'border-grafite bg-grafite text-creme' : 'border-linha bg-papel text-suave hover:text-grafite'
                 }`}
               >
-                {f === 'todos' ? 'Todos' : ROTULO_AREA[f]}
+                {f === 'todos' ? 'Todos' : ROTULO_ASSUNTO[f]}
                 <span className={`tabular-nums ${filtro === f ? 'text-creme/80' : 'text-suave'}`}>({n})</span>
               </button>
             )
@@ -151,19 +188,37 @@ export function AvisosPage() {
         <LoadingSpinner />
       ) : (
         <>
-          {visiveis.every((a) => porArea.get(a)!.length === 0) && (
+          {resumoNaTela && (
+            <section className="rounded-3xl bg-grafite p-5 text-creme" data-resumo-dia>
+              <h3 className="text-[16px] font-semibold">Resumo de hoje</h3>
+              <p className="mt-1 text-[14px] text-creme/80">{frasePorAssunto(s.avisos)}</p>
+              <ul className="mt-2 space-y-1 text-[14px]">
+                {[...s.avisos]
+                  .sort((x, y) => PESO_NIVEL[x.nivel] - PESO_NIVEL[y.nivel])
+                  .slice(0, 3)
+                  .map((a) => (
+                    <li key={a.chave}>{a.titulo}</li>
+                  ))}
+              </ul>
+              <button type="button" className="mt-3 inline-flex min-h-9 items-center rounded-full border border-creme/40 px-3 text-[13px] font-medium" onClick={() => salvarPref({ ...pref, visto: hojeNaLoja(agora) })}>
+                Entendi
+              </button>
+            </section>
+          )}
+
+          {visiveis.every((a) => porAssunto.get(a)!.length === 0) && (
             <p className="rounded-3xl border border-linha bg-papel p-5 text-[15px] text-suave">
-              {filtro === 'todos' ? 'Tudo em dia por aqui. Nenhum aviso agora.' : `Nenhum aviso de ${ROTULO_AREA[filtro].toLowerCase()} agora.`}
+              {filtro === 'todos' ? 'Tudo em dia por aqui. Nenhum aviso agora.' : `Nenhum aviso de ${ROTULO_ASSUNTO[filtro].toLowerCase()} agora.`}
             </p>
           )}
 
           {visiveis.map((area) => {
-            const itens = porArea.get(area)!
+            const itens = porAssunto.get(area)!
             if (itens.length === 0) return null
             return (
               <section key={area} aria-labelledby={`area-${area}`} className="space-y-2.5">
                 <h3 id={`area-${area}`} className="px-1 text-[13px] font-semibold uppercase tracking-[0.06em] text-suave">
-                  {ROTULO_AREA[area]} ({itens.length})
+                  {ROTULO_ASSUNTO[area]} ({itens.length})
                 </h3>
                 <ul className="divide-y divide-linha overflow-hidden rounded-3xl border border-linha bg-papel">
                   {itens.map((a) => (
@@ -175,7 +230,7 @@ export function AvisosPage() {
                             <p className="text-[15.5px] font-medium leading-snug text-grafite">{a.titulo}</p>
                             {(() => {
                               const quando = tempoRelativo(a.quando, agora)
-                              return quando !== 'agora' && !a.texto.includes(quando) ? <span className="shrink-0 text-[12.5px] text-suave">{quando}</span> : null
+                              return quando !== 'agora' && !a.texto.includes(quando) && !/^(incompleto|sem-imei|prazo|data-forte|concentrado|oportunidade)/.test(a.chave) ? <span className="shrink-0 text-[12.5px] text-suave">{quando}</span> : null
                             })()}
                           </div>
                           <p className="mt-1 text-[14px] leading-snug text-suave">{a.texto}</p>
@@ -207,8 +262,13 @@ export function AvisosPage() {
                               </Button>
                             </div>
                           )}
-                          {(a.externo || a.link || a.programadoId) && (
-                            <div className="mt-3 flex flex-wrap gap-2">
+                          {(
+                            <div className="mt-3 flex flex-wrap items-center gap-2">
+                              {a.conta && (
+                                <Button size="sm" variant="primary" disabled={ocupado} onClick={() => void quitar(a.conta!)}>
+                                  {a.conta.tipo === 'pagar' ? 'Marcar como paga' : 'Recebi'}
+                                </Button>
+                              )}
                               {a.externo && (
                                 <a
                                   href={a.externo.href}
@@ -235,6 +295,9 @@ export function AvisosPage() {
                               {a.programadoId && a.repetir && a.repetir !== 'nunca' && (
                                 <span className="inline-flex min-h-9 items-center text-[12.5px] text-suave">Repete: {ROTULO_REPETICAO[a.repetir].toLowerCase()}</span>
                               )}
+                              <button type="button" className="inline-flex min-h-9 items-center px-1 text-[12.5px] text-suave underline-offset-2 hover:text-grafite hover:underline" onClick={() => s.adiar(a.chave)}>
+                                Lembrar amanhã
+                              </button>
                             </div>
                           )}
                         </div>
@@ -274,6 +337,49 @@ export function AvisosPage() {
               </ul>
             </section>
           )}
+
+          {s.adiados.length > 0 && (
+            <Recolhido titulo={`Adiados para amanhã (${s.adiados.length})`}>
+              {s.adiados.map((a) => (
+                <li key={a.chave} className="flex items-center justify-between gap-3 py-2.5">
+                  <span className="min-w-0 text-[14px] text-grafite">{a.titulo}</span>
+                  <Button size="sm" onClick={() => s.acordar(a.chave)}>
+                    Trazer de volta
+                  </Button>
+                </li>
+              ))}
+            </Recolhido>
+          )}
+
+          {s.historico.length > 0 && (
+            <Recolhido titulo={`Resolvidos neste aparelho (${s.historico.length})`}>
+              {s.historico.slice(0, 30).map((h) => (
+                <li key={h.chave + h.quando} className="py-2.5">
+                  <p className="text-[14px] text-grafite">{h.titulo}</p>
+                  <p className="text-[12.5px] text-suave">
+                    Saiu da lista em {dataHora(h.quando)} · {h.texto}
+                  </p>
+                </li>
+              ))}
+            </Recolhido>
+          )}
+
+          <Recolhido titulo={pref.hora ? `Resumo do dia: a partir das ${pref.hora}` : 'Resumo do dia: desligado'}>
+            <li className="py-2.5">
+              <label className="flex items-center justify-between gap-3 text-[14px] text-grafite">
+                Mostrar a partir de
+                <select className={`${inputClass} max-w-40`} value={pref.hora} onChange={(ev) => salvarPref({ hora: ev.target.value, visto: '' })}>
+                  <option value="">Desligado</option>
+                  {['07:00', '08:00', '09:00', '12:00', '18:00', '20:00'].map((h) => (
+                    <option key={h} value={h}>
+                      {h}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <p className="mt-2 text-[12.5px] leading-snug text-suave">Aparece aqui dentro quando você abre os Avisos. No celular com o app fechado, esse resumo ainda não chega.</p>
+            </li>
+          </Recolhido>
 
           <NotificacoesNoCelular />
 
@@ -330,6 +436,21 @@ export function AvisosPage() {
         />
       )}
     </div>
+  )
+}
+
+function Recolhido({ titulo, children }: { titulo: string; children: ReactNode }) {
+  const [aberto, setAberto] = useState(false)
+  return (
+    <details className="group rounded-3xl border border-linha bg-papel px-4" onToggle={(ev) => setAberto(ev.currentTarget.open)}>
+      <summary className="flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 text-[14.5px] font-medium text-grafite [&::-webkit-details-marker]:hidden">
+        {titulo}
+        <span aria-hidden="true" className="text-suave transition-transform group-open:rotate-180">
+          ▾
+        </span>
+      </summary>
+      {aberto && <ul className="divide-y divide-linha border-t border-linha">{children}</ul>}
+    </details>
   )
 }
 
