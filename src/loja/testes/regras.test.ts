@@ -196,17 +196,9 @@ describe("aparelho", () => {
     expect(proximoCodigo(["A09"])).toBe("A10");
     expect(proximoCodigo(["A99"])).toBe("A100");
   });
-  it("o que falta para publicar bate com a regra do banco", () => {
-    expect(faltandoParaPublicar(aparelho(), 3)).toEqual([]);
-    expect(faltandoParaPublicar(aparelho({ preco_centavos: null, bateria_saude: null }), 2)).toEqual([
-      "preço",
-      "saúde da bateria",
-      "pelo menos 3 fotos",
-    ]);
-    expect(faltandoParaPublicar(aparelho({ condicao: "lacrado", estado: null, bateria_saude: null }), 3)).toEqual([
-      "foto da caixa lacrada",
-    ]);
-    expect(faltandoParaPublicar(aparelho({ face_id_ok: false }), 3)).toEqual(["detalhe do Face ID"]);
+  it("nada é obrigatório para publicar (igual ao banco)", () => {
+    expect(faltandoParaPublicar(aparelho({ preco_centavos: null, bateria_saude: null, face_id_ok: false }), 0)).toEqual([]);
+    expect(faltandoParaPublicar(aparelho({ condicao: "lacrado", estado: null, bateria_saude: null }), 0)).toEqual([]);
   });
   it("lê o erro do banco", () => {
     expect(lerErroPublicacao("PUBLICAR_FALTANDO: preço; pelo menos 3 fotos")).toEqual(["preço", "pelo menos 3 fotos"]);
