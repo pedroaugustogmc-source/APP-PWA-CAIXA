@@ -55,8 +55,13 @@ export const ROTULO_STATUS = {
 } as const;
 
 /** "iPhone 14 128 GB Preto" */
+/** "A conferir" é o marcador de cor em branco: o cliente não vê. */
+export function corVisivel(cor: string): string {
+  return cor === "A conferir" ? "" : cor;
+}
+
 export function nomeAparelho(a: Pick<Aparelho, "capacidade_gb" | "cor">, modelo: Pick<Modelo, "nome">): string {
-  return `${modelo.nome} ${rotuloCapacidade(a.capacidade_gb)} ${a.cor}`.replace(/\s+/g, " ").trim();
+  return `${modelo.nome} ${rotuloCapacidade(a.capacidade_gb)} ${corVisivel(a.cor)}`.replace(/\s+/g, " ").trim();
 }
 
 /**
@@ -119,26 +124,11 @@ export function proximoCodigo(codigosUsados: string[], prefixo = "A"): string {
 }
 
 /**
- * O que falta para publicar (mesma regra do banco, para mostrar antes de tentar).
- * Lista vazia = pode publicar.
+ * Pedro (02/01/2027): nada é obrigatório para publicar, nem foto nem pergunta da ficha.
+ * O que ficar em branco simplesmente não aparece para o cliente. Igual ao banco (migração 0064).
  */
-export function faltandoParaPublicar(a: Aparelho, qtdFotos: number): string[] {
-  const faltando: string[] = [];
-  if (!a.preco_centavos) faltando.push("preço");
-  if (!a.versao) faltando.push("versão (Brasil ou importado)");
-  if (!a.chip) faltando.push("chip");
-  if (!a.imei_consultado || !a.imei_consultado_em) faltando.push("IMEI consultado na Anatel, com a data");
-  if (a.condicao === "seminovo") {
-    if (!a.estado) faltando.push("estado");
-    if (!a.detalhe_estado?.trim()) faltando.push("detalhe do estado");
-    if (a.bateria_saude === null) faltando.push("saúde da bateria");
-    if (a.face_id_ok === null) faltando.push("Face ID");
-    if (a.face_id_ok === false && !a.face_id_detalhe?.trim()) faltando.push("detalhe do Face ID");
-  } else if (!a.foto_caixa_ok) {
-    faltando.push("foto da caixa lacrada");
-  }
-  if (qtdFotos < 3) faltando.push("pelo menos 3 fotos");
-  return faltando;
+export function faltandoParaPublicar(_a: Aparelho, _qtdFotos: number): string[] {
+  return [];
 }
 
 /** Transforma o erro do banco "PUBLICAR_FALTANDO: a; b" numa lista legível. */
