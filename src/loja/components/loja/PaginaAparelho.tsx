@@ -9,8 +9,7 @@ import {
   ROTULO_PECA,
   ROTULO_PECA_STATUS,
   ROTULO_VERSAO,
-  rotuloCapacidade,
-} from "../../lib/aparelho";
+  rotuloCapacidade, corVisivel } from "../../lib/aparelho";
 import { linkContato } from "../../lib/contato";
 import { formatarReaisCurto, tabelaParcelas } from "../../lib/dinheiro";
 import type { AparelhoCompleto, Configuracoes } from "../../lib/tipos";
@@ -76,7 +75,7 @@ export function PaginaAparelho({
           <Sobretitulo>{rotulosCondicao(a).join(" · ")}</Sobretitulo>
           <h1 className="mt-2.5 text-[30px] font-medium leading-[1.1] tracking-[-0.03em] sm:text-[40px]">{a.modelo.nome}</h1>
           <p className="mt-2 text-[15px] text-suave">
-            {rotuloCapacidade(a.capacidade_gb)} · {a.cor}
+            {rotuloCapacidade(a.capacidade_gb)}{corVisivel(a.cor) && <> · {a.cor}</>}
             {a.condicao === "seminovo" && a.bateria_saude !== null && <> · Bateria {a.bateria_saude}%</>}
           </p>
 
@@ -98,6 +97,7 @@ export function PaginaAparelho({
             </div>
           ) : (
             <div className="mt-6">
+              {!a.preco_centavos && <p className="text-[22px] font-semibold tracking-[-0.01em]" data-preco-consulta>Preço sob consulta</p>}
               {a.preco_centavos && (
                 <>
                   {antes !== null && (
@@ -167,7 +167,7 @@ export function PaginaAparelho({
             <dl className="mt-3 rounded-[22px] border border-linha bg-papel px-5">
               <Linha rotulo="Modelo">{a.modelo.nome}</Linha>
               <Linha rotulo="Capacidade">{rotuloCapacidade(a.capacidade_gb)}</Linha>
-              <Linha rotulo="Cor">{a.cor}</Linha>
+              {corVisivel(a.cor) && <Linha rotulo="Cor">{a.cor}</Linha>}
               <Linha rotulo="Estado">
                 {a.condicao === "lacrado" ? "Lacrado, na caixa" : a.estado ? ROTULO_ESTADO[a.estado] : "Seminovo"}
                 {a.condicao === "seminovo" && a.detalhe_estado && <span className="mt-1 block text-suave">{a.detalhe_estado}</span>}

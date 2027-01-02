@@ -1,6 +1,6 @@
 import { Fragment } from "react";
 import Link from "../../nav";
-import { nomeAparelho, ordenarFotos, precoAntigo, rotuloCapacidade, semPecaTrocada } from "../../lib/aparelho";
+import { nomeAparelho, ordenarFotos, precoAntigo, rotuloCapacidade, semPecaTrocada, corVisivel } from "../../lib/aparelho";
 import { formatarReaisCurto, maiorParcelamento } from "../../lib/dinheiro";
 import type { AparelhoCompleto } from "../../lib/tipos";
 import { videoDoAparelho } from "../../lib/video";
@@ -27,7 +27,7 @@ export function CartaoAparelho({ aparelho: a, taxasBp, prioridade = false }: { a
   const nome = nomeAparelho(a, a.modelo);
   const detalhes = [
     rotuloCapacidade(a.capacidade_gb),
-    a.cor,
+    corVisivel(a.cor),
     a.condicao === "seminovo" && a.bateria_saude !== null ? `Bateria ${a.bateria_saude}%` : null,
   ].filter(Boolean);
 
@@ -59,6 +59,7 @@ export function CartaoAparelho({ aparelho: a, taxasBp, prioridade = false }: { a
             </Fragment>
           ))}
         </p>
+        {!vendido && !a.preco_centavos && <p className="mt-2 text-[14px] text-suave" data-preco-consulta>Preço sob consulta</p>}
         {!vendido && a.preco_centavos && (
           <div className="mt-3">
             {antes !== null && (
