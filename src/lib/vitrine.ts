@@ -77,25 +77,12 @@ export interface DadosPublicacao {
   foto_caixa_ok: boolean
 }
 
-/** Mesma lista, na mesma ordem e com as mesmas palavras do banco. Vazia = pode publicar. */
-export function faltaParaPublicar(a: DadosPublicacao, qtdFotos: number): string[] {
-  const falta: string[] = []
-  const vazio = (t: string | null) => !t || t.trim() === ''
-  if (a.preco_centavos === null) falta.push('preço')
-  if (a.versao === null) falta.push('versão (Brasil ou importado)')
-  if (a.chip === null) falta.push('chip')
-  if (!a.imei_consultado || !a.imei_consultado_em) falta.push('IMEI consultado na Anatel, com a data')
-  if (a.condicao === 'seminovo') {
-    if (a.estado === null) falta.push('estado')
-    if (vazio(a.detalhe_estado)) falta.push('detalhe do estado')
-    if (a.bateria_saude === null) falta.push('saúde da bateria')
-    if (a.face_id_ok === null) falta.push('Face ID')
-    if (a.face_id_ok === false && vazio(a.face_id_detalhe)) falta.push('detalhe do Face ID')
-  } else if (!a.foto_caixa_ok) {
-    falta.push('foto da caixa lacrada')
-  }
-  if (qtdFotos < 3) falta.push('pelo menos 3 fotos')
-  return falta
+/**
+ * Pedro (02/01/2027): nada é obrigatório para publicar, nem foto nem pergunta da ficha.
+ * O que ficar em branco simplesmente não aparece para o cliente. Igual ao banco (migração 0064).
+ */
+export function faltaParaPublicar(_a: DadosPublicacao, _qtdFotos: number): string[] {
+  return []
 }
 
 /** Lê o erro que o banco devolve quando falta algo para publicar. */

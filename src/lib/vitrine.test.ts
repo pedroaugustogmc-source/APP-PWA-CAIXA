@@ -30,10 +30,7 @@ const completo: DadosPublicacao = {
 }
 
 describe('faltaParaPublicar (igual ao banco)', () => {
-  it('seminovo completo com 3 fotos pode publicar', () => {
-    expect(faltaParaPublicar(completo, 3)).toEqual([])
-  })
-  it('rascunho recém-criado lista tudo na ordem do banco', () => {
+  it('nada é obrigatório: publica com tudo em branco e sem foto', () => {
     const vazio: DadosPublicacao = {
       ...completo,
       preco_centavos: null,
@@ -42,32 +39,13 @@ describe('faltaParaPublicar (igual ao banco)', () => {
       imei_consultado: false,
       imei_consultado_em: null,
       estado: null,
-      detalhe_estado: '  ',
+      detalhe_estado: null,
       bateria_saude: null,
       face_id_ok: null,
     }
-    expect(faltaParaPublicar(vazio, 0)).toEqual([
-      'preço',
-      'versão (Brasil ou importado)',
-      'chip',
-      'IMEI consultado na Anatel, com a data',
-      'estado',
-      'detalhe do estado',
-      'saúde da bateria',
-      'Face ID',
-      'pelo menos 3 fotos',
-    ])
-  })
-  it('Face ID com defeito pede o detalhe', () => {
-    expect(faltaParaPublicar({ ...completo, face_id_ok: false }, 3)).toEqual(['detalhe do Face ID'])
-  })
-  it('lacrado não pede bateria nem estado, mas pede a foto da caixa', () => {
-    const lacrado = { ...completo, condicao: 'lacrado' as const, estado: null, bateria_saude: null, face_id_ok: null, detalhe_estado: null }
-    expect(faltaParaPublicar(lacrado, 3)).toEqual(['foto da caixa lacrada'])
-    expect(faltaParaPublicar({ ...lacrado, foto_caixa_ok: true }, 3)).toEqual([])
-  })
-  it('IMEI marcado sem data não serve', () => {
-    expect(faltaParaPublicar({ ...completo, imei_consultado_em: null }, 3)).toEqual(['IMEI consultado na Anatel, com a data'])
+    expect(faltaParaPublicar(vazio, 0)).toEqual([])
+    expect(faltaParaPublicar({ ...vazio, condicao: 'lacrado' }, 0)).toEqual([])
+    expect(faltaParaPublicar(completo, 3)).toEqual([])
   })
 })
 
