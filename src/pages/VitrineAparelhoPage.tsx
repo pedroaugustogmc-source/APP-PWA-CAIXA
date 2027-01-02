@@ -233,7 +233,7 @@ export function VitrineAparelhoPage() {
 
       <AcoesDoAparelho aparelho={a} fotos={fotos} nomeModelo={nomeModelo} config={v.config} />
 
-      <Fotos aparelho={a} fotos={fotos} marca={marca} publicado={a.status !== 'rascunho'} aoMudar={v.recarregar} />
+      <Fotos aparelho={a} fotos={fotos} marca={marca} aoMudar={v.recarregar} />
 
       <Video aparelho={a} marca={marca} aoMudar={v.recarregar} />
 
@@ -351,13 +351,11 @@ function Fotos({
   aparelho,
   fotos,
   marca,
-  publicado,
   aoMudar,
 }: {
   aparelho: VitrineAparelho
   fotos: VitrineFoto[]
   marca: { texto: string; simbolo: boolean } | null
-  publicado: boolean
   aoMudar: () => Promise<void>
 }) {
   const [progresso, setProgresso] = useState<string | null>(null)
@@ -417,10 +415,6 @@ function Fotos({
   }
 
   async function apagar(foto: VitrineFoto) {
-    if (publicado && fotos.length <= 3) {
-      setErro('Aparelho publicado precisa de pelo menos 3 fotos. Coloque outra antes de apagar esta.')
-      return
-    }
     if (!confirm('Apagar esta foto?')) return
     setProgresso('Apagando…')
     const r = await apagarFoto(foto)
