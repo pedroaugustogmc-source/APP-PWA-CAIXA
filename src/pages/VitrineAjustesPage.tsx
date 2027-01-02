@@ -103,7 +103,6 @@ export function VitrineAjustesPage() {
     if (!slugValido(f.slug)) return erroDe('Endereço: de 3 a 40 letras minúsculas, números ou hífen.')
     const whatsapp = f.whatsapp.trim() ? normalizarWhatsapp(f.whatsapp) : null
     if (f.whatsapp.trim() && !whatsapp) return erroDe('WhatsApp inválido. Escreva com DDD, ex.: (99) 98123-4567.')
-    if (f.ativa && !whatsapp) return erroDe('Para pôr a loja no ar, preencha o WhatsApp da loja.')
     const instagram = f.instagram.trim().replace(/^@/, '')
     if (instagram && !/^[A-Za-z0-9._]{1,30}$/.test(instagram)) return erroDe('Instagram: só o @, sem o link.')
     const ruim = taxasLidas.findIndex((t) => t === undefined)
@@ -112,7 +111,7 @@ export function VitrineAjustesPage() {
     if (lucroMinimo === null) return erroDe('Lucro mínimo com formato inválido.')
     const email = f.vendedor_email.trim()
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return erroDe('E-mail do vendedor inválido.')
-    if (f.ativa && !v.config.ativa && !confirm('Pôr a loja no ar agora? Os clientes passam a ver tudo o que estiver publicado.')) return
+    if (f.ativa && !v.config.ativa && !confirm(whatsapp ? 'Pôr a loja no ar agora? Os clientes passam a ver tudo o que estiver publicado.' : 'Pôr a loja no ar sem WhatsApp? Os clientes passam a ver tudo o que estiver publicado e falam com você pelo Instagram, até você preencher o número.')) return
 
     setOcupado(true)
     const r = await salvarConfig(
